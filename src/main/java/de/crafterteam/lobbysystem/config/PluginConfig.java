@@ -306,7 +306,7 @@ public class PluginConfig {
          * /lobbysystem setupranks führt diese Befehle als Konsole aus (LuckPerms-Gruppen, Vererbung, Features).
          * Bei geteilter LuckPerms-Datenbank gilt das sofort im ganzen Netzwerk.
          */
-        public List<String> setupCommands = new ArrayList<>(List.of(
+        public List<String> setupCommands = allSetupCommands(
                 "lp creategroup vip", "lp group vip setweight 10", "lp group vip setdisplayname VIP",
                 "lp group vip meta setprefix 10 \"&a&lVIP &8• &a\"",
                 "lp group vip permission set lobbysystem.rank.vip true", "lp group vip permission set lobbysystem.vip true",
@@ -328,7 +328,56 @@ public class PluginConfig {
                 "lp group elite permission set lobbysystem.chat.bypass true", "lp group elite permission set bungeesystem.chat.bypass true",
                 "lp creategroup legende", "lp group legende setweight 50", "lp group legende parent add elite",
                 "lp group legende meta setprefix 50 \"&#f9d423&lLEGENDE &8• &6\"",
-                "lp group legende permission set lobbysystem.rank.legende true", "lp group legende permission set bungeesystem.joinme.bypass true"));
+                "lp group legende permission set lobbysystem.rank.legende true", "lp group legende permission set bungeesystem.joinme.bypass true");
+    }
+
+    /** Team-Ränge + Shop-Ränge + Kek in der richtigen Reihenfolge */
+    static List<String> allSetupCommands(String... shop) {
+        List<String> l = new ArrayList<>(staffSetupCommands());
+        l.addAll(List.of(shop));
+        l.addAll(kekSetupCommands());
+        return l;
+    }
+
+    /** LuckPerms-Gruppen fürs Team: Gewichtung, Prefix, Vererbung, Lobby-Rechte */
+    public static List<String> staffSetupCommands() {
+        List<String> l = new ArrayList<>();
+        // name, weight, parent, prefix, displayname, extra permissions
+        String[][] staff = {
+                {"supporter", "500", "premiumplus", "&a&lSUP &8• &a", "Supporter", "lobbysystem.chat.bypass,lobbysystem.rank.sup"},
+                {"moderator", "600", "supporter", "&2&lMOD &8• &2", "Moderator", "lobbysystem.rank.mod,lobbysystem.build"},
+                {"srmoderator", "650", "moderator", "&2&lSR-MOD &8• &2", "Sr. Moderator", "lobbysystem.rank.srmod,lobbysystem.coins.get"},
+                {"builder", "400", "premiumplus", "&e&lBUILDER &8• &e", "Builder", "lobbysystem.rank.builder,lobbysystem.build,lobbysystem.tpcoord"},
+                {"developer", "700", "supporter", "&b&lDEV &8• &b", "Developer", "lobbysystem.rank.dev,lobbysystem.build,lobbysystem.tpcoord,lobbysystem.reload"},
+                {"content", "300", "premium", "&5&lCONTENT &8• &5", "Content", "lobbysystem.rank.content"},
+                {"youtuber", "250", "premium", "&c&lYOUTUBER &8• &c", "YouTuber", "lobbysystem.rank.youtuber"},
+                {"admin", "800", "srmoderator", "&c&lADMIN &8• &c", "Admin", "lobbysystem.rank.admin,lobbysystem.*"},
+                {"leitung", "900", "admin", "&4&lLEITUNG &8• &4", "Leitung", "lobbysystem.rank.leitung,lobbysystem.*,bungeesystem.*"},
+                {"owner", "1000", "leitung", "&#ff416c&lOWNER &8• &4", "Owner", "lobbysystem.rank.owner,lobbysystem.*,bungeesystem.*,missilewars.*"}};
+        // Shop-Ränge zuerst anlegen, damit die Vererbung (parent premiumplus) greift
+        l.add("lp creategroup vip");
+        l.add("lp creategroup premium");
+        l.add("lp creategroup premiumplus");
+        for (String[] r : staff) {
+            l.add("lp creategroup " + r[0]);
+            l.add("lp group " + r[0] + " setweight " + r[1]);
+            l.add("lp group " + r[0] + " setdisplayname " + r[4].replace(" ", "_"));
+            l.add("lp group " + r[0] + " parent add " + r[2]);
+            l.add("lp group " + r[0] + " meta setprefix " + r[1] + " \"" + r[3] + "\"");
+            for (String perm : r[5].split(",")) l.add("lp group " + r[0] + " permission set " + perm + " true");
+        }
+        return l;
+    }
+
+    /** Der Kek-Rang (Cookie Clicker): Gewichtung über Legende, unter dem Team */
+    public static List<String> kekSetupCommands() {
+        return new ArrayList<>(List.of(
+                "lp creategroup kek", "lp group kek setweight 55", "lp group kek setdisplayname Kek",
+                "lp group kek parent add premiumplus",
+                "lp group kek meta setprefix 55 \"&#c79081&lKEK &8• &6\"",
+                "lp group kek permission set lobbysystem.rank.kek true",
+                "lp group kek permission set lobbysystem.fly true",
+                "lp group kek permission set lobbysystem.chat.bypass true"));
     }
 
     public static class BungeeSystem {
@@ -441,8 +490,17 @@ public class PluginConfig {
         /** Kritischer Klick: Chance in % und Multiplikator */
         public double critChance = 4.0;
         public int critMultiplier = 10;
-        /** Goldener Keks erscheint im Menü mit dieser Chance pro Sekunde (%) */
+        /** Goldener Keks erscheint am Riesen-Keks mit dieser Chance pro Sekunde (%) */
         public double goldenChance = 1.5;
+        /** Kopf des Riesen-Kekses in der Lobby (/setcookie): Spielername oder texture:<Base64> */
+        public String head = "QuadratCookie";
+        /** Größe des Riesen-Kekses */
+        public double headScale = 2.4;
+        /** Kek-Rang: Preis in Keksen und Boost (Kekse pro Klick/Sekunde) */
+        public long kekRankCookies = 25_000_000;
+        public double kekBoost = 0.25;
+        /** Befehl beim Freischalten (mit LuckPerms), leer = nur intern */
+        public String kekRankCommand = "lp user {player} parent add kek";
         /** Kekse in Coins tauschen: so viele Kekse = 1 Coin (0 = aus) */
         public long cookiesPerCoin = 1000;
         public long maxCoinsPerDay = 500;
@@ -621,6 +679,7 @@ public class PluginConfig {
         m.put("suffix_chat_bypass", "chat.bypass");
         m.put("suffix_sit", "");
         m.put("suffix_cookie", "");
+        m.put("suffix_setcookie", "setcookie");
         m.put("suffix_parkour_admin", "parkour.admin");
         return m;
     }
@@ -833,6 +892,13 @@ public class PluginConfig {
         m.put("level_up", "<gradient:#f7971e:#ffd200><b>ʟᴇᴠᴇʟ ᴜᴘ!</b></gradient> <gray>Du bist jetzt <gold>Level {level}</gold> <dark_gray>(</dark_gray><yellow>+{coins} Coins</yellow><dark_gray>)");
         m.put("level_broadcast", "<white>{name}</white> <gray>hat <gold>Level {level}</gold> <gray>erreicht!");
         m.put("level_info", "<white>{name}</white> <dark_gray>»</dark_gray> <gold>Level {level}</gold> <dark_gray>(</dark_gray><yellow>{xp}</yellow><dark_gray>/</dark_gray><yellow>{needed} XP</yellow><dark_gray>)</dark_gray><newline>{bar}");
+        m.put("cookie_set", "<green>Der Riesen-Keks wurde gesetzt.");
+        m.put("cookie_removed", "<red>Der Riesen-Keks wurde entfernt.");
+        m.put("cookie_actionbar", "{i_cookie} <gold>{cookies} Kekse</gold> <dark_gray>|</dark_gray> <gray>+{per_second}/s <dark_gray>|</dark_gray> <yellow>Sneak + Klick: Upgrades");
+        m.put("kek_unlocked", "<gradient:#c79081:#ffd27f><b>ᴋᴇᴋ!</b></gradient> <gray>Du hast den <gradient:#c79081:#ffd27f><b>Kek-Rang</b></gradient> <gray>freigeschaltet! <dark_gray>(</dark_gray><gold>+{boost}% Kekse</gold><dark_gray>)");
+        m.put("kek_broadcast", "{i_cookie} <white>{name}</white> <gray>ist jetzt ein <gradient:#c79081:#ffd27f><b>KEK</b></gradient><gray>! Respekt.");
+        m.put("kek_join", "{i_cookie} <gray>Ein <gradient:#c79081:#ffd27f><b>Kek</b></gradient> <gray>betritt die Lobby: <white>{name}");
+        m.put("kek_already", "<gray>Du bist bereits ein <gradient:#c79081:#ffd27f><b>Kek</b></gradient><gray>.");
         m.put("cookie_bought", "<gray>Gekauft: <white>{upgrade}</white> <dark_gray>(</dark_gray><gold>{amount}×</gold><dark_gray>)");
         m.put("cookie_not_enough", "<red>Dir fehlen <gold>{missing} Kekse</gold><red>.");
         m.put("cookie_golden", "<gold><b>ɢᴏʟᴅᴇɴᴇʀ ᴋᴇᴋꜱ!</b></gold> <gray>+<gold>{cookies} Kekse");
@@ -844,7 +910,7 @@ public class PluginConfig {
         m.put("rankshop_bought", "<green>Glückwunsch! <gray>Du hast jetzt {rank} <gray>({days}).");
         m.put("rankshop_broadcast", "<gold>✦ <white>{name}</white> <gray>hat sich {rank} <gray>gekauft! <gold>✦");
         m.put("rankshop_disabled", "<red>Der Rang-Shop ist deaktiviert.");
-        m.put("setupranks_done", "<green>{count} LuckPerms-Befehle ausgeführt. <gray>Ränge: VIP, Premium, Premium+, Elite, Legende");
+        m.put("setupranks_done", "<green>{count} LuckPerms-Befehle ausgeführt. <gray>Ränge: Owner, Leitung, Admin, Developer, Sr-Mod, Moderator, Supporter, Builder, Content, YouTuber, Kek, Legende, Elite, Premium+, Premium, VIP");
         m.put("game_offline", "<red>Aktuell ist kein <white>{game}</white><red>-Server erreichbar.");
         m.put("lobby_switch_same", "<red>Du bist bereits auf dieser Lobby.");
         m.put("streak", "<gray>Login-Streak: <gold>{streak} Tage</gold> <dark_gray>(</dark_gray><yellow>+{bonus} Bonus-Coins</yellow><dark_gray>)");

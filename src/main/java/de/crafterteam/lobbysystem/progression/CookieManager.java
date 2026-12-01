@@ -82,13 +82,49 @@ public final class CookieManager {
 
     public long perClick(PlayerData d) {
         long base = 1 + owned(d, Upgrade.CURSOR);
-        return base * (1L << Math.min(10, owned(d, Upgrade.MOLD)));
+        return boosted(d, base * (1L << Math.min(10, owned(d, Upgrade.MOLD))));
     }
 
     public long perSecond(PlayerData d) {
         long sum = 0;
         for (Upgrade u : Upgrade.values()) sum += u.perSecond * owned(d, u);
-        return sum;
+        return boosted(d, sum);
+    }
+
+    /** Kek-Rang: +25 % (config kekBoost) auf alles. */
+    private long boosted(PlayerData d, long value) {
+        return d.cookie("kekrank") == 1 ? Math.round(value * (1 + Math.max(0, cfg().kekBoost))) : value;
+    }
+
+    // ---------------------------------------------------------------- Kek-Rang
+
+    /** Im Cookie Clicker freigeschaltet (unabhängig von Permissions). */
+    public boolean hasKekFlag(Player p) {
+        PlayerData d = plugin.data().cached(p.getUniqueId()).orElse(null);
+        return d != null && d.cookie("kekrank") == 1;
+    }
+
+    public boolean hasKek(Player p) {
+        return hasKekFlag(p) || p.hasPermission(de.crafterteam.lobbysystem.config.ConfigManager.Rank.KEK_PERMISSION);
+    }
+
+    /** @return true = freigeschaltet, false = zu wenig Kekse oder schon Kek */
+    public boolean unlockKek(Player p) {
+        PlayerData d = plugin.data().get(p);
+        if (d.cookie("kekrank") == 1) return false;
+        long cost = cfg().kekRankCookies;
+        synchronized (d) {
+            if (d.cookies() < cost) return false;
+            d.cookies(d.cookies() - cost);
+        }
+        d.cookie("kekrank", 1);
+        plugin.data().save(d);
+        String cmd = cfg().kekRankCommand;
+        if (cmd != null && !cmd.isBlank() && Bukkit.getPluginManager().getPlugin("LuckPerms") != null) {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd.replace("{player}", p.getName()));
+        }
+        plugin.sidebar().requestTeams();
+        return true;
     }
 
     /** @return gebackene Kekse dieses Klicks (0 = Anti-Autoklicker hat geblockt), negativ = kritisch */

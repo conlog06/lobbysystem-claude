@@ -73,6 +73,14 @@ public final class LobbyCommands implements TabExecutor {
             }
             case "level" -> level(sender, args);
             case "setleaderboard" -> setLeaderboard(sender, args);
+            case "setcookie" -> {
+                Player p = player(sender);
+                if (p == null || !check(sender, "setcookie")) break;
+                boolean remove = args.length >= 1 && args[0].equalsIgnoreCase("remove");
+                Location loc = p.getLocation().getBlock().getLocation().add(0.5, 0, 0.5);
+                plugin.cookieWorld().set(remove ? null : loc);
+                c().send(p, remove ? "cookie_removed" : "cookie_set");
+            }
             case "lobbyswitcher" -> {
                 Player p = player(sender);
                 if (p != null) de.crafterteam.lobbysystem.gui.LobbySwitcherMenu.open(plugin, p);

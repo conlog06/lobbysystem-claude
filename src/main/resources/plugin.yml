@@ -65,8 +65,11 @@ commands:
   setleaderboard:
     description: Setzt oder entfernt eine Bestenliste (Hologramm)
     usage: /setleaderboard [remove] <coins|playtime|streak|friends>
+  setcookie:
+    description: Setzt den Riesen-Keks des Cookie Clickers oder entfernt ihn
+    usage: /setcookie [remove]
   cookie:
-    description: Cookie Clicker – Kekse backen & leveln
+    description: Cookie Clicker – Upgrades & Kek-Rang
     usage: /cookie
     aliases: [kekse, cookies, cookieclicker]
   level:

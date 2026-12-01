@@ -8,28 +8,25 @@ import de.crafterteam.lobbysystem.util.ItemBuilder;
 import de.crafterteam.lobbysystem.util.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 /** Cookie Clicker – großer Keks, Upgrades, goldene Kekse, Tausch in Coins. Aktualisiert sich jede Sekunde. */
 public final class CookieMenu extends Menu {
 
     private static final int COOKIE = 20;
     private static final int[] UPGRADE_SLOTS = {14, 15, 16, 23, 24, 25, 32, 33};
-    private static final int[] GOLDEN_SLOTS = {10, 12, 28, 30, 37, 39, 41, 43};
     private BukkitTask task;
-    private int goldenSlot = -1;
-    private int goldenTicks;
-    private String lastClick = "";
 
     public CookieMenu(LobbySystem plugin, Player player) {
         super(plugin, player);
-        create(6, "<dark_gray>»</dark_gray> <gradient:#c79081:#dfa579>ᴄᴏᴏᴋɪᴇ ᴄʟɪᴄᴋᴇʀ</gradient>");
+        create(6, "<dark_gray>»</dark_gray> <gradient:#c79081:#dfa579>ᴄᴏᴏᴋɪᴇ ᴄʟɪᴄᴋᴇʀ</gradient> <dark_gray>|</dark_gray> <gray>ᴜᴘɢʀᴀᴅᴇꜱ");
     }
 
     private CookieManager cm() {
@@ -43,12 +40,6 @@ public final class CookieMenu extends Menu {
             if (!player.isOnline() || player.getOpenInventory().getTopInventory().getHolder(false) != this) {
                 task.cancel();
                 return;
-            }
-            if (goldenSlot >= 0 && --goldenTicks <= 0) goldenSlot = -1;
-            if (goldenSlot < 0 && ThreadLocalRandom.current().nextDouble() * 100 < plugin.configs().cfg().cookieClicker.goldenChance) {
-                goldenSlot = GOLDEN_SLOTS[ThreadLocalRandom.current().nextInt(GOLDEN_SLOTS.length)];
-                goldenTicks = 4;
-                player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.6f);
             }
             refresh();
         }, 20L, 20L);
@@ -73,19 +64,42 @@ public final class CookieMenu extends Menu {
                         "<dark_gray>↪</dark_gray> <gray>Lobby-Level: <gold>" + level,
                         "<dark_gray>↪</dark_gray> " + plugin.levels().bar(xp, 30)).build());
 
-        set(COOKIE, new ItemBuilder(Material.COOKIE).name("<gold><b>ᴋʟɪᴄᴋ ᴍɪᴄʜ!</b>")
+        // Der Keks wird in der Welt geklickt (/setcookie) – hier nur Info + Kek-Rang
+        boolean world = plugin.configs().locations().cookie != null;
+        set(COOKIE, new ItemBuilder(Material.PLAYER_HEAD).skull(plugin.configs().cfg().cookieClicker.head)
+                .name("<gold><b>ʀɪᴇꜱᴇɴ-ᴋᴇᴋꜱ</b>")
                 .lore("<dark_gray>↪</dark_gray> <gray>+" + CookieManager.format(cm().perClick(d)) + " Kekse pro Klick",
-                        lastClick.isEmpty() ? "" : "<dark_gray>↪</dark_gray> " + lastClick)
-                .glow(true).build(), e -> {
-            long baked = cm().click(player);
-            if (baked == 0) return;
-            if (baked < 0) {
-                lastClick = "<gold><b>ᴋʀɪᴛɪꜱᴄʜ!</b></gold> <yellow>+" + CookieManager.format(-baked);
-                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.8f, 1.4f);
-            } else {
-                lastClick = "<yellow>+" + CookieManager.format(baked);
-                player.playSound(player.getLocation(), Sound.BLOCK_WOOL_BREAK, 0.6f, 1.6f);
+                        "<dark_gray>↪</dark_gray> <gray>" + (world ? "Klick den Riesen-Keks in der Lobby!" : "Noch kein Riesen-Keks gesetzt (/setcookie)"),
+                        "<dark_gray>↪</dark_gray> <gray>Goldene Kekse erscheinen rund um ihn")
+                .glow(true).build());
+
+        boolean kek = d.cookie("kekrank") == 1;
+        long kekCost = plugin.configs().cfg().cookieClicker.kekRankCookies;
+        int boost = (int) Math.round(plugin.configs().cfg().cookieClicker.kekBoost * 100);
+        set(38, new ItemBuilder(Material.PLAYER_HEAD).skull(plugin.configs().cfg().cookieClicker.head)
+                .name((Text.icon("r_kek") == null ? "" : Text.icon("r_kek") + " ") + "<gradient:#c79081:#ffd27f><b>ᴋᴇᴋ-ʀᴀɴɢ</b></gradient>")
+                .lore("<dark_gray>↪</dark_gray> <gray>Der krasseste Rang der Lobby",
+                        "<dark_gray>↪</dark_gray> <gold>+" + boost + "% <gray>Kekse pro Klick & Sekunde",
+                        "<dark_gray>↪</dark_gray> <gray>Kek-Badge in Chat, Tab & über dem Kopf",
+                        "<dark_gray>↪</dark_gray> <gray>Keks-Krümel-Spur & Join-Nachricht",
+                        "",
+                        kek ? "<dark_gray>»</dark_gray> <green>Freigeschaltet" : "<dark_gray>»</dark_gray> " + (d.cookies() >= kekCost ? "<green>" : "<red>")
+                                + "Preis: " + CookieManager.format(kekCost) + " Kekse")
+                .glow(kek).build(), e -> {
+            if (cm().hasKekFlag(player)) {
+                plugin.configs().send(player, "kek_already");
+                return;
             }
+            if (!cm().unlockKek(player)) {
+                deny();
+                plugin.configs().send(player, "cookie_not_enough", "missing",
+                        CookieManager.format(Math.max(0, kekCost - plugin.data().get(player).cookies())));
+                return;
+            }
+            player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            player.getWorld().spawnParticle(Particle.ITEM, player.getLocation().add(0, 1, 0), 80, 0.6, 0.8, 0.6, 0.15, new ItemStack(Material.COOKIE));
+            plugin.configs().send(player, "kek_unlocked", "boost", Integer.toString(boost));
+            Bukkit.broadcast(plugin.configs().msg("kek_broadcast", "name", player.getName()));
             refresh();
         });
 
@@ -115,18 +129,6 @@ public final class CookieMenu extends Menu {
                     double missing = cm().cost(plugin.data().get(player), u, amount) - plugin.data().get(player).cookies();
                     if (missing > 0) plugin.configs().send(player, "cookie_not_enough", "missing", CookieManager.format(missing));
                 }
-                refresh();
-            });
-        }
-
-        if (goldenSlot >= 0) {
-            set(goldenSlot, new ItemBuilder(Material.GOLDEN_APPLE).name("<gold><b>ɢᴏʟᴅᴇɴᴇʀ ᴋᴇᴋꜱ</b>")
-                    .lore("<dark_gray>↪</dark_gray> <yellow>Schnell klicken!").glow(true).build(), e -> {
-                long bonus = Math.max(100, cm().perSecond(d) * 60 + cm().perClick(d) * 20);
-                cm().bake(player, d, bonus);
-                goldenSlot = -1;
-                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 2f);
-                plugin.configs().send(player, "cookie_golden", "cookies", CookieManager.format(bonus));
                 refresh();
             });
         }

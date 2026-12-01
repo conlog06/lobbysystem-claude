@@ -133,6 +133,33 @@ public final class ConfigManager {
             config.migrations.add("ranks_shop_2_9");
             changed = true;
         }
+        if (!config.migrations.contains("ranks_all_2_11")) {
+            // Alle Team-Ränge (Owner … YouTuber) + Kek-Rang ergänzen, Sortierung vereinheitlichen
+            int added = 0;
+            for (Rank r : Rank.allDefaults()) {
+                if (r.permission == null || r.permission.isBlank()) continue;
+                Rank existing = ranks.stream().filter(x -> (x.permission != null && x.permission.equalsIgnoreCase(r.permission))
+                        || (x.name != null && x.name.equalsIgnoreCase(r.name))).findFirst().orElse(null);
+                if (existing == null) {
+                    ranks.add(r);
+                    added++;
+                } else if (existing.permission != null && existing.permission.equalsIgnoreCase(r.permission)) {
+                    existing.priority = r.priority;
+                }
+            }
+            ranks.sort((a, b) -> Integer.compare(a.priority, b.priority));
+            write("ranks.json", GSON.toJson(ranks));
+            if (added > 0) plugin.getLogger().info("ranks.json: " + added + " Ränge ergänzt (Team-Ränge & Kek).");
+            // LuckPerms-Setup um Team-Ränge & Kek erweitern
+            if (config.rankShop.setupCommands.stream().noneMatch(c -> c.startsWith("lp creategroup owner"))) {
+                List<String> cmds = new ArrayList<>(PluginConfig.staffSetupCommands());
+                cmds.addAll(config.rankShop.setupCommands);
+                cmds.addAll(PluginConfig.kekSetupCommands());
+                config.rankShop.setupCommands = cmds;
+            }
+            config.migrations.add("ranks_all_2_11");
+            changed = true;
+        }
         if (!config.migrations.contains("crafterteam_logo_2_9")) {
             // CrafterTeam-Logo aus dem Ressourcenpaket im Tab-Header (nur wenn der Standard-Header noch drin ist)
             if (config.tablist.header != null && config.tablist.header.contains("ᴄʀᴀꜰᴛᴇʀᴛᴇᴀᴍ.ᴅᴇ</b></gradient>\n<gray>Willkommen")) {
@@ -308,6 +335,8 @@ public final class ConfigManager {
         public SLoc spawn;
         public SLoc reward;
         public SLoc settings;
+        /** Riesen-Keks des Cookie Clickers (/setcookie) */
+        public SLoc cookie;
         /** Bestenlisten: Typ (coins, playtime, streak, friends) -> Position */
         public Map<String, SLoc> leaderboards = new LinkedHashMap<>();
         public List<String> info = new ArrayList<>(List.of(
@@ -347,27 +376,57 @@ public final class ConfigManager {
         }
 
         /** Kaufbare Ränge (Rang-Shop) – Reihenfolge = Wertigkeit */
+        /** Team-Ränge (Reihenfolge = Sortierung im Tab) */
+        static List<Rank> staffRanks() {
+            List<Rank> l = new ArrayList<>();
+            l.add(new Rank("Owner", "lobbysystem.rank.owner", 0, "<gradient:#ff416c:#ff4b2b>ᴏᴡɴᴇʀ</gradient> <dark_gray>•</dark_gray> ", "dark_red", "<gradient:#ff416c:#ff4b2b>Owner</gradient>"));
+            l.add(new Rank("Leitung", "lobbysystem.rank.leitung", 1, "<dark_red>ʟᴇɪᴛᴜɴɢ <dark_gray>•</dark_gray> ", "dark_red", "<dark_red>Leitung"));
+            l.add(new Rank("Admin", "lobbysystem.rank.admin", 2, "<red>ᴀᴅᴍɪɴ <dark_gray>•</dark_gray> ", "red", "<red>Admin"));
+            l.add(new Rank("Developer", "lobbysystem.rank.dev", 3, "<aqua>ᴅᴇᴠ <dark_gray>•</dark_gray> ", "aqua", "<aqua>Developer"));
+            l.add(new Rank("SrModerator", "lobbysystem.rank.srmod", 4, "<dark_green>ꜱʀ-ᴍᴏᴅ <dark_gray>•</dark_gray> ", "dark_green", "<dark_green>Sr. Moderator"));
+            l.add(new Rank("Moderator", "lobbysystem.rank.mod", 5, "<dark_green>ᴍᴏᴅ <dark_gray>•</dark_gray> ", "dark_green", "<dark_green>Moderator"));
+            l.add(new Rank("Supporter", "lobbysystem.rank.sup", 6, "<green>ꜱᴜᴘ <dark_gray>•</dark_gray> ", "green", "<green>Supporter"));
+            l.add(new Rank("Builder", "lobbysystem.rank.builder", 7, "<yellow>ʙᴜɪʟᴅᴇʀ <dark_gray>•</dark_gray> ", "yellow", "<yellow>Builder"));
+            l.add(new Rank("Content", "lobbysystem.rank.content", 8, "<dark_purple>ᴄᴏɴᴛᴇɴᴛ <dark_gray>•</dark_gray> ", "dark_purple", "<dark_purple>Content"));
+            l.add(new Rank("YouTuber", "lobbysystem.rank.youtuber", 9, "<red>ʏᴏᴜᴛᴜʙᴇʀ <dark_gray>•</dark_gray> ", "red", "<red>YouTuber"));
+            return l;
+        }
+
+        /** Der Kek-Rang – freischaltbar im Cookie Clicker */
+        static Rank kekRank() {
+            Rank r = new Rank("Kek", KEK_PERMISSION, 10, "<gradient:#c79081:#ffd27f><b>ᴋᴇᴋ</b></gradient> <dark_gray>•</dark_gray> ", "gold",
+                    "<gradient:#c79081:#ffd27f><b>Kek</b></gradient>");
+            r.badge = "kek";
+            return r;
+        }
+
+        public static final String KEK_PERMISSION = "lobbysystem.rank.kek";
+
+        public boolean isKek() {
+            return KEK_PERMISSION.equalsIgnoreCase(permission) || "kek".equalsIgnoreCase(name);
+        }
+
         static List<Rank> shopRanks() {
             List<Rank> l = new ArrayList<>();
-            l.add(new Rank("Legende", "lobbysystem.rank.legende", 7, "<gradient:#f9d423:#ff4e50>ʟᴇɢᴇɴᴅᴇ</gradient> <dark_gray>•</dark_gray> ", "gold", "<gradient:#f9d423:#ff4e50>Legende</gradient>"));
-            l.add(new Rank("Elite", "lobbysystem.rank.elite", 8, "<light_purple>ᴇʟɪᴛᴇ <dark_gray>•</dark_gray> ", "light_purple", "<light_purple>Elite"));
-            l.add(new Rank("Premium+", "lobbysystem.rank.premiumplus", 9, "<gold>ᴘʀᴇᴍɪᴜᴍ+ <dark_gray>•</dark_gray> ", "gold", "<gold>Premium+"));
-            l.add(new Rank("Premium", "lobbysystem.rank.premium", 10, "<gold>ᴘʀᴇᴍɪᴜᴍ <dark_gray>•</dark_gray> ", "gold", "<gold>Premium"));
-            l.add(new Rank("VIP", "lobbysystem.rank.vip", 11, "<green>ᴠɪᴘ <dark_gray>•</dark_gray> ", "green", "<green>VIP"));
+            l.add(new Rank("Legende", "lobbysystem.rank.legende", 11, "<gradient:#f9d423:#ff4e50>ʟᴇɢᴇɴᴅᴇ</gradient> <dark_gray>•</dark_gray> ", "gold", "<gradient:#f9d423:#ff4e50>Legende</gradient>"));
+            l.add(new Rank("Elite", "lobbysystem.rank.elite", 12, "<light_purple>ᴇʟɪᴛᴇ <dark_gray>•</dark_gray> ", "light_purple", "<light_purple>Elite"));
+            l.add(new Rank("Premium+", "lobbysystem.rank.premiumplus", 13, "<gold>ᴘʀᴇᴍɪᴜᴍ+ <dark_gray>•</dark_gray> ", "gold", "<gold>Premium+"));
+            l.add(new Rank("Premium", "lobbysystem.rank.premium", 14, "<gold>ᴘʀᴇᴍɪᴜᴍ <dark_gray>•</dark_gray> ", "gold", "<gold>Premium"));
+            l.add(new Rank("VIP", "lobbysystem.rank.vip", 15, "<green>ᴠɪᴘ <dark_gray>•</dark_gray> ", "green", "<green>VIP"));
             return l;
         }
 
         static List<Rank> defaults() {
-            List<Rank> l = new ArrayList<>();
-            l.add(new Rank("Leitung", "lobbysystem.rank.leitung", 1, "<dark_red>ʟᴇɪᴛᴜɴɢ <dark_gray>•</dark_gray> ", "dark_red", "<dark_red>Leitung"));
-            l.add(new Rank("Admin", "lobbysystem.rank.admin", 2, "<red>ᴀᴅᴍɪɴ <dark_gray>•</dark_gray> ", "red", "<red>Admin"));
-            l.add(new Rank("Developer", "lobbysystem.rank.dev", 3, "<aqua>ᴅᴇᴠ <dark_gray>•</dark_gray> ", "aqua", "<aqua>Developer"));
-            l.add(new Rank("Moderator", "lobbysystem.rank.mod", 4, "<dark_green>ᴍᴏᴅ <dark_gray>•</dark_gray> ", "dark_green", "<dark_green>Moderator"));
-            l.add(new Rank("Supporter", "lobbysystem.rank.sup", 5, "<green>ꜱᴜᴘ <dark_gray>•</dark_gray> ", "green", "<green>Supporter"));
-            l.add(new Rank("Builder", "lobbysystem.rank.builder", 6, "<yellow>ʙᴜɪʟᴅᴇʀ <dark_gray>•</dark_gray> ", "yellow", "<yellow>Builder"));
+            List<Rank> l = new ArrayList<>(staffRanks());
+            l.add(kekRank());
             l.addAll(shopRanks());
             l.add(new Rank("Spieler", "", 99, "<gray>", "gray", "<gray>Spieler"));
             return l;
+        }
+
+        /** Alle Standard-Ränge (für Migration) */
+        static List<Rank> allDefaults() {
+            return defaults();
         }
     }
 }

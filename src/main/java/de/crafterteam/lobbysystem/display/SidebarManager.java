@@ -66,6 +66,19 @@ public final class SidebarManager {
     }
 
     private ConfigManager.Rank resolveRank(Player player) {
+        ConfigManager.Rank r = resolveBaseRank(player);
+        // Kek-Rang (im Cookie Clicker freigeschaltet): sticht alle Ränge unterhalb des Teams aus
+        if (!r.isKek() && plugin.cookies() != null && plugin.cookies().hasKekFlag(player)) {
+            ConfigManager.Rank kek = c().ranks().stream().filter(ConfigManager.Rank::isKek).findFirst().orElse(null);
+            // LuckPerms-Ränge: Priorität = 999 - Gewichtung (Kek-Gruppe hat Gewichtung 55)
+            boolean lp = c().cfg().integrations.luckPermsRanks && Bukkit.getPluginManager().isPluginEnabled("LuckPerms");
+            int kekPriority = lp ? 999 - 55 : (kek == null ? 0 : kek.priority);
+            if (kek != null && r.priority > kekPriority) return kek;
+        }
+        return r;
+    }
+
+    private ConfigManager.Rank resolveBaseRank(Player player) {
         if (c().cfg().integrations.luckPermsRanks && Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
             try {
                 return de.crafterteam.lobbysystem.hook.LuckPermsRanks.rank(player);
@@ -92,7 +105,9 @@ public final class SidebarManager {
         String n = source == null ? "" : source.toLowerCase().replace("+", "plus").replaceAll("[^a-z]", "");
         return switch (n) {
             case "developer", "entwickler" -> "dev";
-            case "moderator", "srmoderator" -> "mod";
+            case "moderator", "mod" -> "mod";
+            case "srmoderator", "srmod", "seniormoderator" -> "srmod";
+            case "kek", "keks", "cookie" -> "kek";
             case "supporter", "srsupporter" -> "sup";
             case "inhaber", "owner", "besitzer" -> "owner";
             case "contentcreator", "creator" -> "content";

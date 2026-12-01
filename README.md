@@ -19,6 +19,22 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.11
+
+**Riesen-Keks in der Lobby** – `/setcookie` setzt einen drehenden Cookie-Kopf (Standard: Kopf von *QuadratCookie*,
+änderbar über `cookieClicker.head`, auch `texture:<Base64>`). **Links- oder Rechtsklick backt Kekse** direkt in der Welt
+(mit „+123“-Anzeige, Krümel-Partikeln, kritischen Klicks), **Sneak + Klick** öffnet Upgrades & Kek-Rang.
+Goldene Kekse erscheinen rund um den Riesen-Keks – wer zuerst klickt, bekommt den Bonus. `/setcookie remove` entfernt ihn.
+
+**Alle Ränge** – `ranks.json` und `/lobbysystem setupranks` enthalten jetzt das komplette Team:
+Owner · Leitung · Admin · Developer · Sr-Moderator · Moderator · Supporter · Builder · Content · YouTuber
+(+ Kek, Legende, Elite, Premium+, Premium, VIP) – inkl. LuckPerms-Gewichtung, Prefix, Vererbung und Lobby-Rechten.
+Bestehende `ranks.json` & Setup-Befehle werden automatisch ergänzt.
+
+**Der Kek-Rang** 🍪 – im Cookie Clicker für 25 Mio. Kekse freischaltbar (`cookieClicker.kekRankCookies`):
+eigenes Badge mit Keks, **+25 % Kekse**, Keks-Krümel-Spur, Join-Ansage, Ansage beim Freischalten.
+Mit LuckPerms wird automatisch die Gruppe `kek` vergeben (`lp user … parent add kek`).
+
 ## Neu in 2.10 – Parkour, Haustiere, Wochen-Challenges, Elo
 - **Parkour:** beliebig viele Kurse mit Start, Checkpoints & Ziel (am besten Druckplatten), Zeit in der Actionbar, Hotbar mit Checkpoint/Neustart/Verlassen,
   Bestzeiten & Bestenliste (`/parkour top`), Coins für den ersten Abschluss und neue Bestzeiten, Rekord-Ansage, Hologramme. Einrichten:

@@ -239,8 +239,18 @@ public final class CosmeticManager implements Listener {
 
     // ---------------------------------------------------------------- Tick (jeden Tick)
 
+    private static final org.bukkit.inventory.ItemStack CRUMB = new org.bukkit.inventory.ItemStack(Material.COOKIE);
+
     public void tick() {
         ticks++;
+        // Kek-Rang: Keks-Krümel-Spur beim Laufen
+        if (ticks % 4 == 0) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (plugin.lobby().isBuilding(p) || !plugin.cookies().hasKek(p)) continue;
+                if (p.getVelocity().clone().setY(0).lengthSquared() < 0.003) continue;
+                for (Player viewer : viewers(p, 900)) viewer.spawnParticle(Particle.ITEM, p.getLocation().add(0, 0.15, 0), 2, 0.15, 0.02, 0.15, 0.01, CRUMB);
+            }
+        }
         for (Map.Entry<UUID, BlockDisplay> e : new ArrayList<>(balloons.entrySet())) {
             Player p = Bukkit.getPlayer(e.getKey());
             BlockDisplay d = e.getValue();

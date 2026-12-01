@@ -62,6 +62,7 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.storage.GameStatsService gameStats;
     private de.crafterteam.lobbysystem.progression.LevelManager levels;
     private de.crafterteam.lobbysystem.progression.CookieManager cookies;
+    private de.crafterteam.lobbysystem.progression.CookieWorld cookieWorld;
     private de.crafterteam.lobbysystem.lobby.ParkourManager parkour;
     private de.crafterteam.lobbysystem.progression.WeeklyManager weekly;
     private boolean started;
@@ -129,6 +130,8 @@ public final class LobbySystem extends JavaPlugin {
             pm.registerEvents(pack, this);
             pm.registerEvents(leaderboards, this);
             pm.registerEvents(sit, this);
+            cookieWorld = new de.crafterteam.lobbysystem.progression.CookieWorld(this);
+            pm.registerEvents(cookieWorld, this);
             pm.registerEvents(cosmetics.pets(), this);
             if (configs.cfg().parkour.enabled) {
                 parkour = new de.crafterteam.lobbysystem.lobby.ParkourManager(this);
@@ -136,7 +139,7 @@ public final class LobbySystem extends JavaPlugin {
                 register("parkour", parkour);
             }
             for (String cmd : new String[]{"build", "lobbycoins", "setreward", "setsettings", "setspawn", "setwarp", "warp", "spawn",
-                    "tpcoord", "setleaderboard", "cookie"}) {
+                    "tpcoord", "setleaderboard", "cookie", "setcookie"}) {
                 register(cmd, commands);
             }
         } else {
@@ -242,12 +245,14 @@ public final class LobbySystem extends JavaPlugin {
                 sidebar.tick();
                 bars.tick();
                 cookies.second();
+                cookieWorld.second();
                 if (configs.cfg().protection.alwaysDay) {
                     for (World w : Bukkit.getWorlds()) w.setTime(6000);
                 }
             }, 20L, 20L);
             // jeden Tick: Ballone & Partikel
             Bukkit.getScheduler().runTaskTimer(this, cosmetics::tick, 1L, 1L);
+            Bukkit.getScheduler().runTaskTimer(this, cookieWorld::tick, 1L, 1L);
             // alle 2 Sekunden: NPCs prüfen, alle 5 Sekunden: Bestenlisten-Hologramme
             Bukkit.getScheduler().runTaskTimer(this, npcs::tick, 40L, 40L);
             Bukkit.getScheduler().runTaskTimer(this, leaderboards::tick, 100L, 100L);
@@ -287,6 +292,7 @@ public final class LobbySystem extends JavaPlugin {
         }
         cosmetics.reload();
         leaderboards.despawnAll();
+        cookieWorld.despawn();
         leaderboards.refresh();
         bars.reload();
         pack.start();
@@ -312,6 +318,7 @@ public final class LobbySystem extends JavaPlugin {
         if (cosmetics != null) cosmetics.shutdown();
         if (npcs != null) npcs.despawnAll();
         if (leaderboards != null) leaderboards.despawnAll();
+        if (cookieWorld != null) cookieWorld.despawn();
         if (sit != null) sit.shutdown();
         if (bars != null) {
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -407,6 +414,10 @@ public final class LobbySystem extends JavaPlugin {
 
     public de.crafterteam.lobbysystem.progression.WeeklyManager weekly() {
         return weekly;
+    }
+
+    public de.crafterteam.lobbysystem.progression.CookieWorld cookieWorld() {
+        return cookieWorld;
     }
 
     public de.crafterteam.lobbysystem.progression.CookieManager cookies() {

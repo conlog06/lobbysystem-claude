@@ -107,6 +107,16 @@ def gem():
     d.line((3, 6, 12, 6), fill=(30, 160, 200, 255))
     return im
 
+def cookie_icon():
+    im = img(); d = ImageDraw.Draw(im)
+    d.ellipse((1, 1, 14, 14), fill=(110, 60, 25, 255))
+    d.ellipse((2, 2, 13, 13), fill=(214, 150, 80, 255))
+    d.ellipse((3, 3, 9, 8), fill=(228, 170, 100, 255))
+    for x, y in [(5, 5), (9, 4), (10, 9), (6, 10), (8, 7), (4, 8), (11, 6)]:
+        d.rectangle((x, y, x + 1, y + 1), fill=(70, 35, 15, 255))
+    d.point((4, 3), fill=(255, 225, 170, 255))
+    return im
+
 ICONS = [
     ("coin", "", coin()), ("clock", "", clock()), ("rank", "", star()),
     ("clan", "", shield()), ("friends", "", friends()), ("party", "", party()),
@@ -114,6 +124,7 @@ ICONS = [
     ("online", "", dot((80, 230, 90, 255), (30, 140, 40, 255))),
     ("offline", "", dot((235, 70, 70, 255), (150, 30, 30, 255))),
     ("gem", "", gem()),
+    ("cookie", "", cookie_icon()),
 ]
 
 
@@ -398,6 +409,8 @@ FONT = {
  "Z": ["#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"],
  "+": [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
  " ": ["..", "..", "..", "..", "..", "..", ".."],
+ ".": [".", ".", ".", ".", ".", ".", "#"],
+ "-": ["...", "...", "...", "###", "...", "...", "..."],
 }
 
 def shade(c, f):
@@ -432,6 +445,47 @@ def badge(text, color):
         x += w + 1
     return im
 
+def kek_badge():
+    """Der Kek-Rang: Keks-Icon, Gold-Braun-Verlauf, goldener Rand, Glitzer."""
+    text = "KEK"
+    widths = [len(FONT[ch][0]) for ch in text]
+    tw = sum(widths) + len(text) - 1
+    icon_w = 11
+    W, H = tw + 10 + icon_w, 16
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, W - 1, H - 1), radius=3, fill=(255, 200, 60, 255))      # Goldrand
+    for x in range(1, W - 1):
+        t = x / (W - 2)
+        c = (int(150 + 70 * t), int(90 + 70 * t), int(40 + 20 * t), 255)              # Braun → Karamell
+        d.line((x, 1, x, H - 2), fill=c)
+    for y, f in [(1, 0.45), (2, 0.25)]:                                                 # Glanz oben
+        for x in range(2, W - 2):
+            r, g, b, a = im.getpixel((x, y))
+            im.putpixel((x, y), (int(r + (255 - r) * f), int(g + (255 - g) * f), int(b + (255 - b) * f), 255))
+    # Keks-Icon
+    d.ellipse((3, 3, 12, 12), fill=(120, 70, 30, 255))
+    d.ellipse((4, 4, 11, 11), fill=(214, 150, 80, 255))
+    for x, y in [(6, 6), (9, 7), (7, 9), (5, 8), (10, 10)]:
+        d.point((x, y), fill=(70, 35, 15, 255))
+    px(d, [(5, 5)], (255, 220, 170, 255))
+    x, y0 = 4 + icon_w, 4
+    for ch, w in zip(text, widths):
+        rows = FONT[ch]
+        for ry, row in enumerate(rows):
+            for rx, v in enumerate(row):
+                if v == "#":
+                    d.point((x + rx + 1, y0 + ry + 1), fill=(90, 45, 10, 255))
+        for ry, row in enumerate(rows):
+            for rx, v in enumerate(row):
+                if v == "#":
+                    d.point((x + rx, y0 + ry), fill=(255, 236, 150, 255))
+        x += w + 1
+    # Glitzer
+    for sx, sy in [(W - 4, 3), (W - 6, 12)]:
+        d.point((sx, sy), fill=(255, 255, 255, 255))
+    return im
+
 # key, Zeichen, Text, Farbe  (Keys passen automatisch zu den Rangnamen in ranks.json)
 BADGES = [
     ("owner",       "", "OWNER",    (170, 0, 0)),
@@ -450,6 +504,8 @@ BADGES = [
     ("team",        "", "TEAM",     (90, 60, 200)),
     ("elite",       "", "ELITE",    (170, 60, 220)),
     ("legende",     "", "LEGENDE",  (235, 120, 20)),
+    ("kek",         "", None,       None),            # Spezial-Badge mit Keks (kek_badge)
+    ("srmod",       "", "SR-MOD",   (0, 110, 30)),
 ]
 
 def logo():
@@ -514,7 +570,7 @@ def main():
         files[f"assets/lobbysystem/textures/font/{name}.png"] = buf.getvalue()
         providers.append({"type": "bitmap", "file": f"lobbysystem:font/{name}.png", "ascent": ascent, "height": height, "chars": [ch]})
     for key, ch, text, color in BADGES:
-        buf = io.BytesIO(); badge(text, color).save(buf, "PNG", optimize=True)
+        buf = io.BytesIO(); (kek_badge() if key == "kek" else badge(text, color)).save(buf, "PNG", optimize=True)
         files[f"assets/lobbysystem/textures/font/rank/{key}.png"] = buf.getvalue()
         providers.append({"type": "bitmap", "file": f"lobbysystem:font/rank/{key}.png", "ascent": 7, "height": 8, "chars": [ch]})
     files["assets/minecraft/font/default.json"] = json.dumps({"providers": providers}, indent=2).encode()

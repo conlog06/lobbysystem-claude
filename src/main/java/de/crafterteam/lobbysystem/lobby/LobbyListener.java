@@ -90,6 +90,12 @@ public final class LobbyListener implements Listener {
 
         plugin.initPlayer(player, true);
         plugin.lobby().welcome(player);
+        // Kek-Rang: Join-Ansage
+        org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline() && plugin.cookies().hasKek(player)) {
+                org.bukkit.Bukkit.broadcast(c().msg("kek_join", "name", player.getName()));
+            }
+        }, 20L);
         plugin.pack().join(player);
         plugin.data().presence(player.getUniqueId(), c().cfg().proxyServerName);
         plugin.clans().refresh(player.getUniqueId());
