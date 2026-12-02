@@ -386,6 +386,9 @@ public class PluginConfig {
          * Aktiv: Freunde/Party/Clan, Chat-Filter, Party-Nachziehen & Online-Meldungen übernimmt der Proxy.
          */
         public String mode = "auto";
+        /** Einstellung "Beim Betreten direkt auf …" (Proxy-Routing). Leer = Option ausblenden. Muss zu routing.auto-join im BungeeSystem passen. */
+        public String autoJoinGroup = "worldevolution";
+        public String autoJoinName = "<green>WorldEvolution";
     }
 
     public static class Social {

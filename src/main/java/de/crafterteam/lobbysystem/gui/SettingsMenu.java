@@ -6,6 +6,7 @@ import de.crafterteam.lobbysystem.util.ItemBuilder;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -31,6 +32,12 @@ public final class SettingsMenu extends Menu {
         if (plugin.configs().perm("fly") != null && plugin.configs().has(player, "fly")) {
             toggle(22, Material.ELYTRA, "Fliegen", d::fly, d::fly, () -> plugin.lobby().applyDoubleJump(player, d));
         }
+        var bs = plugin.configs().cfg().bungeeSystem;
+        if (bs.autoJoinGroup != null && !bs.autoJoinGroup.isBlank() && plugin.proxy() != null && plugin.proxy().active("routing")) {
+            String group = bs.autoJoinGroup.toLowerCase(java.util.Locale.ROOT);
+            toggle(20, Material.GRASS_BLOCK, "Direkt auf " + net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(bs.autoJoinName),
+                    () -> group.equals(d.autoJoin()), on -> d.autoJoin(on ? group : ""), () -> plugin.data().save(d));
+        }
         fill(Material.GRAY_STAINED_GLASS_PANE);
     }
 
@@ -38,7 +45,9 @@ public final class SettingsMenu extends Menu {
         boolean on = get.getAsBoolean();
         String state = on ? "<green>" + name + " aktiviert" : "<red>" + name + " deaktiviert";
         set(slot, new ItemBuilder(mat).name("<dark_gray>-●</dark_gray> <aqua>" + name)
-                .lore("<dark_gray>↪</dark_gray> " + state, "", "<dark_gray>»</dark_gray> <gray>Klicke zum Umschalten")
+                .lore(slot == 20 ? List.of("<dark_gray>↪</dark_gray> " + state, "<dark_gray>↪</dark_gray> <gray>Beim Betreten des Netzwerks direkt dorthin,",
+                        "<dark_gray>↪</dark_gray> <gray>ist der Server offline → Lobby", "", "<dark_gray>»</dark_gray> <gray>Klicke zum Umschalten")
+                        : List.of("<dark_gray>↪</dark_gray> " + state, "", "<dark_gray>»</dark_gray> <gray>Klicke zum Umschalten"))
                 .glow(on).hideFlags().build(), e -> {
             boolean now = !get.getAsBoolean();
             setter.accept(now);

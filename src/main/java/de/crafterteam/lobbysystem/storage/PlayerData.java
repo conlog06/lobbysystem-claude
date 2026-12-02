@@ -25,6 +25,8 @@ public final class PlayerData {
     private volatile boolean tpEffects = true;
     private volatile boolean silent = false;
     private volatile boolean fly = false;
+    /** Server-Gruppe, die der Proxy beim Betreten des Netzwerks statt der Lobby wählt ("" = Lobby) */
+    private volatile String autoJoin = "";
     /** true beim allerersten Join (nicht gespeichert) */
     private volatile boolean firstJoin = false;
     private volatile Visibility visibility = Visibility.ALL;
@@ -53,7 +55,7 @@ public final class PlayerData {
 
     public String settingsString() {
         return "dj=" + b(doubleJump) + ";sb=" + b(scoreboard) + ";bars=" + b(bars) + ";tp=" + b(tpEffects)
-                + ";silent=" + b(silent) + ";fly=" + b(fly) + ";vis=" + visibility.name();
+                + ";silent=" + b(silent) + ";fly=" + b(fly) + ";vis=" + visibility.name() + (autoJoin.isEmpty() ? "" : ";join=" + autoJoin);
     }
 
     public void loadSettings(String s) {
@@ -64,6 +66,7 @@ public final class PlayerData {
         tpEffects = !"0".equals(m.get("tp"));
         silent = "1".equals(m.get("silent"));
         fly = "1".equals(m.get("fly"));
+        autoJoin = m.getOrDefault("join", "");
         try {
             visibility = Visibility.valueOf(m.getOrDefault("vis", "ALL"));
         } catch (IllegalArgumentException e) {
@@ -171,6 +174,8 @@ public final class PlayerData {
     public void silent(boolean v) { silent = v; dirty = true; }
     public boolean fly() { return fly; }
     public void fly(boolean v) { fly = v; dirty = true; }
+    public String autoJoin() { return autoJoin; }
+    public void autoJoin(String v) { autoJoin = v == null ? "" : v; dirty = true; }
     public boolean firstJoin() { return firstJoin; }
     public void firstJoin(boolean v) { firstJoin = v; }
     public Visibility visibility() { return visibility; }

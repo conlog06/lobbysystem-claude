@@ -35,6 +35,9 @@ Bestehende `ranks.json` & Setup-Befehle werden automatisch ergänzt.
 eigenes Badge mit Keks, **+25 % Kekse**, Keks-Krümel-Spur, Join-Ansage, Ansage beim Freischalten.
 Mit LuckPerms wird automatisch die Gruppe `kek` vergeben (`lp user … parent add kek`).
 
+## Neu in 2.11
+- **Einstellung „Direkt auf WorldEvolution“** (Einstellungen, nur mit BungeeSystem 1.4+): beim Betreten des Netzwerks direkt auf WorldEvolution statt in die Lobby – ist der Server offline, landet man in der Lobby. Gruppe/Name in `bungeeSystem.autoJoinGroup` / `autoJoinName`
+
 ## Neu in 2.10 – Parkour, Haustiere, Wochen-Challenges, Elo
 - **Parkour:** beliebig viele Kurse mit Start, Checkpoints & Ziel (am besten Druckplatten), Zeit in der Actionbar, Hotbar mit Checkpoint/Neustart/Verlassen,
   Bestzeiten & Bestenliste (`/parkour top`), Coins für den ersten Abschluss und neue Bestzeiten, Rekord-Ansage, Hologramme. Einrichten:
