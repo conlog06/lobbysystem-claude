@@ -698,13 +698,18 @@ public class PluginConfig {
                 + "<dark_gray>»</dark_gray> <yellow>Klicke zum Spielen";
     }
 
+    /** Zombies: eine Partie pro Map auf einem Server → Map-Auswahl wie bei MissileWars. */
+    public static final String ZOMBIES_TARGET = "lobbies:zombies:Zombies:<gradient:#56ab2f:#a8e063>Zombies – Map wählen</gradient>";
+
     public static List<String> defaultNavigator() {
         return new ArrayList<>(List.of(
                 modeEntry(19, "SPYGLASS", "mode_hideandseek", "HideAndSeek", "<aqua><b>ʜɪᴅᴇ ᴀɴᴅ ꜱᴇᴇᴋ</b>", "Verstecke dich als Block – oder suche!"),
                 modeEntry(21, "TNT", "mode_missilewars", "MissileWars", "<red><b>ᴍɪꜱꜱɪʟᴇ ᴡᴀʀꜱ</b>", "Raketen, Schilde & Portale")
                         .replace(";connect-best:MissileWars;", ";lobbies:missilewars:MissileWars;")
                         .replace("Klicke zum Spielen", "Klicke für die Lobby-Auswahl"),
-                modeEntry(23, "ZOMBIE_HEAD", "mode_zombies", "Zombies", "<dark_green><b>ᴢᴏᴍʙɪᴇꜱ</b>", "Überlebe Welle um Welle im Team"),
+                modeEntry(23, "ZOMBIE_HEAD", "mode_zombies", "Zombies", "<dark_green><b>ᴢᴏᴍʙɪᴇꜱ</b>", "Überlebe Welle um Welle im Team")
+                        .replace(";connect-best:Zombies;", ";" + ZOMBIES_TARGET + ";")
+                        .replace("Klicke zum Spielen", "Klicke für die Map-Auswahl"),
                 modeEntry(25, "GRASS_BLOCK", "mode_worldevolution", "WorldEvolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "Deine Welt entwickelt sich weiter"),
                 "40;CHEST@mode_lobby;spawn;<dark_gray>»</dark_gray> <yellow><b>ꜱᴘᴀᴡɴ</b>;<dark_gray>»</dark_gray> <gray>Zurück zum Spawn"
         ));

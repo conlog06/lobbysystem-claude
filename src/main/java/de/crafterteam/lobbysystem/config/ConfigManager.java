@@ -121,6 +121,19 @@ public final class ConfigManager {
             config.migrations.add("navigator_mw_lobbies_2_9");
             changed = true;
         }
+        if (!config.migrations.contains("navigator_zombies_maps_2_12")) {
+            // Zombies: Map-Auswahl statt direktem Connect
+            for (int i = 0; i < config.navigatorItems.size(); i++) {
+                String l = config.navigatorItems.get(i);
+                if (l.contains(";connect-best:Zombies;") || l.contains(";connect-best:Zombies*;")) {
+                    config.navigatorItems.set(i, l.replace(";connect-best:Zombies*;", ";connect-best:Zombies;")
+                            .replace(";connect-best:Zombies;", ";" + PluginConfig.ZOMBIES_TARGET + ";")
+                            .replace("Klicke zum Spielen", "Klicke für die Map-Auswahl"));
+                }
+            }
+            config.migrations.add("navigator_zombies_maps_2_12");
+            changed = true;
+        }
         if (!config.migrations.contains("ranks_shop_2_9")) {
             // Kaufbare Ränge (VIP, Premium, Premium+, Elite, Legende) in bestehende ranks.json übernehmen
             for (Rank r : Rank.shopRanks()) {

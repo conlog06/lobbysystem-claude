@@ -58,11 +58,27 @@ public final class GameLobbiesMenu extends Menu {
         }));
     }
 
+    /** Spielmodi mit fester Partie pro Map (Zombies): Map-Auswahl statt "Lobby #1". */
+    private boolean mapMode() {
+        return "zombies".equals(game);
+    }
+
+    /** "Einkaufszentrum (Totenstadt, Runde 3)" → "Einkaufszentrum" */
+    private static String mapName(String label) {
+        int i = label == null ? -1 : label.indexOf(" (");
+        return i > 0 ? label.substring(0, i) : (label == null ? "?" : label);
+    }
+
+    private static String mapDetail(String label) {
+        int i = label == null ? -1 : label.indexOf(" (");
+        return i > 0 && label.endsWith(")") ? label.substring(i + 2, label.length() - 1) : "";
+    }
+
     @Override
     protected void build() {
         String icon = "mode_" + game;
         if (lobbies.isEmpty()) {
-            set(22, new ItemBuilder(Material.BARRIER).name("<red>Keine Lobby gefunden")
+            set(22, new ItemBuilder(Material.BARRIER).name(mapMode() ? "<red>Keine Map gefunden" : "<red>Keine Lobby gefunden")
                     .lore("<dark_gray>»</dark_gray> <gray>Der Server startet vielleicht gerade.", "<dark_gray>»</dark_gray> <gray>Klicke für den Schnell-Beitritt").build(),
                     e -> join(null, -1));
         }
@@ -80,14 +96,24 @@ public final class GameLobbiesMenu extends Menu {
                 case "INGAME" -> "<red>● Runde läuft <gray>(zuschauen)";
                 default -> "<dark_gray>● Endet";
             };
+            boolean maps = mapMode();
+            String detail = mapDetail(l.map());
+            List<String> lore = new ArrayList<>();
+            if (maps) {
+                if (!detail.isEmpty()) lore.add("<dark_gray>↪</dark_gray> <gray>" + Text.escape(detail));
+            } else lore.add("<dark_gray>↪</dark_gray> <gray>Map: <white>" + Text.escape(l.map()));
+            lore.add("<dark_gray>↪</dark_gray> <gray>Spieler: <white>" + l.players() + "<dark_gray>/</dark_gray><white>" + l.max());
+            lore.add("<dark_gray>↪</dark_gray> " + state);
+            lore.add("");
+            if ("ENDING".equals(l.state())) lore.add("<dark_gray>»</dark_gray> <gray>Gleich wieder frei");
+            else if (l.open()) lore.add("<dark_gray>»</dark_gray> <yellow>Klicke zum Beitreten");
+            else {
+                lore.add("<dark_gray>»</dark_gray> <gold>⚠ " + ("INGAME".equals(l.state()) ? "Die Runde läuft schon" : "Die Partie ist voll"));
+                lore.add("<dark_gray>»</dark_gray> <yellow>Klicke zum Zuschauen");
+            }
             set(SLOTS[i], new ItemBuilder(mat).amount(Math.max(1, Math.min(64, l.players())))
-                    .name("<dark_gray>»</dark_gray> <white>Lobby #" + l.id())
-                    .lore("<dark_gray>↪</dark_gray> <gray>Map: <white>" + Text.escape(l.map()),
-                            "<dark_gray>↪</dark_gray> <gray>Spieler: <white>" + l.players() + "<dark_gray>/</dark_gray><white>" + l.max(),
-                            "<dark_gray>↪</dark_gray> " + state,
-                            "",
-                            "ENDING".equals(l.state()) ? "<dark_gray>»</dark_gray> <gray>Gleich wieder frei"
-                                    : "<dark_gray>»</dark_gray> <yellow>Klicke zum " + (l.open() ? "Beitreten" : "Zuschauen"))
+                    .name(maps ? "<dark_gray>»</dark_gray> <white><b>" + Text.escape(mapName(l.map())) + "</b>" : "<dark_gray>»</dark_gray> <white>Lobby #" + l.id())
+                    .lore(lore.toArray(new String[0]))
                     .glow(l.open()).hideFlags().build(), e -> {
                 if ("ENDING".equals(l.state())) {
                     deny();
@@ -99,10 +125,12 @@ public final class GameLobbiesMenu extends Menu {
         boolean anyOpen = lobbies.stream().anyMatch(GameLobby::open);
         // Schnell-Beitritt
         set(39, new ItemBuilder(Material.TNT).name("<dark_gray>»</dark_gray> <green>Schnell beitreten")
-                .lore("<dark_gray>↪</dark_gray> <gray>Die vollste offene Lobby – Runden füllen sich schneller", "",
+                .lore("<dark_gray>↪</dark_gray> <gray>" + (mapMode() ? "Die vollste offene Map" : "Die vollste offene Lobby") + " – Runden füllen sich schneller", "",
                         "<dark_gray>»</dark_gray> <yellow>Klicke zum Spielen").icon(player, icon).build(), e -> join(null, -1));
-        // Neue Lobby starten – nur wenn alle voll sind
-        if (anyOpen) {
+        // Neue Lobby starten – nur wenn alle voll sind (nicht bei festen Maps wie Zombies)
+        if (mapMode()) {
+            // nichts – jede Map hat genau eine Partie
+        } else if (anyOpen) {
             set(41, new ItemBuilder(Material.GRAY_DYE).name("<dark_gray>»</dark_gray> <gray>Neue Lobby starten")
                     .lore("<dark_gray>↪</dark_gray> <gray>Es gibt noch freie Lobbys –", "<dark_gray>↪</dark_gray> <gray>tritt einer davon bei!").build(), e -> deny());
         } else {
