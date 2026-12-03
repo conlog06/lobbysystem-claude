@@ -19,6 +19,9 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.11.1
+- **Chatfarben:** Spieler mit `lobbysystem.chat.color` (oder `bungeesystem.chat.color`) können im Chat Farb- und Formatcodes nutzen: `&c&l`, `&#ff8800` … Abschaltbar mit `chat.colors: false`.
+
 ## Neu in 2.11
 
 **Riesen-Keks in der Lobby** – `/setcookie` setzt einen drehenden Cookie-Kopf (Standard: Kopf von *QuadratCookie*,

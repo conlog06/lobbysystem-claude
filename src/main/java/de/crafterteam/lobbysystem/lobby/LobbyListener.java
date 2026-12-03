@@ -230,6 +230,11 @@ public final class LobbyListener implements Listener {
         Player sender = event.getPlayer();
         PluginConfig.Chat chat = c().cfg().chat;
         String plain = Text.plain(event.message()).trim();
+        // Farbcodes im Chat (&c, &l, &#ff8800) für Spieler mit Farb-Recht
+        if (chat.colors && (plain.indexOf('&') >= 0) && (sender.hasPermission("lobbysystem.chat.color") || sender.hasPermission("bungeesystem.chat.color"))) {
+            event.message(Text.chatColors(plain, true));
+            plain = Text.plain(event.message()).trim();
+        }
         // Anti-Spam & Filter macht das BungeeSystem auf dem Proxy (sonst doppelt)
         boolean proxyChat = plugin.proxy().active("chat");
         if (!proxyChat && (!c().has(sender, "chat_bypass") || c().perm("chat_bypass") == null)) {

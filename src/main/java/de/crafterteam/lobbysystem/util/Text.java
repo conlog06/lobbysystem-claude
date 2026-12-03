@@ -70,6 +70,27 @@ public final class Text {
         return out;
     }
 
+    private static final Pattern AMP_HEX = Pattern.compile("&#([0-9a-fA-F]{6})");
+
+    /**
+     * Chat-Nachricht mit Farbcodes: &c, &l, &#ff8800 … (für Spieler mit Farb-Recht).
+     * Ohne format = nur Farben, keine Fett/Kursiv/Magie-Codes.
+     */
+    public static Component chatColors(String raw, boolean format) {
+        if (raw == null || raw.isEmpty()) return Component.empty();
+        String s = AMP_HEX.matcher(raw).replaceAll(m -> {
+            StringBuilder b = new StringBuilder("§x");
+            for (char c : m.group(1).toCharArray()) b.append('§').append(c);
+            return java.util.regex.Matcher.quoteReplacement(b.toString());
+        });
+        s = AMP_CODE.matcher(s).replaceAll(m -> {
+            char c = Character.toLowerCase(m.group(1).charAt(0));
+            if (!format && "klmno".indexOf(c) >= 0) return "";
+            return "§" + c;
+        });
+        return LEGACY.deserialize(s);
+    }
+
     /** Ersetzt {key}-Platzhalter. Werte werden für MiniMessage escaped (keine Tag-Injection über Namen). */
     public static Component parse(String s, Map<String, String> placeholders) {
         return parse(apply(s, placeholders));

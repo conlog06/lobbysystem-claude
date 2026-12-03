@@ -185,6 +185,8 @@ public class PluginConfig {
         public String mentionFormat = "<yellow>@{name}</yellow>";
         /** Wörter, die durch *** ersetzt werden (Groß-/Kleinschreibung egal) */
         public List<String> filter = new ArrayList<>();
+        /** Farbcodes im Chat (&c&l, &#ff8800) für Spieler mit lobbysystem.chat.color oder bungeesystem.chat.color */
+        public boolean colors = true;
     }
 
     public static class Join {
@@ -316,7 +318,7 @@ public class PluginConfig {
                 "lp group premium meta setprefix 20 \"&6&lPREMIUM &8• &6\"",
                 "lp group premium permission set lobbysystem.rank.premium true", "lp group premium permission set lobbysystem.reward.premium true",
                 "lp group premium permission set lobbysystem.fly true", "lp group premium permission set bungeesystem.party.premium true",
-                "lp group premium permission set bungeesystem.chat.color true",
+                "lp group premium permission set bungeesystem.chat.color true", "lp group premium permission set lobbysystem.chat.color true",
                 "lp creategroup premiumplus", "lp group premiumplus setweight 30", "lp group premiumplus parent add premium",
                 "lp group premiumplus meta setprefix 30 \"&6&lPREMIUM+ &8• &e\"",
                 "lp group premiumplus permission set lobbysystem.rank.premiumplus true", "lp group premiumplus permission set lobbysystem.cosmetics.all true",
