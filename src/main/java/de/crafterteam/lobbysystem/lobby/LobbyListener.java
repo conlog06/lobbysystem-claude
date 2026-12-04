@@ -340,6 +340,11 @@ public final class LobbyListener implements Listener {
         Player player = event.getPlayer();
         boolean parkour = plugin.parkour() != null && plugin.parkour().running(player);
         if (to.getY() < prot().voidY && !parkour) {
+            // Sturz ins Void im Duell = verloren
+            if (plugin.combat() != null && plugin.combat().inDuel(player)) {
+                plugin.combat().leaveDuel(player);
+                return;
+            }
             plugin.lobby().teleportSpawn(player, false);
             return;
         }

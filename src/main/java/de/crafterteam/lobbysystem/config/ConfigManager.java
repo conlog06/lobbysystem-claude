@@ -173,6 +173,15 @@ public final class ConfigManager {
             config.migrations.add("ranks_all_2_11");
             changed = true;
         }
+        if (!config.migrations.contains("season_premium_2_13")) {
+            // Premium-Saison-Pass für die großen Shop-Ränge & Kek
+            for (String g : new String[]{"premiumplus", "elite", "legende", "kek"}) {
+                String cmd = "lp group " + g + " permission set lobbysystem.season.premium true";
+                if (!config.rankShop.setupCommands.contains(cmd)) config.rankShop.setupCommands.add(cmd);
+            }
+            config.migrations.add("season_premium_2_13");
+            changed = true;
+        }
         if (!config.migrations.contains("crafterteam_logo_2_9")) {
             // CrafterTeam-Logo aus dem Ressourcenpaket im Tab-Header (nur wenn der Standard-Header noch drin ist)
             if (config.tablist.header != null && config.tablist.header.contains("ᴄʀᴀꜰᴛᴇʀᴛᴇᴀᴍ.ᴅᴇ</b></gradient>\n<gray>Willkommen")) {

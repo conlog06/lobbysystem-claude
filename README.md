@@ -19,6 +19,36 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.13 – Minispiele, Saison-Pass, Kisten, Booster
+
+**Spielmodus-NPCs** – `/setgamenpc <missilewars|zombies|hideandseek|worldevolution>`: echte Spieler-Figur (Mannequin, Paper 1.21.9+)
+mit Skin, Hologramm mit **Live-Spielerzahl & Status**, schaut Spieler an, Klick bringt direkt zum Spielmodus.
+Eigene NPCs in `gameNpcs.list` (Skin = Spielername oder `texture:…`, Ziel wie im Navigator).
+
+**PvP-Schwert** (Hotbar-Slot 4) – Rechtsklick schaltet PvP an/aus; nur PvP-Spieler treffen sich, Rüstung wird angelegt,
+kein Itemverlust, Kills geben Coins & XP (mit Anti-Farming), Ausschalten mit 3 s Verzögerung.
+
+**1v1-Duelle** – `/duel <Spieler>` (Annehmen per Klick), Arenen mit `/setduel <Arena> <1|2>`, eigenes Kit, Countdown,
+Sieger bekommt Coins & XP, Stats für `/setleaderboard duels_wins`.
+
+**TicTacToe & 4 Gewinnt** – `/tictactoe <Spieler>`, `/viergewinnt <Spieler>`: beide spielen im selben Menü,
+Schließen = Aufgeben, Sieger bekommt Coins & XP. Bestenlisten `tictactoe_wins`, `connect4_wins`.
+
+**Saison-Pass** (`/season`) – 30 Stufen mit **kostenloser & Premium-Spur**. Saison-Punkte aus jeder Lobby-XP,
+Wochen-Challenges (+500) und Votes (+250). Premium für 25.000 Coins oder automatisch mit Premium+, Elite, Legende & Kek.
+Neue Saison: einfach `season.id` & `season.end` ändern.
+
+**Kisten mit Animation** (`/crates`, Station mit `/setcrate`) – Normal / Episch / Legendär, Cosmetics nach Seltenheit
+(Gewöhnlich → Legendär, automatisch nach Preis), Walzen-Animation, Duplikate werden zu Coins, legendäre Drops werden angesagt.
+Schlüssel aus Saison-Pass, Votes oder für Coins kaufbar.
+
+**Booster & Events** – globale Coin-/XP-Booster für alle Server (`/booster start coins 2 60`), Booster-Token aus Saison/Kisten
+im Minispiele-Menü aktivierbar, zeitgesteuerte Events (Standard: **Doppel-Coins-Wochenende**, XP-Freitag). Platzhalter `{booster}`.
+
+**Votes** – mit NuVotifier: Belohnung (500 Coins, 100 XP, Kisten-Schlüssel), auch offline (beim nächsten Join), `/vote` mit Links.
+
+Alles gebündelt im neuen Hotbar-Item **„Minispiele & Events“** (Slot 3) bzw. `/minigames`.
+
 ## Neu in 2.12
 - **Zombies-Map-Auswahl**: Der Navigator-Eintrag „Zombies“ öffnet jetzt wie bei MissileWars eine Auswahl – je Map ein
   Eintrag mit Thema, Runde, Spielern und Status. Volle/laufende Partien: Warnung + Zuschauen. Bestehende Navigatoren
