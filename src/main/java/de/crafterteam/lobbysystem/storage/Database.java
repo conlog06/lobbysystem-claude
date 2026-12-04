@@ -100,6 +100,14 @@ public final class Database {
             addColumn(con, "ls_players", "xp", "bigint not null default 0");
             addColumn(con, "ls_players", "cookies", "double not null default 0");
             addColumn(con, "ls_players", "cookie_data", "varchar(512) not null default ''");
+            // ---- 2.13: Saison-Pass, Kisten, Booster, PvP, Votes
+            addColumn(con, "ls_players", "extra", "text");
+            try (Statement st = con.createStatement()) {
+                st.executeUpdate("create table if not exists ls_boosters (id varchar(36) not null primary key, "
+                        + "type varchar(8) not null, multiplier double not null, ends bigint not null, owner varchar(16) not null default '')");
+                st.executeUpdate("create table if not exists ls_pending (id varchar(36) not null primary key, "
+                        + "name varchar(16) not null, reward varchar(255) not null, created bigint not null)");
+            }
             // ---- Spielmodus-Integration (MissileWars & Co.)
             addColumn(con, "ls_servers", "state", "varchar(32) not null default ''");
             addColumn(con, "ls_servers", "game", "varchar(32) not null default ''");

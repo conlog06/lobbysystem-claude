@@ -1,0 +1,136 @@
+package de.crafterteam.lobbysystem.progression;
+
+import de.crafterteam.lobbysystem.LobbySystem;
+import de.crafterteam.lobbysystem.gui.CrateMenu;
+import de.crafterteam.lobbysystem.util.ItemBuilder;
+import de.crafterteam.lobbysystem.util.SLoc;
+import de.crafterteam.lobbysystem.util.Text;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.Transformation;
+import org.joml.AxisAngle4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/** Kisten-Station in der Lobby (/setcrate): schwebende Truhe, Klick öffnet die Kisten-Auswahl. */
+public final class CrateWorld implements Listener {
+
+    private final LobbySystem plugin;
+    private final NamespacedKey key;
+    private ItemDisplay chest;
+    private Interaction hitbox;
+    private TextDisplay holo;
+    private float rotation;
+
+    public CrateWorld(LobbySystem plugin) {
+        this.plugin = plugin;
+        this.key = new NamespacedKey(plugin, "crate");
+    }
+
+    public void set(Location loc) {
+        plugin.configs().locations().crate = loc == null ? null : SLoc.of(loc);
+        plugin.configs().saveLocations();
+        despawn();
+        spawn();
+    }
+
+    private void spawn() {
+        SLoc s = plugin.configs().locations().crate;
+        Location base = s == null ? null : s.toLocation();
+        if (base == null || !plugin.configs().cfg().crates.enabled) return;
+        World w = base.getWorld();
+        if (!w.isChunkLoaded(base.getBlockX() >> 4, base.getBlockZ() >> 4)) return;
+        Location center = base.clone().add(0, 1.1, 0);
+        chest = w.spawn(center, ItemDisplay.class, d -> {
+            d.setItemStack(new ItemBuilder(Material.ENDER_CHEST).build());
+            d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(1.4f), new Quaternionf()));
+            d.setInterpolationDuration(3);
+            d.setBrightness(new Display.Brightness(15, 15));
+            tag(d);
+        });
+        hitbox = w.spawn(center.clone().subtract(0, 0.75, 0), Interaction.class, i -> {
+            i.setInteractionWidth(1.4f);
+            i.setInteractionHeight(1.5f);
+            i.setResponsive(true);
+            tag(i);
+        });
+        holo = w.spawn(center.clone().add(0, 1.3, 0), TextDisplay.class, t -> {
+            t.text(Text.parse("<gradient:#b06ab3:#4568dc><b>ᴋɪꜱᴛᴇɴ</b></gradient>\n<gray>Cosmetics nach Seltenheit\n<yellow>Klicke zum Öffnen"));
+            t.setBillboard(Display.Billboard.CENTER);
+            t.setBackgroundColor(Color.fromARGB(100, 0, 0, 0));
+            t.setShadowed(true);
+            tag(t);
+        });
+    }
+
+    private void tag(Entity e) {
+        e.setPersistent(false);
+        e.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    public void despawn() {
+        for (Entity e : new Entity[]{chest, hitbox, holo}) if (e != null) e.remove();
+        chest = null;
+        hitbox = null;
+        holo = null;
+    }
+
+    public void tick() {
+        if (plugin.configs().locations().crate == null) return;
+        if (chest == null || !chest.isValid()) {
+            despawn();
+            spawn();
+            return;
+        }
+        rotation = (rotation + 3f) % 360f;
+        if (plugin.getServer().getCurrentTick() % 2 == 0) {
+            chest.setInterpolationDelay(0);
+            chest.setTransformation(new Transformation(new Vector3f(0, (float) Math.sin(Math.toRadians(rotation * 2)) * 0.08f, 0),
+                    new Quaternionf(new AxisAngle4f((float) Math.toRadians(rotation), 0, 1, 0)), new Vector3f(1.4f), new Quaternionf()));
+        }
+        if (plugin.getServer().getCurrentTick() % 10 == 0) {
+            chest.getWorld().spawnParticle(Particle.PORTAL, chest.getLocation(), 6, 0.4, 0.4, 0.4, 0.3);
+        }
+    }
+
+    private boolean handle(Player p, Entity e) {
+        if (e == null || !e.getPersistentDataContainer().has(key, PersistentDataType.BYTE)) return false;
+        new CrateMenu(plugin, p).open();
+        return true;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onRight(PlayerInteractEntityEvent event) {
+        if (event.getHand() == EquipmentSlot.HAND && handle(event.getPlayer(), event.getRightClicked())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onLeft(PrePlayerAttackEntityEvent event) {
+        if (handle(event.getPlayer(), event.getAttacked())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onLoad(EntitiesLoadEvent event) {
+        for (Entity e : event.getEntities()) {
+            if (e.getPersistentDataContainer().has(key, PersistentDataType.BYTE) && e != chest && e != hitbox && e != holo) e.remove();
+        }
+    }
+}

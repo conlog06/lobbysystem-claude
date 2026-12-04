@@ -134,7 +134,10 @@ public final class WeeklyManager {
                 return ps.executeUpdate() == 1;
             }
         }).thenApply(ok -> {
-            if (ok) org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.coins().change(id, pr.challenge().reward, "weekly"));
+            if (ok) org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+                plugin.coins().change(id, pr.challenge().reward, "weekly");
+                if (plugin.season() != null && p.isOnline()) plugin.season().addPoints(p, plugin.configs().cfg().season.pointsPerChallenge);
+            });
             return ok;
         });
     }

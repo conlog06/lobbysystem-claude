@@ -3,7 +3,7 @@ version: '${project.version}'
 main: de.crafterteam.lobbysystem.LobbySystem
 api-version: '1.21'
 author: SujucDerBreite
-softdepend: [PlaceholderAPI, Vault, LuckPerms]
+softdepend: [PlaceholderAPI, Vault, LuckPerms, Votifier]
 description: Modernes LobbySystem für Paper 1.21.10 – 26.3
 website: https://github.com/conlog06/lobbysystem-claude
 
@@ -65,6 +65,47 @@ commands:
   setleaderboard:
     description: Setzt oder entfernt eine Bestenliste (Hologramm)
     usage: /setleaderboard [remove] <coins|playtime|streak|friends>
+  minigames:
+    description: Minispiele & Events
+    usage: /minigames
+    aliases: [spiele, events]
+  season:
+    description: Saison-Pass
+    usage: /season
+    aliases: [saison, pass, battlepass]
+  crates:
+    description: Kisten öffnen
+    usage: /crates
+    aliases: [kisten, crate]
+  setcrate:
+    description: Setzt die Kisten-Station oder entfernt sie
+    usage: /setcrate [remove]
+  setgamenpc:
+    description: Setzt einen Spielmodus-NPC oder entfernt ihn
+    usage: /setgamenpc [remove] <id>
+  duel:
+    description: 1v1-Duell
+    usage: /duel <Spieler> | accept|deny <Spieler> | leave
+    aliases: [duell]
+  setduel:
+    description: Duell-Arena setzen
+    usage: /setduel <Arena> <1|2> | remove <Arena>
+  tictactoe:
+    description: TicTacToe gegen einen Spieler
+    usage: /tictactoe <Spieler> | accept|deny <Spieler>
+    aliases: [ttt]
+  viergewinnt:
+    description: 4 Gewinnt gegen einen Spieler
+    usage: /viergewinnt <Spieler> | accept|deny <Spieler>
+    aliases: [4gewinnt, connect4, vg]
+  booster:
+    description: Aktive Booster anzeigen / starten
+    usage: /booster | start <coins|xp> <Faktor> <Minuten> | give <Spieler> <coins|xp> <Anzahl>
+    aliases: [boosters]
+  vote:
+    description: Vote-Links
+    usage: /vote
+    aliases: [voten, votes]
   setcookie:
     description: Setzt den Riesen-Keks des Cookie Clickers oder entfernt ihn
     usage: /setcookie [remove]

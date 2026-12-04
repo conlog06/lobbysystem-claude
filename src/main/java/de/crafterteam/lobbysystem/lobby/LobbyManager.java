@@ -105,6 +105,7 @@ public final class LobbyManager {
 
     public void giveHotbar(Player player) {
         if (isBuilding(player)) return;
+        if (plugin.combat() != null && plugin.combat().inDuel(player)) return; // Duell-Kit nicht überschreiben
         PlayerData data = plugin.data().get(player);
         PlayerInventory inv = player.getInventory();
         inv.clear();
@@ -113,7 +114,8 @@ public final class LobbyManager {
                 "visibility", visibilityLabel(data.visibility()),
                 "silent", data.silent() ? c().raw("state_on") : c().raw("state_off"),
                 "lose", Integer.toString(data.lose()),
-                "coins", Text.formatNumber(data.coins()));
+                "coins", Text.formatNumber(data.coins()),
+                "pvp_state", plugin.combat() != null && plugin.combat().inPvp(player) ? "<green>ᴀɴ" : "<red>ᴀᴜꜱ");
         for (Map.Entry<String, PluginConfig.HotbarItem> e : c().cfg().hotbar.entrySet()) {
             PluginConfig.HotbarItem h = e.getValue();
             if (!h.enabled || h.slot < 0 || h.slot > 8) continue;
@@ -131,9 +133,12 @@ public final class LobbyManager {
             if (id.equals("profile")) b.skull(player);
             if (id.equals("friends") && !c().cfg().social.friends) continue;
             if (id.equals("silentlobby") && data.silent()) b.glow(true);
+            if (id.equals("pvp") && (!c().cfg().pvp.enabled || !c().has(player, "pvp"))) continue;
+            if (id.equals("pvp") && plugin.combat() != null && plugin.combat().inPvp(player)) b.glow(true);
             inv.setItem(h.slot, b.build());
         }
         plugin.cosmetics().applyHead(player);
+        if (plugin.combat() != null && plugin.combat().inPvp(player)) plugin.combat().equipArmor(player);
         inv.setHeldItemSlot(0);
     }
 
@@ -173,6 +178,11 @@ public final class LobbyManager {
     // ---------------------------------------------------------------- Doppelsprung
 
     public void applyDoubleJump(Player player, PlayerData data) {
+        if (plugin.combat() != null && plugin.combat().fighting(player)) {
+            player.setAllowFlight(false);
+            player.setFlying(false);
+            return;
+        }
         if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) return;
         if (canFly(player, data)) {
             player.setAllowFlight(true);

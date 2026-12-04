@@ -24,6 +24,6 @@ public final class MenuListener implements Listener {
 
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
-        if (event.getInventory().getHolder(false) instanceof Menu menu) menu.onClose();
+        if (event.getInventory().getHolder(false) instanceof Menu menu && event.getPlayer() instanceof org.bukkit.entity.Player p) menu.onClose(p);
     }
 }

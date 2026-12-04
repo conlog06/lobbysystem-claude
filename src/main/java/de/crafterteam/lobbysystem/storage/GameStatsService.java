@@ -36,7 +36,11 @@ public final class GameStatsService implements GameAPI {
 
     @Override
     public void addStats(UUID uuid, String name, int wins, int kills, int deaths, int games) {
-        String game = game();
+        addStatsFor(game(), uuid, name, wins, kills, deaths, games);
+    }
+
+    /** Stats für einen bestimmten Spielmodus (z. B. Lobby-Minispiele "duels", "tictactoe", "connect4"). */
+    public void addStatsFor(String game, UUID uuid, String name, int wins, int kills, int deaths, int games) {
         plugin.database().submit(con -> {
             try (PreparedStatement ps = con.prepareStatement("update ls_game_stats set name = ?, wins = wins + ?, kills = kills + ?, "
                     + "deaths = deaths + ?, games = games + ?, updated = ? where uuid = ? and game = ?")) {

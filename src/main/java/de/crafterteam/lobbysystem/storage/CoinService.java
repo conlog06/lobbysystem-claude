@@ -34,6 +34,10 @@ public final class CoinService implements CoinAPI {
 
     /** Interne Kurzform für Online-Spieler (Belohnungen, Shop, Lotterie …). */
     public long change(UUID uuid, long delta, String reason) {
+        // Coin-Booster / Events (z. B. Doppel-Coins-Wochenende)
+        if (delta > 0 && plugin.boosters() != null && plugin.boosters().boostsCoins(reason)) {
+            delta = Math.round(delta * plugin.boosters().multiplier("coins"));
+        }
         PlayerData d = plugin.data().cached(uuid).orElse(null);
         if (d == null) {
             if (delta >= 0) addCoins(uuid, delta, reason);

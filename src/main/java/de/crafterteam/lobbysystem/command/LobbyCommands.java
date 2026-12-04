@@ -73,6 +73,39 @@ public final class LobbyCommands implements TabExecutor {
             }
             case "level" -> level(sender, args);
             case "setleaderboard" -> setLeaderboard(sender, args);
+            case "minigames" -> {
+                Player p = player(sender);
+                if (p != null) new de.crafterteam.lobbysystem.gui.FunMenu(plugin, p).open();
+            }
+            case "season" -> {
+                Player p = player(sender);
+                if (p != null && c().cfg().season.enabled) new de.crafterteam.lobbysystem.gui.SeasonMenu(plugin, p).open();
+            }
+            case "crates" -> {
+                Player p = player(sender);
+                if (p != null && c().cfg().crates.enabled) new de.crafterteam.lobbysystem.gui.CrateMenu(plugin, p).open();
+            }
+            case "setcrate" -> {
+                Player p = player(sender);
+                if (p == null || !check(sender, "setcrate")) break;
+                boolean remove = args.length >= 1 && args[0].equalsIgnoreCase("remove");
+                plugin.crateWorld().set(remove ? null : p.getLocation().getBlock().getLocation().add(0.5, 0, 0.5));
+                c().send(p, remove ? "crate_removed" : "crate_set");
+            }
+            case "setgamenpc" -> setGameNpc(sender, args);
+            case "duel" -> duel(sender, args);
+            case "setduel" -> setDuel(sender, args);
+            case "tictactoe" -> board(sender, args, de.crafterteam.lobbysystem.gui.BoardGameMenu.Game.TICTACTOE);
+            case "viergewinnt" -> board(sender, args, de.crafterteam.lobbysystem.gui.BoardGameMenu.Game.CONNECT4);
+            case "booster" -> booster(sender, args);
+            case "vote" -> {
+                var links = new StringBuilder();
+                for (String l : c().cfg().votes.links) {
+                    links.append("<newline><dark_gray> » </dark_gray><aqua><click:open_url:'").append(l).append("'><hover:show_text:'Öffnen'>")
+                            .append(Text.escape(l)).append("</hover></click>");
+                }
+                c().send(sender, "vote_links", "links", links.toString());
+            }
             case "setcookie" -> {
                 Player p = player(sender);
                 if (p == null || !check(sender, "setcookie")) break;
@@ -238,6 +271,132 @@ public final class LobbyCommands implements TabExecutor {
         int level = lv.level(xp);
         c().send(sender, "level_info", "name", target.getName(), "level", Integer.toString(level),
                 "xp", Text.formatNumber(lv.progress(xp)), "needed", Text.formatNumber(lv.needed(level)), "bar", lv.bar(xp, 30));
+    }
+
+    // ---------------------------------------------------------------- Spielmodus-NPCs, Duelle, Brettspiele, Booster
+
+    private void setGameNpc(CommandSender sender, String[] args) {
+        Player p = player(sender);
+        if (p == null || !check(sender, "setgamenpc")) return;
+        String ids = String.join(", ", c().cfg().gameNpcs.list.stream().map(n -> n.id).toList());
+        boolean remove = args.length >= 2 && args[0].equalsIgnoreCase("remove");
+        var npc = args.length == 0 ? null : plugin.gameNpcs().find(remove ? args[1] : args[0]);
+        if (npc == null) {
+            usage(sender, "/setgamenpc [remove] <id>");
+            c().send(p, "gamenpc_unknown", "ids", ids);
+            return;
+        }
+        Location loc = p.getLocation().getBlock().getLocation().add(0.5, 0, 0.5);
+        loc.setYaw(Math.round(p.getLocation().getYaw() / 45f) * 45f);
+        plugin.gameNpcs().set(npc, remove ? null : loc);
+        c().send(p, remove ? "gamenpc_removed" : "gamenpc_set", "id", npc.id);
+    }
+
+    private void duel(CommandSender sender, String[] args) {
+        Player p = player(sender);
+        if (p == null || !check(sender, "duel") || !c().cfg().duels.enabled) return;
+        if (args.length == 0) {
+            usage(sender, "/duel <Spieler> | /duel accept|deny <Spieler> | /duel leave");
+            return;
+        }
+        if (args[0].equalsIgnoreCase("leave")) {
+            plugin.combat().leaveDuel(p);
+            return;
+        }
+        boolean accept = args[0].equalsIgnoreCase("accept"), deny = args[0].equalsIgnoreCase("deny");
+        String name = (accept || deny) && args.length >= 2 ? args[1] : args[0];
+        Player target = Bukkit.getPlayerExact(name);
+        if (target == null) {
+            c().send(p, "player_not_found", "name", name);
+            return;
+        }
+        if (accept) plugin.combat().accept(p, target);
+        else if (deny) plugin.combat().deny(p, target);
+        else plugin.combat().request(p, target);
+    }
+
+    private void setDuel(CommandSender sender, String[] args) {
+        Player p = player(sender);
+        if (p == null || !check(sender, "setduel")) return;
+        if (args.length >= 2 && args[0].equalsIgnoreCase("remove")) {
+            plugin.combat().removeArena(args[1]);
+            c().send(p, "duel_arena_removed", "arena", args[1]);
+            return;
+        }
+        if (args.length < 2 || !(args[1].equals("1") || args[1].equals("2"))) {
+            usage(sender, "/setduel <Arena> <1|2> | /setduel remove <Arena>");
+            return;
+        }
+        plugin.combat().setArena(args[0], Integer.parseInt(args[1]), p.getLocation());
+        c().send(p, "duel_arena_set", "arena", args[0], "pos", args[1]);
+    }
+
+    private void board(CommandSender sender, String[] args, de.crafterteam.lobbysystem.gui.BoardGameMenu.Game game) {
+        Player p = player(sender);
+        if (p == null || !c().cfg().boardGames.enabled) return;
+        String cmd = de.crafterteam.lobbysystem.lobby.BoardGameInvites.command(game);
+        if (args.length == 0) {
+            usage(sender, "/" + cmd + " <Spieler> | /" + cmd + " accept|deny <Spieler>");
+            return;
+        }
+        boolean accept = args[0].equalsIgnoreCase("accept"), deny = args[0].equalsIgnoreCase("deny");
+        String name = (accept || deny) && args.length >= 2 ? args[1] : args[0];
+        Player target = Bukkit.getPlayerExact(name);
+        if (target == null) {
+            c().send(p, "player_not_found", "name", name);
+            return;
+        }
+        if (accept) plugin.boardGames().accept(p, target, game);
+        else if (deny) plugin.boardGames().deny(p, target);
+        else plugin.boardGames().invite(p, target, game);
+    }
+
+    private void booster(CommandSender sender, String[] args) {
+        if (args.length >= 4 && args[0].equalsIgnoreCase("start")) {
+            if (!check(sender, "booster_admin")) return;
+            try {
+                double mult = Double.parseDouble(args[2].replace(",", "."));
+                int minutes = Integer.parseInt(args[3]);
+                plugin.boosters().start(args[1], mult, minutes, sender.getName());
+            } catch (NumberFormatException e) {
+                c().send(sender, "invalid_number");
+            }
+            return;
+        }
+        if (args.length >= 4 && args[0].equalsIgnoreCase("give")) {
+            if (!check(sender, "booster_admin")) return;
+            Player t = Bukkit.getPlayerExact(args[1]);
+            if (t == null) {
+                c().send(sender, "player_not_found", "name", args[1]);
+                return;
+            }
+            try {
+                plugin.data().get(t).addExtra("booster." + (args[2].equalsIgnoreCase("xp") ? "xp" : "coins"), Long.parseLong(args[3]));
+                c().send(sender, "setting_changed", "setting", "Booster", "state", "<green>+" + args[3]);
+            } catch (NumberFormatException e) {
+                c().send(sender, "invalid_number");
+            }
+            return;
+        }
+        var active = plugin.boosters().active();
+        var events = plugin.boosters().runningEvents();
+        if (active.isEmpty() && events.isEmpty()) {
+            c().send(sender, "booster_none");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (var b : active) {
+            sb.append("<newline><dark_gray> » </dark_gray><yellow>").append(de.crafterteam.lobbysystem.progression.BoosterManager.fmt(b.multiplier()))
+                    .append("× ").append(b.type().equals("xp") ? "XP" : "Coins").append(" <gray>von <white>").append(Text.escape(b.owner()))
+                    .append(" <dark_gray>(</dark_gray><gray>noch ").append(b.minutesLeft()).append(" min<dark_gray>)");
+        }
+        for (var e : events) {
+            sb.append("<newline><dark_gray> » </dark_gray>").append(e.name).append(" <yellow>")
+                    .append(de.crafterteam.lobbysystem.progression.BoosterManager.fmt(e.multiplier)).append("× ").append(e.type.equals("xp") ? "XP" : "Coins");
+        }
+        c().send(sender, "booster_active", "boosters", sb.toString());
+        if (sender instanceof Player p && !c().has(p, "booster_admin")) return;
+        sender.sendMessage(Text.parse("<dark_gray> » </dark_gray><gray>/booster start <coins|xp> <Faktor> <Minuten> · /booster give <Spieler> <coins|xp> <Anzahl>"));
     }
 
     private void setLeaderboard(CommandSender sender, String[] args) {
@@ -440,6 +599,41 @@ public final class LobbyCommands implements TabExecutor {
             case "pay" -> {
                 if (args.length == 1) return Cmds.players(args[0]);
                 if (args.length == 2) return Cmds.filter(List.of("10", "100", "1000"), args[1]);
+            }
+            case "duel", "tictactoe", "viergewinnt" -> {
+                if (args.length == 1) {
+                    List<String> l = new ArrayList<>(Cmds.players(args[0]));
+                    l.addAll(Cmds.filter(name.equals("duel") ? List.of("accept", "deny", "leave") : List.of("accept", "deny"), args[0]));
+                    return l;
+                }
+                if (args.length == 2) return Cmds.players(args[1]);
+            }
+            case "setgamenpc" -> {
+                List<String> ids = new ArrayList<>(c().cfg().gameNpcs.list.stream().map(n -> n.id).toList());
+                if (args.length == 1) {
+                    ids.add("remove");
+                    return Cmds.filter(ids, args[0]);
+                }
+                if (args.length == 2) return Cmds.filter(ids, args[1]);
+            }
+            case "setduel" -> {
+                if (args.length == 1) {
+                    List<String> l = new ArrayList<>(c().locations().duelArenas.keySet());
+                    l.add("remove");
+                    return Cmds.filter(l, args[0]);
+                }
+                if (args.length == 2 && !args[0].equalsIgnoreCase("remove")) return List.of("1", "2");
+            }
+            case "booster" -> {
+                if (args.length == 1) return Cmds.filter(List.of("start", "give"), args[0]);
+                if (args.length == 2 && args[0].equalsIgnoreCase("start")) return Cmds.filter(List.of("coins", "xp"), args[1]);
+                if (args.length == 2) return Cmds.players(args[1]);
+                if (args.length == 3 && args[0].equalsIgnoreCase("start")) return List.of("1.5", "2", "3");
+                if (args.length == 3) return Cmds.filter(List.of("coins", "xp"), args[2]);
+                if (args.length == 4 && args[0].equalsIgnoreCase("start")) return List.of("30", "60", "120");
+            }
+            case "setcrate" -> {
+                if (args.length == 1) return Cmds.filter(List.of("remove"), args[0]);
             }
             case "setleaderboard" -> {
                 List<String> types = List.of("coins", "playtime", "streak", "level", "cookies", "friends", "missilewars_wins", "missilewars_kills", "missilewars_level", "bedwars_wins");

@@ -66,6 +66,8 @@ public final class LevelManager {
 
     public void addXp(Player p, long amount) {
         if (!cfg().enabled || amount <= 0) return;
+        if (plugin.boosters() != null) amount = Math.round(amount * plugin.boosters().multiplier("xp"));
+        if (plugin.season() != null) plugin.season().addPoints(p, Math.round(amount * plugin.configs().cfg().season.pointsPerXp));
         PlayerData d = plugin.data().get(p);
         int before = level(d.xp());
         d.addXp(amount);

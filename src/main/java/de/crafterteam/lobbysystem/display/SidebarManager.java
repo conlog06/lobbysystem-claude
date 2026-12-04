@@ -242,6 +242,8 @@ public final class SidebarManager {
                 "friends_online", Integer.toString(friends[0]),
                 "friends_total", Integer.toString(friends[1]),
                 "streak", Integer.toString(data.streak()),
+                "booster", plugin.boosters() == null ? "<gray>-" : plugin.boosters().summary(),
+                "season_tier", plugin.season() == null ? "0" : Integer.toString(plugin.season().tier(data)),
                 "level", Integer.toString(plugin.levels().level(data.xp())),
                 "xp", Text.formatNumber(plugin.levels().progress(data.xp())),
                 "xp_needed", Text.formatNumber(plugin.levels().needed(plugin.levels().level(data.xp()))),

@@ -67,6 +67,7 @@ public final class PlayerDataManager {
                     data.loadFriendSettings(rs.getString("friend_settings"));
                     data.loadXp(rs.getLong("xp"));
                     data.loadCookies(rs.getDouble("cookies"), rs.getString("cookie_data"));
+                    data.loadExtra(rs.getString("extra"));
                 } else {
                     try (PreparedStatement ins = con.prepareStatement(
                             "insert into ls_players (uuid, name, settings, selected, owned) values (?, ?, ?, '', '')")) {
@@ -112,7 +113,7 @@ public final class PlayerDataManager {
     private void write(Connection con, PlayerData d, long[] deltas, long playtime, long absoluteCoins, long xpDelta) throws SQLException {
         String coinsSql = deltas[2] == 1 ? "coins = ?" : "coins = coins + ?";
         try (PreparedStatement ps = con.prepareStatement("update ls_players set name = ?, " + coinsSql
-                + ", lose = lose + ?, playtime = playtime + ?, last_daily = ?, last_premium = ?, settings = ?, selected = ?, owned = ?, streak = ?, friend_settings = ?, xp = xp + ?, cookies = ?, cookie_data = ? where uuid = ?")) {
+                + ", lose = lose + ?, playtime = playtime + ?, last_daily = ?, last_premium = ?, settings = ?, selected = ?, owned = ?, streak = ?, friend_settings = ?, xp = xp + ?, cookies = ?, cookie_data = ?, extra = ? where uuid = ?")) {
             ps.setString(1, d.name());
             ps.setLong(2, deltas[2] == 1 ? absoluteCoins : deltas[0]);
             ps.setLong(3, deltas[1]);
@@ -127,7 +128,8 @@ public final class PlayerDataManager {
             ps.setLong(12, xpDelta);
             ps.setDouble(13, d.cookies());
             ps.setString(14, d.cookieString());
-            ps.setString(15, d.uuid().toString());
+            ps.setString(15, d.extraString());
+            ps.setString(16, d.uuid().toString());
             if (ps.executeUpdate() == 0) {
                 try (PreparedStatement ins = con.prepareStatement("insert into ls_players "
                         + "(uuid, name, coins, lose, playtime, last_daily, last_premium, settings, selected, owned) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {

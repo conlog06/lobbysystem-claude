@@ -220,6 +220,34 @@ public final class PlayerData {
         });
     }
 
+    // ---------------------------------------------------------------- Allgemeine Werte (Saison, Kisten, Booster, PvP …)
+    private final Map<String, Long> extra = new ConcurrentHashMap<>();
+
+    public long extra(String key) { return extra.getOrDefault(key, 0L); }
+    public void extra(String key, long v) { extra.put(key, v); dirty = true; }
+    public synchronized long addExtra(String key, long v) {
+        long n = Math.max(0, extra(key) + v);
+        extra.put(key, n);
+        dirty = true;
+        return n;
+    }
+
+    public String extraString() {
+        StringBuilder sb = new StringBuilder();
+        extra.forEach((k, v) -> { if (v != 0) sb.append(k).append('=').append(v).append(';'); });
+        return sb.toString();
+    }
+
+    public void loadExtra(String data) {
+        extra.clear();
+        parse(data).forEach((k, v) -> {
+            try {
+                extra.put(k, Long.parseLong(v));
+            } catch (NumberFormatException ignored) {
+            }
+        });
+    }
+
     public int streak() { return streak; }
     public void streak(int v) { streak = Math.max(0, v); dirty = true; }
 

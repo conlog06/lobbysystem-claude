@@ -62,6 +62,16 @@ public class PluginConfig {
     public CookieClicker cookieClicker = new CookieClicker();
     public Leaderboards leaderboards = new Leaderboards();
 
+    // ════════════════════════ 6b. MINISPIELE · SAISON · KISTEN · BOOSTER ════════════════════════
+    public GameNpcs gameNpcs = new GameNpcs();
+    public Pvp pvp = new Pvp();
+    public Duels duels = new Duels();
+    public BoardGames boardGames = new BoardGames();
+    public Season season = new Season();
+    public Crates crates = new Crates();
+    public Boosters boosters = new Boosters();
+    public Votes votes = new Votes();
+
     // ════════════════════════ 7. COSMETICS ════════════════════════
     public Cosmetics cosmetics = new Cosmetics();
 
@@ -531,6 +541,206 @@ public class PluginConfig {
         }
     }
 
+    // ---------------------------------------------------------------- Spielmodus-NPCs
+    public static class GameNpcs {
+        public boolean enabled = true;
+        /** Köpfe drehen sich zum nächsten Spieler (Radius in Blöcken, 0 = aus) */
+        public double lookRadius = 8;
+        public List<GameNpc> list = new ArrayList<>(List.of(
+                new GameNpc("missilewars", "<red><b>ᴍɪꜱꜱɪʟᴇ ᴡᴀʀꜱ</b>", "MHF_TNT", "lobbies:missilewars:MissileWars", "MissileWars*"),
+                new GameNpc("zombies", "<dark_green><b>ᴢᴏᴍʙɪᴇꜱ</b>", "MHF_Zombie", ZOMBIES_TARGET, "Zombies*"),
+                new GameNpc("hideandseek", "<aqua><b>ʜɪᴅᴇ ᴀɴᴅ ꜱᴇᴇᴋ</b>", "MHF_Question", "connect-best:HideAndSeek", "HideAndSeek*"),
+                new GameNpc("worldevolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "MHF_Steve", "connect-best:WorldEvolution", "WorldEvolution*")));
+    }
+
+    public static class GameNpc {
+        public String id;
+        public String name;
+        /** Skin: Spielername oder texture:<Base64> */
+        public String skin;
+        /** Ziel wie im Navigator: connect-best:Server, lobbies:…, warp:Name, command:… */
+        public String target;
+        /** Server für die Live-Spielerzahl, z. B. "MissileWars*" */
+        public String servers;
+
+        public GameNpc() {
+        }
+
+        public GameNpc(String id, String name, String skin, String target, String servers) {
+            this.id = id;
+            this.name = name;
+            this.skin = skin;
+            this.target = target;
+            this.servers = servers;
+        }
+    }
+
+    // ---------------------------------------------------------------- PvP & Duelle & Brettspiele
+    public static class Pvp {
+        public boolean enabled = true;
+        /** Sekunden bis PvP nach dem Ausschalten wirklich aus ist (gegen Kampf-Flucht) */
+        public int leaveDelay = 3;
+        public long killCoins = 5;
+        public long killXp = 10;
+        /** Gleicher Gegner bringt erst nach X Sekunden wieder Belohnung (Anti-Farming) */
+        public int sameVictimCooldown = 120;
+        public List<String> armor = new ArrayList<>(List.of("IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS"));
+    }
+
+    public static class Duels {
+        public boolean enabled = true;
+        public int requestSeconds = 60;
+        public int countdown = 3;
+        public long winCoins = 25;
+        public long winXp = 50;
+        /** Kit: MATERIAL[:Anzahl] – Rüstung wird automatisch angezogen */
+        public List<String> kit = new ArrayList<>(List.of("IRON_SWORD", "BOW", "ARROW:16", "GOLDEN_APPLE:2", "COOKED_BEEF:8",
+                "IRON_HELMET", "IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS", "SHIELD"));
+    }
+
+    public static class BoardGames {
+        public boolean enabled = true;
+        public long winCoins = 10;
+        public long winXp = 20;
+        public int requestSeconds = 60;
+    }
+
+    // ---------------------------------------------------------------- Saison-Pass
+    public static class Season {
+        public boolean enabled = true;
+        /** Neue Saison = neue id → Fortschritt startet bei 0 */
+        public String id = "s1";
+        public String name = "<gradient:#f7971e:#ffd200><b>ꜱᴀɪꜱᴏɴ 1</b></gradient>";
+        /** Ende (yyyy-MM-dd) */
+        public String end = "2027-03-01";
+        public int tiers = 30;
+        public long pointsPerTier = 1000;
+        /** Saison-Punkte: jede Lobby-XP zählt × Faktor, Wochen-Challenge & Vote extra */
+        public double pointsPerXp = 1.0;
+        public long pointsPerChallenge = 500;
+        public long pointsPerVote = 250;
+        /** Premium-Spur: kaufen für Coins (0 = nicht kaufbar) oder Permission season_premium */
+        public long premiumCost = 25000;
+        /** Belohnungen: Stufe → "coins:500,keys:normal:1,xp:100,booster:coins:1,cookies:10000,cosmetic:balloon.slime,lose:2" */
+        public Map<String, String> free = defaultSeasonFree();
+        public Map<String, String> premium = defaultSeasonPremium();
+    }
+
+    private static Map<String, String> defaultSeasonFree() {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (int t = 1; t <= 30; t++) {
+            String r;
+            if (t == 30) r = "coins:5000,keys:legendary:1";
+            else if (t % 10 == 0) r = "keys:epic:1,booster:coins:1";
+            else if (t % 5 == 0) r = "keys:normal:2,xp:250";
+            else if (t % 2 == 0) r = "keys:normal:1";
+            else r = "coins:" + (200 + t * 20);
+            m.put(Integer.toString(t), r);
+        }
+        return m;
+    }
+
+    private static Map<String, String> defaultSeasonPremium() {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (int t = 1; t <= 30; t++) {
+            String r;
+            if (t == 30) r = "keys:legendary:3,coins:20000,booster:xp:2";
+            else if (t == 15) r = "booster:coins:2,keys:epic:2";
+            else if (t % 5 == 0) r = "keys:epic:1,cookies:" + (t * 50000);
+            else if (t % 3 == 0) r = "keys:normal:2,lose:2";
+            else r = "coins:" + (500 + t * 40);
+            m.put(Integer.toString(t), r);
+        }
+        return m;
+    }
+
+    // ---------------------------------------------------------------- Kisten
+    public static class Crates {
+        public boolean enabled = true;
+        /** Seltenheit nach Cosmetic-Preis: ab rare/epic/legendary Coins */
+        public long rareFrom = 500;
+        public long epicFrom = 1000;
+        public long legendaryFrom = 2000;
+        /** Doppelte Cosmetics → Coins je Seltenheit */
+        public long refundCommon = 100;
+        public long refundRare = 250;
+        public long refundEpic = 750;
+        public long refundLegendary = 2500;
+        public List<CrateType> types = new ArrayList<>(List.of(
+                new CrateType("normal", "<green><b>ɴᴏʀᴍᴀʟᴇ ᴋɪꜱᴛᴇ</b>", "CHEST", 1000, 70, 22, 7, 1),
+                new CrateType("epic", "<dark_purple><b>ᴇᴘɪꜱᴄʜᴇ ᴋɪꜱᴛᴇ</b>", "ENDER_CHEST", 5000, 30, 45, 20, 5),
+                new CrateType("legendary", "<gold><b>ʟᴇɢᴇɴᴅäʀᴇ ᴋɪꜱᴛᴇ</b>", "SHULKER_BOX", 15000, 0, 30, 50, 20)));
+    }
+
+    public static class CrateType {
+        public String id;
+        public String name;
+        public String material;
+        /** Schlüssel-Preis in Coins (0 = nicht kaufbar) */
+        public long keyPrice;
+        public int common, rare, epic, legendary;
+
+        public CrateType() {
+        }
+
+        public CrateType(String id, String name, String material, long keyPrice, int common, int rare, int epic, int legendary) {
+            this.id = id;
+            this.name = name;
+            this.material = material;
+            this.keyPrice = keyPrice;
+            this.common = common;
+            this.rare = rare;
+            this.epic = epic;
+            this.legendary = legendary;
+        }
+    }
+
+    // ---------------------------------------------------------------- Booster, Events, Votes
+    public static class Boosters {
+        public boolean enabled = true;
+        /** Booster-Token (aus Saison/Kisten): Multiplikator & Dauer */
+        public double tokenMultiplier = 2.0;
+        public int tokenMinutes = 30;
+        /** Coin-Gründe, die geboostet werden */
+        public List<String> coinReasons = new ArrayList<>(List.of("daily_reward", "lottery", "weekly", "level_up", "parkour",
+                "duel", "pvp", "minigame", "vote", "cookie_sell"));
+        /** Zeitgesteuerte Events (Wochentage MONDAY…SUNDAY, Uhrzeit HH:mm) */
+        public List<TimedEvent> events = new ArrayList<>(List.of(
+                new TimedEvent("<gold>Doppel-Coins-Wochenende", "coins", 2.0, List.of("SATURDAY", "SUNDAY"), "00:00", "23:59"),
+                new TimedEvent("<aqua>XP-Freitag", "xp", 1.5, List.of("FRIDAY"), "16:00", "23:59")));
+    }
+
+    public static class TimedEvent {
+        public String name;
+        /** coins oder xp */
+        public String type;
+        public double multiplier;
+        public List<String> days;
+        public String from;
+        public String to;
+
+        public TimedEvent() {
+        }
+
+        public TimedEvent(String name, String type, double multiplier, List<String> days, String from, String to) {
+            this.name = name;
+            this.type = type;
+            this.multiplier = multiplier;
+            this.days = new ArrayList<>(days);
+            this.from = from;
+            this.to = to;
+        }
+    }
+
+    public static class Votes {
+        /** Benötigt NuVotifier auf diesem Server (oder dem Proxy mit Weiterleitung) */
+        public boolean enabled = true;
+        public List<String> links = new ArrayList<>(List.of("https://minecraft-server.eu/vote/index/DEIN-SERVER",
+                "https://www.minecraft-serverlist.net/vote/DEIN-SERVER"));
+        public String rewards = "coins:500,xp:100,keys:normal:1";
+        public boolean broadcast = true;
+    }
+
     public static class Speed {
         /** Leichter Speed-Effekt in der Lobby (0 = aus) */
         public int level = 1;
@@ -685,6 +895,13 @@ public class PluginConfig {
         m.put("suffix_sit", "");
         m.put("suffix_cookie", "");
         m.put("suffix_setcookie", "setcookie");
+        m.put("suffix_setgamenpc", "setgamenpc");
+        m.put("suffix_setduel", "setduel");
+        m.put("suffix_setcrate", "setcrate");
+        m.put("suffix_booster_admin", "booster.admin");
+        m.put("suffix_season_premium", "season.premium");
+        m.put("suffix_pvp", "");
+        m.put("suffix_duel", "");
         m.put("suffix_parkour_admin", "parkour.admin");
         return m;
     }
@@ -746,6 +963,10 @@ public class PluginConfig {
                 "<dark_gray>»</dark_gray> <gray>Wähle ein Extra aus.")));
         m.put("profile", new HotbarItem(8, "PLAYER_HEAD", "<dark_gray>-●</dark_gray> <green><b>ᴘʀᴏꜰɪʟ</b>",
                 "<dark_gray>»</dark_gray> <gray>Deine Statistiken & Einstellungen"));
+        m.put("minigames", new HotbarItem(2, "FIREWORK_STAR", "<dark_gray>-●</dark_gray> <gold><b>ᴍɪɴɪꜱᴘɪᴇʟᴇ & ᴇᴠᴇɴᴛꜱ</b>",
+                "<dark_gray>»</dark_gray> <gray>Duelle, Saison-Pass, Kisten, Booster"));
+        m.put("pvp", new HotbarItem(3, "IRON_SWORD", "<dark_gray>-●</dark_gray> <red><b>ᴘᴠᴘ</b> <gray>{pvp_state}",
+                "<dark_gray>»</dark_gray> <gray>Rechtsklick: PvP an/aus", "<dark_gray>»</dark_gray> <gray>Kein Itemverlust"));
         return m;
     }
 
@@ -902,6 +1123,55 @@ public class PluginConfig {
         m.put("level_up", "<gradient:#f7971e:#ffd200><b>ʟᴇᴠᴇʟ ᴜᴘ!</b></gradient> <gray>Du bist jetzt <gold>Level {level}</gold> <dark_gray>(</dark_gray><yellow>+{coins} Coins</yellow><dark_gray>)");
         m.put("level_broadcast", "<white>{name}</white> <gray>hat <gold>Level {level}</gold> <gray>erreicht!");
         m.put("level_info", "<white>{name}</white> <dark_gray>»</dark_gray> <gold>Level {level}</gold> <dark_gray>(</dark_gray><yellow>{xp}</yellow><dark_gray>/</dark_gray><yellow>{needed} XP</yellow><dark_gray>)</dark_gray><newline>{bar}");
+        // ---- Spielmodus-NPCs
+        m.put("gamenpc_set", "<green>NPC <white>{id}</white> <green>gesetzt.");
+        m.put("gamenpc_removed", "<red>NPC <white>{id}</white> <red>entfernt.");
+        m.put("gamenpc_unknown", "<red>Unbekannter NPC. <gray>Verfügbar: <white>{ids}");
+        // ---- PvP & Duelle
+        m.put("pvp_on", "<red><b>ᴘᴠᴘ</b> <gray>ist jetzt <green>aktiviert</green><gray>. Kämpfe gegen andere PvP-Spieler!");
+        m.put("pvp_leaving", "<gray>PvP wird in <white>{seconds}s</white> <gray>deaktiviert…");
+        m.put("pvp_off", "<gray>PvP ist jetzt <red>deaktiviert</red><gray>.");
+        m.put("pvp_kill", "<gray>Du hast <white>{name}</white> <gray>besiegt! <yellow>+{coins} Coins");
+        m.put("pvp_death", "<gray>Du wurdest von <white>{name}</white> <gray>besiegt.");
+        m.put("duel_request_sent", "<gray>Duell-Anfrage an <white>{name}</white> <gray>gesendet.");
+        m.put("duel_request", "<white>{name}</white> <gray>fordert dich zum <red>Duell</red> <gray>heraus! <green><click:run_command:'/duel accept {name}'><hover:show_text:'Annehmen'>[Annehmen]</hover></click></green> <red><click:run_command:'/duel deny {name}'><hover:show_text:'Ablehnen'>[Ablehnen]</hover></click></red>");
+        m.put("duel_no_request", "<red>Keine Duell-Anfrage von <white>{name}</white><red>.");
+        m.put("duel_busy", "<red><white>{name}</white> <red>ist gerade beschäftigt.");
+        m.put("duel_no_arena", "<red>Keine freie Duell-Arena. <gray>(/setduel <Arena> <1|2>)");
+        m.put("duel_start", "<gray>Duell gegen <white>{name}</white> <gray>beginnt!");
+        m.put("duel_win", "<green><b>ꜱɪᴇɢ!</b> <gray>Du hast das Duell gegen <white>{name}</white> <gray>gewonnen. <yellow>+{coins} Coins");
+        m.put("duel_lose", "<red><b>ɴɪᴇᴅᴇʀʟᴀɢᴇ</b> <gray>– <white>{name}</white> <gray>hat das Duell gewonnen.");
+        m.put("duel_arena_set", "<green>Duell-Arena <white>{arena}</white> <green>Spawn {pos} gesetzt.");
+        m.put("duel_arena_removed", "<red>Duell-Arena <white>{arena}</white> <red>entfernt.");
+        m.put("duel_not_in", "<red>Du bist in keinem Duell.");
+        // ---- Brettspiele
+        m.put("board_request_sent", "<gray>Einladung zu <white>{game}</white> <gray>an <white>{name}</white> <gray>gesendet.");
+        m.put("board_request", "<white>{name}</white> <gray>lädt dich zu <yellow>{game}</yellow> <gray>ein! <green><click:run_command:'/{cmd} accept {name}'><hover:show_text:'Annehmen'>[Spielen]</hover></click></green> <red><click:run_command:'/{cmd} deny {name}'><hover:show_text:'Ablehnen'>[Ablehnen]</hover></click></red>");
+        m.put("board_no_request", "<red>Keine Einladung von <white>{name}</white><red>.");
+        m.put("board_win", "<green><b>ɢᴇᴡᴏɴɴᴇɴ!</b> <gray>Du hast <white>{game}</white> <gray>gegen <white>{name}</white> <gray>gewonnen. <yellow>+{coins} Coins");
+        m.put("board_lose", "<gray>Du hast <white>{game}</white> <gray>gegen <white>{name}</white> <gray>verloren.");
+        m.put("board_draw", "<gray>Unentschieden in <white>{game}</white> <gray>gegen <white>{name}</white><gray>.");
+        m.put("board_forfeit", "<white>{name}</white> <gray>hat aufgegeben.");
+        // ---- Saison, Kisten, Booster, Votes
+        m.put("season_tier", "<gradient:#f7971e:#ffd200><b>ꜱᴀɪꜱᴏɴ</b></gradient> <gray>Stufe <gold>{tier}</gold> <gray>erreicht! Belohnung im Saison-Pass abholen.");
+        m.put("season_claimed", "<gray>Belohnung abgeholt: {reward}");
+        m.put("season_premium_bought", "<gold>Premium-Spur freigeschaltet!</gold> <gray>Viel Spaß mit den Extra-Belohnungen.");
+        m.put("season_not_enough", "<red>Dir fehlen <yellow>{missing} Coins</yellow><red>.");
+        m.put("season_over", "<red>Diese Saison ist beendet.");
+        m.put("crate_no_key", "<red>Du hast keinen Schlüssel für diese Kiste.");
+        m.put("crate_bought", "<gray>Schlüssel gekauft: <white>{crate}</white> <dark_gray>(</dark_gray><yellow>-{price} Coins</yellow><dark_gray>)");
+        m.put("crate_win", "<gray>Gewonnen: {rarity} <white>{item}</white>");
+        m.put("crate_duplicate", "<gray>Schon im Besitz – umgewandelt in <yellow>{coins} Coins</yellow><gray>.");
+        m.put("crate_legendary", "{i_gem} <white>{name}</white> <gray>hat <gold><b>ʟᴇɢᴇɴᴅäʀ</b></gold> <white>{item}</white> <gray>aus einer Kiste gezogen!");
+        m.put("crate_set", "<green>Kisten-Station gesetzt.");
+        m.put("crate_removed", "<red>Kisten-Station entfernt.");
+        m.put("booster_started", "{i_gem} <gold><b>ʙᴏᴏꜱᴛᴇʀ!</b></gold> <white>{owner}</white> <gray>hat einen <yellow>{multiplier}× {type}</yellow><gray>-Booster für <white>{minutes} Minuten</white> <gray>aktiviert!");
+        m.put("booster_active", "<gray>Aktive Booster: {boosters}");
+        m.put("booster_none", "<gray>Gerade ist kein Booster aktiv.");
+        m.put("booster_no_token", "<red>Du hast keinen solchen Booster.");
+        m.put("vote_links", "<gray>Vote für uns und erhalte Belohnungen: {links}");
+        m.put("vote_thanks", "<green>Danke fürs Voten! <gray>Belohnung: {reward}");
+        m.put("vote_broadcast", "<white>{name}</white> <gray>hat gevotet und Belohnungen erhalten! <yellow><click:run_command:'/vote'><hover:show_text:'Vote-Links'>[/vote]</hover></click>");
         m.put("cookie_set", "<green>Der Riesen-Keks wurde gesetzt.");
         m.put("cookie_removed", "<red>Der Riesen-Keks wurde entfernt.");
         m.put("cookie_actionbar", "{i_cookie} <gold>{cookies} Kekse</gold> <dark_gray>|</dark_gray> <gray>+{per_second}/s <dark_gray>|</dark_gray> <yellow>Sneak + Klick: Upgrades");

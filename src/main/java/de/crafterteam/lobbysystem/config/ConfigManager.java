@@ -350,6 +350,12 @@ public final class ConfigManager {
         public SLoc settings;
         /** Riesen-Keks des Cookie Clickers (/setcookie) */
         public SLoc cookie;
+        /** Spielmodus-NPCs: id → Position */
+        public Map<String, SLoc> gameNpcs = new LinkedHashMap<>();
+        /** Duell-Arenen: Name → [Spawn 1, Spawn 2] */
+        public Map<String, List<SLoc>> duelArenas = new LinkedHashMap<>();
+        /** Kisten-Station (/setcrate) */
+        public SLoc crate;
         /** Bestenlisten: Typ (coins, playtime, streak, friends) -> Position */
         public Map<String, SLoc> leaderboards = new LinkedHashMap<>();
         public List<String> info = new ArrayList<>(List.of(

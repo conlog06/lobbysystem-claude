@@ -94,6 +94,11 @@ public abstract class Menu implements InventoryHolder {
     public void onClose() {
     }
 
+    /** Mit dem Spieler, der geschlossen hat (für Menüs, die mehrere Spieler teilen). */
+    public void onClose(org.bukkit.entity.Player who) {
+        onClose();
+    }
+
     protected void click() {
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.4f);
     }

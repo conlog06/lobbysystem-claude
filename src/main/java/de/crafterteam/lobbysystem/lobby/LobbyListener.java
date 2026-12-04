@@ -118,6 +118,7 @@ public final class LobbyListener implements Listener {
         jumpCooldown.remove(player.getUniqueId());
         padCooldown.remove(player.getUniqueId());
         plugin.cookies().quit(player.getUniqueId());
+        if (plugin.boardGames() != null) plugin.boardGames().quit(player.getUniqueId());
         lastChat.remove(player.getUniqueId());
         lastMessage.remove(player.getUniqueId());
         plugin.data().offline(player.getUniqueId(), c().cfg().proxyServerName);
@@ -173,6 +174,8 @@ public final class LobbyListener implements Listener {
             case "profile" -> ProfileMenu.open(plugin, player);
             case "friends" -> de.crafterteam.lobbysystem.gui.SocialMenu.open(plugin, player, de.crafterteam.lobbysystem.gui.SocialMenu.Tab.FRIENDS);
             case "lobbyswitcher" -> de.crafterteam.lobbysystem.gui.LobbySwitcherMenu.open(plugin, player);
+            case "minigames" -> new de.crafterteam.lobbysystem.gui.FunMenu(plugin, player).open();
+            case "pvp" -> plugin.combat().togglePvp(player);
             case "gadget" -> new CosmeticsMenu(plugin, player, de.crafterteam.lobbysystem.cosmetics.Cosmetic.Category.GADGET).open();
             default -> {
             }
@@ -300,8 +303,9 @@ public final class LobbyListener implements Listener {
     public void onToggleFlight(PlayerToggleFlightEvent event) {
         Player player = event.getPlayer();
         if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) return;
-        if (plugin.parkour() != null && plugin.parkour().running(player)) {
-            // im Parkour weder Doppelsprung noch Fliegen
+        if ((plugin.parkour() != null && plugin.parkour().running(player))
+                || (plugin.combat() != null && plugin.combat().fighting(player))) {
+            // im Parkour / PvP / Duell weder Doppelsprung noch Fliegen
             event.setCancelled(true);
             player.setFlying(false);
             player.setAllowFlight(false);
@@ -344,6 +348,7 @@ public final class LobbyListener implements Listener {
         if (!player.getAllowFlight()
                 && player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.SPECTATOR
                 && !player.isInsideVehicle() && isOnGround(player)
+                && (plugin.combat() == null || !plugin.combat().fighting(player))
                 && plugin.data().get(player).doubleJump() && c().has(player, "doublejump")
                 && !plugin.lobby().canFly(player, plugin.data().get(player))) {
             player.setAllowFlight(true);
@@ -358,6 +363,8 @@ public final class LobbyListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        // PvP-Modus & Duelle dürfen Schaden machen
+        if (plugin.combat() != null && plugin.combat().allows(event)) return;
         if (event.getEntity() instanceof Player && prot().noDamage) {
             event.setCancelled(true);
             if (event.getCause() == EntityDamageEvent.DamageCause.VOID && event.getEntity() instanceof Player p) {
