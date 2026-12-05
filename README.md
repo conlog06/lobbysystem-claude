@@ -19,6 +19,13 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.18
+- **Netzwerk-Pack mit WorldEvolution-Items:** Hammer, Erntehelfer, Blitzstab, Heilstab, Magnet, Crate-Keys (Common/Epic/Mythic),
+  LuckyBlock (Schwamm → goldener ?-Block) und Glyphen für WE-Coins & Kristalle (`\uE300`, `\uE301`). Die Items nutzen
+  `custom_model_data` auf Vanilla-Items – ohne Pack sieht man einfach das normale Item. Quelle: `resourcepack/` im
+  [WorldEvolution-Repo](https://github.com/conlog06/worldevolution).
+- WorldEvolution zeigt im Tab dieselben Rang-Badges wie die Lobby (Ränge über `lobbysystem.rank.*`).
+
 ## Neu in 2.17
 - **World Evolution: Skyblock oder Citybuild** – der Navigator-Eintrag und der Spielmodus-NPC öffnen jetzt eine Auswahl
   (☁ Skyblock · Weiterspielen · 🏙 Citybuild) mit dem Stand des aktiven Profils (Start, freigeschaltete Welten, Level).
