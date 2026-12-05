@@ -76,6 +76,7 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.npc.GameNpcManager gameNpcs;
     private de.crafterteam.lobbysystem.progression.VoteListener votes;
     private de.crafterteam.lobbysystem.progression.AdventManager advent;
+    private de.crafterteam.lobbysystem.progression.PresentHunt presents;
     private boolean started;
 
     @Override
@@ -168,6 +169,8 @@ public final class LobbySystem extends JavaPlugin {
                 getLogger().warning("Spielmodus-NPCs benötigen Paper 1.21.9+ (Mannequin): " + t.getMessage());
             }
             advent = new de.crafterteam.lobbysystem.progression.AdventManager(this);
+            presents = new de.crafterteam.lobbysystem.progression.PresentHunt(this);
+            pm.registerEvents(presents, this);
             votes = new de.crafterteam.lobbysystem.progression.VoteListener(this);
             if (configs.cfg().votes.enabled && pm.getPlugin("Votifier") != null) votes.register();
             pm.registerEvents(cosmetics.pets(), this);
@@ -178,7 +181,7 @@ public final class LobbySystem extends JavaPlugin {
             }
             for (String cmd : new String[]{"build", "lobbycoins", "setreward", "setsettings", "setspawn", "setwarp", "warp", "spawn",
                     "tpcoord", "setleaderboard", "cookie", "setcookie", "minigames", "season", "crates", "setcrate",
-                    "setgamenpc", "duel", "setduel", "tictactoe", "viergewinnt", "booster", "vote", "givecookies", "advent"}) {
+                    "setgamenpc", "duel", "setduel", "tictactoe", "viergewinnt", "booster", "vote", "givecookies", "advent", "geschenke"}) {
                 register(cmd, commands);
             }
         } else {
@@ -268,6 +271,10 @@ public final class LobbySystem extends JavaPlugin {
         }
     }
 
+    public de.crafterteam.lobbysystem.progression.PresentHunt presents() {
+        return presents;
+    }
+
     public de.crafterteam.lobbysystem.progression.AdventManager advent() {
         return advent;
     }
@@ -302,6 +309,7 @@ public final class LobbySystem extends JavaPlugin {
                 cookieWorld.second();
                 if (afk != null) for (Player p : Bukkit.getOnlinePlayers()) afk.check(p);
                 safe("Ambience", this::ambience);
+                if (presents != null) safe("Geschenke", presents::second);
                 // Duell-Welt: immer Tag (ohne GameRules – versionssicher)
                 if (configs.cfg().duels.enabled) {
                     World dw = Bukkit.getWorld(configs.cfg().duels.world);

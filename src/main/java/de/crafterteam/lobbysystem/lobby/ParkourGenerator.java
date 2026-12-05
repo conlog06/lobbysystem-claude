@@ -123,6 +123,8 @@ public final class ParkourGenerator {
         course.clear();
         World w = start.getWorld();
         int sx = start.getBlockX(), sy = start.getBlockY(), sz = start.getBlockZ();
+        // Start steckt im Boden/Schnee → nach oben, bis 3 Blöcke Luft frei sind
+        for (int guard = 0; guard < 40 && !(air(w, sx, sy, sz) && air(w, sx, sy + 1, sz) && air(w, sx, sy + 2, sz)); guard++) sy++;
 
         // Startplattform (3×3) direkt auf dem Boden + Druckplatte
         int floorY = sy - 1;

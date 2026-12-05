@@ -73,6 +73,7 @@ public class PluginConfig {
     public Boosters boosters = new Boosters();
     public Votes votes = new Votes();
     public Advent advent = new Advent();
+    public Presents presents = new Presents();
     public Ambience ambience = new Ambience();
 
     // ════════════════════════ 7. COSMETICS ════════════════════════
@@ -569,10 +570,19 @@ public class PluginConfig {
                 new GameNpc("missilewars", "<red><b>ᴍɪꜱꜱɪʟᴇ ᴡᴀʀꜱ</b>", "MHF_TNT", "lobbies:missilewars:MissileWars", "MissileWars*"),
                 new GameNpc("zombies", "<dark_green><b>ᴢᴏᴍʙɪᴇꜱ</b>", "MHF_Zombie", ZOMBIES_TARGET, "Zombies*"),
                 new GameNpc("hideandseek", "<aqua><b>ʜɪᴅᴇ ᴀɴᴅ ꜱᴇᴇᴋ</b>", "MHF_Question", "connect-best:HideAndSeek", "HideAndSeek*"),
-                new GameNpc("worldevolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "MHF_Steve", "connect-best:WorldEvolution", "WorldEvolution*")));
+                new GameNpc("worldevolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "MHF_Steve", "connect-best:WorldEvolution", "WorldEvolution*"),
+                parkourNpc()));
+    }
+
+    public static GameNpc parkourNpc() {
+        GameNpc n = new GameNpc("parkour", "<gradient:#a1c4fd:#c2e9fb><b>ᴡɪɴᴛᴇʀ-ᴘᴀʀᴋᴏᴜʀ</b></gradient>", "MHF_Present1", "command:parkour tp winter", "");
+        n.subtitle = "<gray>Hoch hinaus über die Lobby!\n<gray>Belohnung: {i_coin} <yellow>Coins";
+        return n;
     }
 
     public static class GameNpc {
+        /** Zweite Zeile statt der Spielerzahl (für NPCs ohne Server, z. B. Parkour) */
+        public String subtitle;
         public String id;
         public String name;
         /** Skin: Spielername oder texture:<Base64> */
@@ -785,6 +795,17 @@ public class PluginConfig {
         return m;
     }
 
+    /** Geschenkesuche */
+    public static class Presents {
+        public boolean enabled = true;
+        /** Runde: hochzählen = alle Spieler können wieder neu suchen */
+        public int round = 1;
+        public boolean sparkle = true;
+        public boolean broadcastAll = true;
+        public String rewardEach = "coins:50,cookies:2500";
+        public String rewardAll = "coins:2500,keys:epic:1,xp:500";
+    }
+
     /** Atmosphäre passend zur Winter-Map */
     public static class Ambience {
         /** Leichter Schneefall um jeden Spieler (nur für ihn sichtbar) */
@@ -948,6 +969,7 @@ public class PluginConfig {
         m.put("suffix_setcookie", "setcookie");
         m.put("suffix_setgamenpc", "setgamenpc");
         m.put("suffix_mapsetup", "mapsetup");
+        m.put("suffix_presents_admin", "presents.admin");
         m.put("suffix_cookies_give", "cookies.give");
         m.put("suffix_setduel", "setduel");
         m.put("suffix_setcrate", "setcrate");
@@ -1232,6 +1254,18 @@ public class PluginConfig {
         m.put("afk_now", "<gray>Du bist jetzt <yellow>AFK</yellow><gray> – Keks-Produktion und Spielzeit-XP sind pausiert.");
         m.put("afk_back", "<gray>Willkommen zurück! Keks-Produktion läuft wieder.");
         m.put("cookie_autoclicker", "<red>Autoklicker erkannt – der Riesen-Keks ist für dich 60 Sekunden gesperrt.");
+        m.put("present_found", "<red>🎁</red> <green>Geschenk gefunden! <white>{found}<gray>/<white>{total} <dark_gray>»</dark_gray> {reward}");
+        m.put("present_already", "<gray>Dieses Geschenk hast du schon. <dark_gray>(</dark_gray><white>{found}<gray>/<white>{total}<dark_gray>)");
+        m.put("present_all", "<gold><b>ALLE GESCHENKE GEFUNDEN!</b> <dark_gray>»</dark_gray> {reward}");
+        m.put("present_all_broadcast", "<red>🎁</red> <white>{name}</white> <gray>hat <gold>alle Geschenke</gold> <gray>in der Lobby gefunden!");
+        m.put("present_status", "<red>🎁</red> <gray>Geschenkesuche: <white>{found}<gray>/<white>{total} <gray>gefunden. <dark_gray>|</dark_gray> <gray>Alle: {reward}");
+        m.put("present_admin_help", "<gray>/geschenke add <dark_gray>(an deiner Position)</dark_gray> · remove <dark_gray>(nächstes)</dark_gray> · clear · list");
+        m.put("present_added", "<green>Geschenk #{index} gesetzt.");
+        m.put("present_removed", "<gray>Geschenk entfernt.");
+        m.put("present_none_near", "<red>Kein Geschenk in der Nähe.");
+        m.put("present_cleared", "<gray>Alle Geschenke entfernt.");
+        m.put("present_list", "<gray>Geschenke: <white>{list}");
+        m.put("parkour_tp", "<gray>Viel Glück beim {course}<gray>! <dark_gray>(</dark_gray><gray>Druckplatte = Start<dark_gray>)");
         m.put("mapsetup_done", "<green>Map-Setup abgeschlossen: <white>{steps}");
         m.put("mapsetup_wrong_map", "<red>Diese Welt ist nicht die Winter-Lobby (kein Diamantblock bei -180 37 843). <gray>Stell dich in die richtige Welt.");
         m.put("cookies_given", "<gray>{name} <dark_gray>»</dark_gray> {i_cookie} <gold>{amount} Kekse</gold> <dark_gray>(</dark_gray><gray>jetzt <white>{total}</white><dark_gray>)");

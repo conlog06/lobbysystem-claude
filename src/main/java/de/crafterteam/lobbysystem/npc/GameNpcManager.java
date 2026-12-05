@@ -106,6 +106,8 @@ public final class GameNpcManager implements Listener {
     }
 
     private String text(PluginConfig.GameNpc npc) {
+        if (npc.servers == null || npc.servers.isBlank())
+            return npc.name + (npc.subtitle == null || npc.subtitle.isBlank() ? "" : "\n" + npc.subtitle) + "\n<yellow>» Klicke zum Starten «";
         int players = plugin.servers().players(npc.servers);
         return npc.name + "\n<gray>" + players + (players == 1 ? " Spieler" : " Spieler") + " online\n"
                 + plugin.servers().stateText(npc.servers) + "\n<yellow>» Klicke zum Spielen «";

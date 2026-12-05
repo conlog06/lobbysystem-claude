@@ -77,6 +77,7 @@ public final class LobbyCommands implements TabExecutor {
                 new de.crafterteam.lobbysystem.gui.CookieMenu(plugin, p).open();
             }
             case "givecookies" -> giveCookies(sender, args);
+            case "geschenke" -> presents(sender, args);
             case "advent" -> {
                 Player p = player(sender);
                 if (p != null) plugin.advent().open(p);
@@ -225,6 +226,36 @@ public final class LobbyCommands implements TabExecutor {
             if (err != null || r == null || r.isEmpty()) c().send(sender, "player_not_found", "name", name);
             else c().send(sender, key, "name", res.get().name(), "amount", Text.formatNumber(finalAmount));
         }));
+    }
+
+    // ---------------------------------------------------------------- Geschenkesuche
+
+    private void presents(CommandSender sender, String[] args) {
+        var ph = plugin.presents();
+        if (ph == null) return;
+        if (args.length == 0 || !c().has(sender, "presents_admin")) {
+            Player p = player(sender);
+            if (p != null) ph.status(p);
+            return;
+        }
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "add" -> {
+                Player p = player(sender);
+                if (p == null) return;
+                if (ph.add(p.getLocation())) c().send(p, "present_added", "index", Integer.toString(ph.spots().size()));
+            }
+            case "remove" -> {
+                Player p = player(sender);
+                if (p == null) return;
+                c().send(p, ph.removeNear(p.getLocation()) ? "present_removed" : "present_none_near");
+            }
+            case "clear" -> {
+                ph.clear();
+                c().send(sender, "present_cleared");
+            }
+            case "list" -> c().send(sender, "present_list", "list", String.join(", ", ph.list()));
+            default -> c().send(sender, "present_admin_help");
+        }
     }
 
     // ---------------------------------------------------------------- Kekse
@@ -712,6 +743,9 @@ public final class LobbyCommands implements TabExecutor {
             case "cookie" -> {
                 if (args.length == 1) return Cmds.filter(List.of("info"), args[0]);
                 if (args.length == 2 && args[0].equalsIgnoreCase("info")) return Cmds.players(args[1]);
+            }
+            case "geschenke" -> {
+                if (args.length == 1 && c().has(sender, "presents_admin")) return Cmds.filter(List.of("add", "remove", "clear", "list"), args[0]);
             }
             case "givecookies" -> {
                 if (args.length == 1) return Cmds.players(args[0]);

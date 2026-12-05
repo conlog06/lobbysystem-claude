@@ -19,6 +19,14 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.16
+
+- **Map-Setup überarbeitet:** Spielmodus-NPCs stehen jetzt vor den Marktständen in der Straße nördlich vom Spawn (Richtung Tor), Höhe wird automatisch an Stufen/Slabs angepasst.
+- **Himmels-Parkour:** schwebt über der Marktstraße (Start y 72, 40 Sprünge). Der Generator setzt den Start jetzt automatisch über den Boden (vorher scheiterte er im Schnee-Hang).
+- **Parkour-NPC** vor dem Spawn → teleportiert zum Start. `/parkour` öffnet das Parkour-Menü, `/parkour tp [id]` teleportiert.
+- **Geschenkesuche** `/geschenke`: 20 versteckte Geschenke in der Lobby, glitzern in der Nähe, Belohnung pro Geschenk + Bonus für alle. Admin: `/geschenke add|remove|clear|list`, neue Runde: `presents.round` erhöhen.
+- **Minispiele-Menü:** Parkour, Geschenkesuche und Adventskalender ergänzt.
+
 ## Neu in 2.15
 
 - **Map-Setup für die Winter-Lobby:** `/lobbysystem mapsetup` (in der Lobby-Welt) setzt Spawn, 4 Spielmodus-NPCs, Riesen-Keks, Kisten-Station, Belohnungs-Hexe, Einstellungs-NPC, 3 Bestenlisten und baut den Winter-Parkour – alles passend zur Map berechnet.

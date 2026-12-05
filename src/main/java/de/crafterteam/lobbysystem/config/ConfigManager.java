@@ -146,6 +146,12 @@ public final class ConfigManager {
             config.migrations.add("ranks_shop_2_9");
             changed = true;
         }
+        if (!config.migrations.contains("parkour_npc_2_16")) {
+            // Parkour-NPC (teleportiert zum Start des Winter-Parkours)
+            if (config.gameNpcs.list.stream().noneMatch(n -> "parkour".equalsIgnoreCase(n.id))) config.gameNpcs.list.add(PluginConfig.parkourNpc());
+            config.migrations.add("parkour_npc_2_16");
+            changed = true;
+        }
         if (!config.migrations.contains("ranks_all_2_11")) {
             // Alle Team-Ränge (Owner … YouTuber) + Kek-Rang ergänzen, Sortierung vereinheitlichen
             int added = 0;
@@ -367,6 +373,8 @@ public final class ConfigManager {
         public SLoc crate;
         /** Bestenlisten: Typ (coins, playtime, streak, friends) -> Position */
         public Map<String, SLoc> leaderboards = new LinkedHashMap<>();
+        /** Geschenkesuche (/geschenke add) */
+        public List<SLoc> presents = new ArrayList<>();
         public List<String> info = new ArrayList<>(List.of(
                 "Hier werden Spawn & NPC-Positionen gespeichert. Bitte über /setspawn, /setreward, /setsettings ändern."));
     }

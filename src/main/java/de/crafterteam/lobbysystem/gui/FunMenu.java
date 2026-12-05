@@ -97,6 +97,25 @@ public final class FunMenu extends Menu {
                 player.performCommand("vote");
             });
         }
+        // Winter-Features: Parkour, Geschenkesuche, Adventskalender
+        if (plugin.parkour() != null && !plugin.parkour().courses().isEmpty()) {
+            set(20, new ItemBuilder(Material.FEATHER).name("<gradient:#a1c4fd:#c2e9fb><b>ᴘᴀʀᴋᴏᴜʀ</b></gradient>")
+                    .lore("<dark_gray>↪</dark_gray> <gray>" + plugin.parkour().courses().size() + " Strecke(n)",
+                            "", "<dark_gray>»</dark_gray> <yellow>Klicke für Strecken & Bestzeiten").build(), e -> player.performCommand("parkour"));
+        }
+        if (plugin.presents() != null && cfg.presents.enabled && !plugin.presents().spots().isEmpty()) {
+            int found = plugin.presents().found(d), total = plugin.presents().spots().size();
+            set(22, new ItemBuilder(Material.RED_SHULKER_BOX).name("<red><b>ɢᴇꜱᴄʜᴇɴᴋᴇꜱᴜᴄʜᴇ</b>")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Gefunden: <white>" + found + "<gray>/<white>" + total,
+                            "<dark_gray>↪</dark_gray> <gray>Alle: " + de.crafterteam.lobbysystem.progression.Rewards.inline(plugin, cfg.presents.rewardAll),
+                            "", "<dark_gray>»</dark_gray> <gray>Unentdeckte Geschenke <white>glitzern</white><gray>, wenn du nah bist").glow(found >= total).build());
+        }
+        if (plugin.advent() != null && plugin.advent().today() > 0) {
+            boolean open = plugin.advent().opened(d, plugin.advent().today());
+            set(24, new ItemBuilder(open ? Material.CHEST_MINECART : Material.CHEST).name("<red><b>ᴀᴅᴠᴇɴᴛꜱᴋᴀʟᴇɴᴅᴇʀ</b>")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Türchen " + plugin.advent().today() + ": " + (open ? "<green>geöffnet" : "<yellow>wartet!"),
+                            "", "<dark_gray>»</dark_gray> <yellow>Klicke zum Öffnen").glow(!open).build(), e -> plugin.advent().open(player));
+        }
         fill(Material.GRAY_STAINED_GLASS_PANE);
     }
 

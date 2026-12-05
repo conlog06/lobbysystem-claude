@@ -450,10 +450,34 @@ public final class ParkourManager implements Listener, TabExecutor {
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
-        String sub = args.length == 0 ? "list" : args[0].toLowerCase(Locale.ROOT);
         boolean admin = plugin.configs().has(sender, "parkour_admin");
         Player p = sender instanceof Player pl ? pl : null;
+        if (args.length == 0 && p != null) {
+            de.crafterteam.lobbysystem.gui.ParkourMenu.open(plugin, p);
+            return true;
+        }
+        String sub = args.length == 0 ? "list" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
+            case "tp", "start", "join" -> {
+                if (p == null) return true;
+                String id = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : courses.keySet().stream().findFirst().orElse(null);
+                Course c = id == null ? null : courses.get(id);
+                Location l = c == null || c.start == null ? null : c.start.toLocation();
+                if (l == null) {
+                    plugin.configs().send(sender, id == null ? "parkour_none" : "parkour_unknown", "course", String.valueOf(id));
+                    return true;
+                }
+                stop(p, false);
+                // hinter die Startplatte, Blick in Laufrichtung (zum ersten Checkpoint bzw. Ziel)
+                Location target = l.getBlock().getLocation().add(0.5, 0.1, 0.5);
+                SLoc next = c.checkpoints.isEmpty() ? c.finish : c.checkpoints.get(0);
+                Location nl = next == null ? null : next.toLocation();
+                if (nl != null && nl.getWorld() == target.getWorld()) target.setDirection(nl.toVector().subtract(target.toVector()).setY(0));
+                Location behind = target.clone().subtract(target.getDirection().setY(0).normalize());
+                behind.setDirection(target.getDirection());
+                p.teleport(c.generated ? behind : target);
+                plugin.configs().send(p, "parkour_tp", "course", c.display);
+            }
             case "list" -> {
                 if (courses.isEmpty()) {
                     plugin.configs().send(sender, "parkour_none");
@@ -652,7 +676,7 @@ public final class ParkourManager implements Listener, TabExecutor {
 
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
-        List<String> subs = new ArrayList<>(List.of("list", "top", "leave"));
+        List<String> subs = new ArrayList<>(List.of("list", "top", "leave", "tp"));
         if (plugin.configs().has(sender, "parkour_admin")) subs.addAll(List.of("create", "setstart", "addcp", "removecp", "setfinish", "setreward", "setname", "delete", "generate", "undo"));
         if (args.length == 1) return subs.stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (args[0].equalsIgnoreCase("generate")) {
