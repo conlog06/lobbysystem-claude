@@ -72,6 +72,8 @@ public class PluginConfig {
     public Crates crates = new Crates();
     public Boosters boosters = new Boosters();
     public Votes votes = new Votes();
+    public Advent advent = new Advent();
+    public Ambience ambience = new Ambience();
 
     // ════════════════════════ 7. COSMETICS ════════════════════════
     public Cosmetics cosmetics = new Cosmetics();
@@ -762,6 +764,34 @@ public class PluginConfig {
         public boolean broadcast = true;
     }
 
+    /** Adventskalender: 1.–24. Dezember jeden Tag ein Türchen */
+    public static class Advent {
+        public boolean enabled = true;
+        public Map<String, String> rewards = defaultAdvent();
+    }
+
+    private static Map<String, String> defaultAdvent() {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (int d = 1; d <= 24; d++) {
+            String r;
+            if (d == 24) r = "coins:5000,keys:legendary:1,booster:coins:1,cookies:1000000";
+            else if (d == 6) r = "coins:1000,keys:epic:1,cookies:100000";        // Nikolaus
+            else if (d % 7 == 0) r = "keys:epic:1,xp:300";
+            else if (d % 3 == 0) r = "keys:normal:1,cookies:" + (d * 5000);
+            else if (d % 2 == 0) r = "coins:" + (200 + d * 25) + ",lose:1";
+            else r = "coins:" + (150 + d * 20) + ",xp:" + (50 + d * 5);
+            m.put(Integer.toString(d), r);
+        }
+        return m;
+    }
+
+    /** Atmosphäre passend zur Winter-Map */
+    public static class Ambience {
+        /** Leichter Schneefall um jeden Spieler (nur für ihn sichtbar) */
+        public boolean snow = true;
+        public int snowDensity = 5;
+    }
+
     public static class Speed {
         /** Leichter Speed-Effekt in der Lobby (0 = aus) */
         public int level = 1;
@@ -917,6 +947,8 @@ public class PluginConfig {
         m.put("suffix_cookie", "");
         m.put("suffix_setcookie", "setcookie");
         m.put("suffix_setgamenpc", "setgamenpc");
+        m.put("suffix_mapsetup", "mapsetup");
+        m.put("suffix_cookies_give", "cookies.give");
         m.put("suffix_setduel", "setduel");
         m.put("suffix_setcrate", "setcrate");
         m.put("suffix_booster_admin", "booster.admin");
@@ -1050,7 +1082,10 @@ public class PluginConfig {
         m.put("parkour_top_header", "<gray>Bestenliste {course}<gray>:");
         m.put("parkour_top_empty", "<gray>Noch keine Zeiten.");
         m.put("parkour_help", "<gray>/parkour list <dark_gray>|</dark_gray> top [Kurs] <dark_gray>|</dark_gray> leave");
-        m.put("parkour_admin_help", "<gray>/parkour create <id> [Name] · setstart|addcp|removecp|setfinish|delete <id> · setreward <id> <Coins> [Bestzeit-Coins] · setname <id> <Name> <dark_gray>(Block unter deinen Füßen, am besten Druckplatten)");
+        m.put("parkour_admin_help", "<gray>/parkour generate <id> [Sprünge] [leicht|mittel|schwer] <dark_gray>(baut automatisch ab deiner Position in Blickrichtung)</dark_gray> · undo <id> · create <id> [Name] · setstart|addcp|removecp|setfinish|delete <id> · setreward <id> <Coins> [Bestzeit-Coins] · setname <id> <Name>");
+        m.put("parkour_generated", "<green>Parkour <white>{course}</white> <green>gebaut: <white>{jumps}</white> <green>Sprünge, <white>{checkpoints}</white> <green>Checkpoints. <gray>Rückgängig: /parkour undo {course}");
+        m.put("parkour_no_space", "<red>Hier ist nicht genug Platz für einen Parkour. <gray>Stell dich an eine freiere Stelle und schau in die gewünschte Richtung.");
+        m.put("parkour_undone", "<gray>Parkour <white>{course}</white> <gray>entfernt (<white>{blocks}</white> <gray>Blöcke zurückgesetzt).");
         m.put("weekly_claimed", "<green>Challenge geschafft: {challenge} <yellow>+{coins} Coins");
         m.put("gadget_cooldown", "<red>Bitte warte noch <white>{seconds}s</white><red>.");
         m.put("visibility_changed", "<gray>Spielersichtbarkeit: {state}");
@@ -1197,6 +1232,19 @@ public class PluginConfig {
         m.put("afk_now", "<gray>Du bist jetzt <yellow>AFK</yellow><gray> – Keks-Produktion und Spielzeit-XP sind pausiert.");
         m.put("afk_back", "<gray>Willkommen zurück! Keks-Produktion läuft wieder.");
         m.put("cookie_autoclicker", "<red>Autoklicker erkannt – der Riesen-Keks ist für dich 60 Sekunden gesperrt.");
+        m.put("mapsetup_done", "<green>Map-Setup abgeschlossen: <white>{steps}");
+        m.put("mapsetup_wrong_map", "<red>Diese Welt ist nicht die Winter-Lobby (kein Diamantblock bei -180 37 843). <gray>Stell dich in die richtige Welt.");
+        m.put("cookies_given", "<gray>{name} <dark_gray>»</dark_gray> {i_cookie} <gold>{amount} Kekse</gold> <dark_gray>(</dark_gray><gray>jetzt <white>{total}</white><dark_gray>)");
+        m.put("cookies_received", "<gray>Du hast {i_cookie} <gold>{amount} Kekse</gold> <gray>erhalten.");
+        m.put("cookie_info", "{i_cookie} <gold><b>ᴄᴏᴏᴋɪᴇ ᴄʟɪᴄᴋᴇʀ</b></gold> <dark_gray>»</dark_gray> <white>{name}</white>"
+                + "<newline><dark_gray> » </dark_gray><gray>Kekse: <gold>{cookies}"
+                + "<newline><dark_gray> » </dark_gray><gray>Pro Klick: <white>{per_click}</white> <dark_gray>|</dark_gray> <gray>Pro Sekunde: <white>{per_second}"
+                + "<newline><dark_gray> » </dark_gray><gray>Insgesamt gebacken: <white>{baked}"
+                + "<newline><dark_gray> » </dark_gray><gray>Upgrades: <white>{upgrades}"
+                + "<newline><dark_gray> » </dark_gray><gray>Kek-Rang: {kek} <dark_gray>|</dark_gray> <gray>Platz <yellow>#{place}");
+        m.put("advent_open", "{i_gem} <red><b>ᴀᴅᴠᴇɴᴛꜱᴋᴀʟᴇɴᴅᴇʀ</b></red> <gray>Türchen <white>{day}</white><gray>: {reward}");
+        m.put("advent_reminder", "{i_gem} <gray>Dein <red>Adventskalender</red><gray>-Türchen <white>{day}</white> <gray>wartet! <yellow><click:run_command:'/advent'><hover:show_text:'Öffnen'>[Öffnen]</hover></click>");
+        m.put("advent_closed", "<red>Der Adventskalender ist nur vom 1. bis 24. Dezember geöffnet.");
         m.put("cookie_set", "<green>Der Riesen-Keks wurde gesetzt.");
         m.put("cookie_removed", "<red>Der Riesen-Keks wurde entfernt.");
         m.put("cookie_actionbar", "{i_cookie} <gold>{cookies} Kekse</gold> <dark_gray>|</dark_gray> <gray>+{per_second}/s <dark_gray>|</dark_gray> <yellow>Sneak + Klick: Upgrades");

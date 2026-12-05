@@ -60,6 +60,8 @@ public final class ParkourManager implements Listener, TabExecutor {
         public long reward = 250;
         /** Coins für eine neue persönliche Bestzeit */
         public long rewardBest = 25;
+        /** Automatisch gebaut (/parkour generate): Sturz von mehr als X Blöcken unter den letzten Checkpoint = zurück */
+        public boolean generated;
         public transient double minY;
     }
 
@@ -214,7 +216,9 @@ public final class ParkourManager implements Listener, TabExecutor {
                 stop(p, true);
                 return;
             }
-            if (to.getY() < c.minY - plugin.configs().cfg().parkour.fallDistance) {
+            boolean fell = to.getY() < c.minY - plugin.configs().cfg().parkour.fallDistance
+                    || (c.generated && run.respawn != null && to.getY() < run.respawn.getY() - 3 - plugin.configs().cfg().parkour.fallDistance);
+            if (fell) {
                 toCheckpoint(p, run);
                 return;
             }
@@ -475,6 +479,44 @@ public final class ParkourManager implements Listener, TabExecutor {
                     }
                 }));
             }
+            case "generate", "generieren" -> {
+                if (!admin) {
+                    plugin.configs().send(sender, "no_permission");
+                    return true;
+                }
+                if (p == null || args.length < 2) {
+                    plugin.configs().send(sender, "parkour_admin_help");
+                    return true;
+                }
+                int jumps = 30;
+                try {
+                    if (args.length > 2) jumps = Math.max(8, Math.min(120, Integer.parseInt(args[2])));
+                } catch (NumberFormatException e) {
+                    plugin.configs().send(sender, "invalid_number");
+                    return true;
+                }
+                var diff = ParkourGenerator.Difficulty.parse(args.length > 3 ? args[3] : null);
+                generate(p, args[1].toLowerCase(Locale.ROOT), p.getLocation(), p.getLocation().getYaw(), jumps, diff);
+            }
+            case "undo" -> {
+                if (!admin) {
+                    plugin.configs().send(sender, "no_permission");
+                    return true;
+                }
+                if (args.length < 2) {
+                    plugin.configs().send(sender, "parkour_admin_help");
+                    return true;
+                }
+                String id = args[1].toLowerCase(Locale.ROOT);
+                try {
+                    int n = ParkourGenerator.undo(undoFile(id));
+                    courses.remove(id);
+                    save();
+                    plugin.configs().send(sender, "parkour_undone", "course", id, "blocks", Integer.toString(n));
+                } catch (Exception e) {
+                    plugin.configs().send(sender, "parkour_unknown", "course", id);
+                }
+            }
             case "create", "setstart", "addcp", "removecp", "setfinish", "delete", "setreward", "setname" -> {
                 if (!admin) {
                     plugin.configs().send(sender, "no_permission");
@@ -537,6 +579,49 @@ public final class ParkourManager implements Listener, TabExecutor {
         send(p, "parkour_saved", "course", id, "action", sub, "checkpoints", c == null ? "0" : Integer.toString(c.checkpoints.size()));
     }
 
+    private Path undoFile(String id) {
+        return plugin.getDataFolder().toPath().resolve("parkour-generated").resolve(id + ".json");
+    }
+
+    /** Strecke automatisch bauen und als Kurs eintragen. @return Anzahl Sprünge (0 = kein Platz) */
+    public int generate(org.bukkit.command.CommandSender sender, String id, Location start, float yaw, int jumps, ParkourGenerator.Difficulty diff) {
+        if (courses.containsKey(id)) {
+            plugin.configs().send(sender, "parkour_exists", "course", id);
+            return 0;
+        }
+        Path undo = undoFile(id);
+        ParkourGenerator.Result r = new ParkourGenerator(plugin).generate(start.getBlock().getLocation(), yaw, jumps,
+                diff, Math.max(4, jumps / 5), undo);
+        if (r.jumps() < 6) {
+            try {
+                ParkourGenerator.undo(undo);
+            } catch (Exception ignored) {
+            }
+            plugin.configs().send(sender, "parkour_no_space");
+            return 0;
+        }
+        Course c = new Course();
+        c.display = "<gradient:#a1c4fd:#c2e9fb><b>ᴡɪɴᴛᴇʀ-ᴘᴀʀᴋᴏᴜʀ</b></gradient> <dark_gray>(" + switch (diff) {
+            case EASY -> "<green>leicht";
+            case MEDIUM -> "<yellow>mittel";
+            case HARD -> "<red>schwer";
+        } + "<dark_gray>)";
+        c.start = r.start();
+        c.checkpoints = new ArrayList<>(r.checkpoints());
+        c.finish = r.finish();
+        c.generated = true;
+        c.reward = switch (diff) {
+            case EASY -> 150;
+            case MEDIUM -> 300;
+            case HARD -> 600;
+        };
+        courses.put(id, c);
+        save();
+        plugin.configs().send(sender, "parkour_generated", "course", id, "jumps", Integer.toString(r.jumps()),
+                "checkpoints", Integer.toString(r.checkpoints().size()));
+        return r.jumps();
+    }
+
     /** Top-Zeiten: [Name, Zeit] */
     public java.util.concurrent.CompletableFuture<List<String[]>> top(String course, int limit) {
         return plugin.database().submit(con -> {
@@ -568,8 +653,14 @@ public final class ParkourManager implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
         List<String> subs = new ArrayList<>(List.of("list", "top", "leave"));
-        if (plugin.configs().has(sender, "parkour_admin")) subs.addAll(List.of("create", "setstart", "addcp", "removecp", "setfinish", "setreward", "setname", "delete"));
+        if (plugin.configs().has(sender, "parkour_admin")) subs.addAll(List.of("create", "setstart", "addcp", "removecp", "setfinish", "setreward", "setname", "delete", "generate", "undo"));
         if (args.length == 1) return subs.stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (args[0].equalsIgnoreCase("generate")) {
+            if (args.length == 2) return List.of("winter");
+            if (args.length == 3) return List.of("20", "30", "45");
+            if (args.length == 4) return List.of("leicht", "mittel", "schwer");
+            return List.of();
+        }
         if (args.length == 2 && !args[0].equalsIgnoreCase("create") && !args[0].equalsIgnoreCase("leave"))
             return courses.keySet().stream().filter(s -> s.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         return List.of();

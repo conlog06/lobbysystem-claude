@@ -268,6 +268,56 @@ public final class PlayerDataManager {
         });
     }
 
+    /** Cookie-Stand eines Spielers (auch offline) inkl. Platz in der Rangliste. */
+    public record CookieInfo(String name, double cookies, String data, long place) {
+    }
+
+    public CompletableFuture<Optional<CookieInfo>> cookieInfo(String name) {
+        return db.submit(con -> {
+            String n;
+            double cookies;
+            String data;
+            try (PreparedStatement ps = con.prepareStatement("select name, cookies, cookie_data from ls_players where " + Database.nameEq("name"))) {
+                ps.setString(1, name);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) return Optional.empty();
+                    n = rs.getString("name");
+                    cookies = rs.getDouble("cookies");
+                    data = rs.getString("cookie_data");
+                }
+            }
+            return Optional.of(new CookieInfo(n, cookies, data == null ? "" : data, cookiePlace(con, cookies)));
+        });
+    }
+
+    public static long cookiePlace(Connection con, double cookies) throws SQLException {
+        try (PreparedStatement ps = con.prepareStatement("select count(*) from ls_players where cookies > ?")) {
+            ps.setDouble(1, cookies);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) + 1 : 1;
+            }
+        }
+    }
+
+    /** Kekse offline gutschreiben. @return neuer Stand oder empty, wenn Spieler unbekannt */
+    public CompletableFuture<Optional<CookieInfo>> offlineAddCookies(String name, double amount) {
+        return db.submit(con -> {
+            try (PreparedStatement ps = con.prepareStatement("update ls_players set cookies = case when cookies + ? < 0 then 0 else cookies + ? end where " + Database.nameEq("name"))) {
+                ps.setDouble(1, amount);
+                ps.setDouble(2, amount);
+                ps.setString(3, name);
+                if (ps.executeUpdate() == 0) return Optional.empty();
+            }
+            try (PreparedStatement ps = con.prepareStatement("select name, cookies from ls_players where " + Database.nameEq("name"))) {
+                ps.setString(1, name);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) return Optional.of(new CookieInfo(rs.getString("name"), rs.getDouble("cookies"), "", 0));
+                }
+            }
+            return Optional.empty();
+        });
+    }
+
     /** mode: add / remove / set  → liefert neuen Stand oder empty, wenn Spieler unbekannt */
     public CompletableFuture<Optional<OfflineCoins>> offlineModify(String name, String mode, long amount) {
         return db.submit(con -> {

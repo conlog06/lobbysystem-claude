@@ -66,10 +66,20 @@ public final class LobbyCommands implements TabExecutor {
             case "tpcoord" -> tpCoord(sender, args);
             case "pay" -> pay(sender, args);
             case "cookie" -> {
+                if (args.length >= 1 && args[0].equalsIgnoreCase("info")) {
+                    if (!check(sender, "cookie")) break;
+                    cookieInfo(sender, args.length >= 2 ? args[1] : null);
+                    break;
+                }
                 Player p = player(sender);
                 if (p == null || !check(sender, "cookie")) break;
                 if (!c().cfg().cookieClicker.enabled) break;
                 new de.crafterteam.lobbysystem.gui.CookieMenu(plugin, p).open();
+            }
+            case "givecookies" -> giveCookies(sender, args);
+            case "advent" -> {
+                Player p = player(sender);
+                if (p != null) plugin.advent().open(p);
             }
             case "level" -> level(sender, args);
             case "setleaderboard" -> setLeaderboard(sender, args);
@@ -214,6 +224,88 @@ public final class LobbyCommands implements TabExecutor {
             Optional<?> r = res;
             if (err != null || r == null || r.isEmpty()) c().send(sender, "player_not_found", "name", name);
             else c().send(sender, key, "name", res.get().name(), "amount", Text.formatNumber(finalAmount));
+        }));
+    }
+
+    // ---------------------------------------------------------------- Kekse
+
+    private void cookieInfo(CommandSender sender, String name) {
+        if (name == null) {
+            Player p = player(sender);
+            if (p == null) return;
+            name = p.getName();
+        }
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) {
+            PlayerData d = plugin.data().get(online);
+            String[] v = plugin.cookies().info(d::cookie, d.cookies());
+            String n = online.getName();
+            double cookies = d.cookies();
+            plugin.database().submit(con -> de.crafterteam.lobbysystem.storage.PlayerDataManager.cookiePlace(con, cookies))
+                    .whenComplete((place, err) -> sync(() -> sendCookieInfo(sender, n, v, err == null ? place : 0)));
+            return;
+        }
+        String finalName = name;
+        plugin.data().cookieInfo(name).whenComplete((res, err) -> sync(() -> {
+            if (err != null || res == null || res.isEmpty()) {
+                c().send(sender, "player_not_found", "name", finalName);
+                return;
+            }
+            var info = res.get();
+            java.util.Map<String, Long> data = new java.util.HashMap<>();
+            for (String part : info.data().split(";")) {
+                int i = part.indexOf('=');
+                if (i <= 0) continue;
+                try {
+                    data.put(part.substring(0, i), Long.parseLong(part.substring(i + 1)));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            sendCookieInfo(sender, info.name(), plugin.cookies().info(k -> data.getOrDefault(k, 0L), info.cookies()), info.place());
+        }));
+    }
+
+    private void sendCookieInfo(CommandSender sender, String name, String[] v, long place) {
+        c().send(sender, "cookie_info", "name", name, "cookies", v[0], "per_click", v[1], "per_second", v[2],
+                "baked", v[3], "upgrades", v[4], "kek", v[5], "place", place <= 0 ? "?" : Long.toString(place));
+    }
+
+    private void giveCookies(CommandSender sender, String[] args) {
+        if (!check(sender, "cookies_give")) return;
+        if (args.length < 2) {
+            usage(sender, "/givecookies <Spieler> <Anzahl>");
+            return;
+        }
+        double amount;
+        try {
+            String raw = args[1].toLowerCase(Locale.ROOT).replace("_", "");
+            double mult = 1;
+            if (raw.endsWith("k")) mult = 1e3;
+            else if (raw.endsWith("m")) mult = 1e6;
+            else if (raw.endsWith("b")) mult = 1e9;
+            if (mult > 1) raw = raw.substring(0, raw.length() - 1);
+            amount = Double.parseDouble(raw) * mult;
+            if (!Double.isFinite(amount) || amount == 0 || Math.abs(amount) > 1e15) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            c().send(sender, "invalid_number");
+            return;
+        }
+        String amountText = de.crafterteam.lobbysystem.progression.CookieManager.format(amount);
+        Player online = Bukkit.getPlayerExact(args[0]);
+        if (online != null) {
+            PlayerData d = plugin.data().get(online);
+            d.addCookies(amount);
+            plugin.data().save(d);
+            c().send(sender, "cookies_given", "name", online.getName(), "amount", amountText,
+                    "total", de.crafterteam.lobbysystem.progression.CookieManager.format(d.cookies()));
+            if (amount > 0 && online != sender) c().send(online, "cookies_received", "amount", amountText);
+            return;
+        }
+        String name = args[0];
+        plugin.data().offlineAddCookies(name, amount).whenComplete((res, err) -> sync(() -> {
+            if (err != null || res == null || res.isEmpty()) c().send(sender, "player_not_found", "name", name);
+            else c().send(sender, "cookies_given", "name", res.get().name(), "amount", amountText,
+                    "total", de.crafterteam.lobbysystem.progression.CookieManager.format(res.get().cookies()));
         }));
     }
 
@@ -556,6 +648,15 @@ public final class LobbyCommands implements TabExecutor {
             c().send(sender, "setupranks_done", "count", Integer.toString(n));
             return;
         }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("mapsetup")) {
+            if (!check(sender, "mapsetup")) return;
+            Player p = player(sender);
+            if (p == null) return;
+            java.util.List<String> steps = new de.crafterteam.lobbysystem.lobby.MapSetup(plugin).apply(p);
+            if (steps.isEmpty()) c().send(sender, "mapsetup_wrong_map");
+            else c().send(sender, "mapsetup_done", "steps", String.join(", ", steps));
+            return;
+        }
         if (args.length >= 1 && args[0].equalsIgnoreCase("reload")) {
             if (!check(sender, "reload")) return;
             plugin.reload();
@@ -606,7 +707,15 @@ public final class LobbyCommands implements TabExecutor {
                 if (args.length == 4) return Cmds.filter(Bukkit.getWorlds().stream().map(World::getName).toList(), args[3]);
             }
             case "lobbysystem" -> {
-                if (args.length == 1) return Cmds.filter(List.of("reload", "info"), args[0]);
+                if (args.length == 1) return Cmds.filter(List.of("reload", "info", "mapsetup", "setupranks"), args[0]);
+            }
+            case "cookie" -> {
+                if (args.length == 1) return Cmds.filter(List.of("info"), args[0]);
+                if (args.length == 2 && args[0].equalsIgnoreCase("info")) return Cmds.players(args[1]);
+            }
+            case "givecookies" -> {
+                if (args.length == 1) return Cmds.players(args[0]);
+                if (args.length == 2) return Cmds.filter(List.of("1000", "100k", "1m", "-1000"), args[1]);
             }
             case "pay" -> {
                 if (args.length == 1) return Cmds.players(args[0]);

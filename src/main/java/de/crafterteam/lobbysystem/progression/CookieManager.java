@@ -80,6 +80,21 @@ public final class CookieManager {
         return Math.ceil(total);
     }
 
+    /** /cookie info – Werte aus Upgrade-Daten (funktioniert auch für Offline-Spieler). */
+    public String[] info(java.util.function.ToLongFunction<String> data, double cookies) {
+        long base = 1 + data.applyAsLong(Upgrade.CURSOR.key());
+        boolean kek = data.applyAsLong("kekrank") == 1;
+        double boost = kek ? 1 + Math.max(0, cfg().kekBoost) : 1;
+        long click = Math.round(base * (1L << Math.min(10, data.applyAsLong(Upgrade.MOLD.key()))) * boost);
+        long sec = 0, upgrades = 0;
+        for (Upgrade u : Upgrade.values()) {
+            sec += u.perSecond * data.applyAsLong(u.key());
+            upgrades += data.applyAsLong(u.key());
+        }
+        return new String[]{format(cookies), format(click), format(Math.round(sec * boost)), format(data.applyAsLong("baked")),
+                Long.toString(upgrades), kek ? "<gradient:#f6d365:#fda085><b>ᴋᴇᴋ</b></gradient>" : "<dark_gray>✘"};
+    }
+
     public long perClick(PlayerData d) {
         long base = 1 + owned(d, Upgrade.CURSOR);
         return boosted(d, base * (1L << Math.min(10, owned(d, Upgrade.MOLD))));

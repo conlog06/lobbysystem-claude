@@ -75,6 +75,7 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.lobby.BoardGameInvites boardGames;
     private de.crafterteam.lobbysystem.npc.GameNpcManager gameNpcs;
     private de.crafterteam.lobbysystem.progression.VoteListener votes;
+    private de.crafterteam.lobbysystem.progression.AdventManager advent;
     private boolean started;
 
     @Override
@@ -166,6 +167,7 @@ public final class LobbySystem extends JavaPlugin {
                 gameNpcs = null;
                 getLogger().warning("Spielmodus-NPCs benötigen Paper 1.21.9+ (Mannequin): " + t.getMessage());
             }
+            advent = new de.crafterteam.lobbysystem.progression.AdventManager(this);
             votes = new de.crafterteam.lobbysystem.progression.VoteListener(this);
             if (configs.cfg().votes.enabled && pm.getPlugin("Votifier") != null) votes.register();
             pm.registerEvents(cosmetics.pets(), this);
@@ -176,7 +178,7 @@ public final class LobbySystem extends JavaPlugin {
             }
             for (String cmd : new String[]{"build", "lobbycoins", "setreward", "setsettings", "setspawn", "setwarp", "warp", "spawn",
                     "tpcoord", "setleaderboard", "cookie", "setcookie", "minigames", "season", "crates", "setcrate",
-                    "setgamenpc", "duel", "setduel", "tictactoe", "viergewinnt", "booster", "vote"}) {
+                    "setgamenpc", "duel", "setduel", "tictactoe", "viergewinnt", "booster", "vote", "givecookies", "advent"}) {
                 register(cmd, commands);
             }
         } else {
@@ -255,6 +257,21 @@ public final class LobbySystem extends JavaPlugin {
                 + (lobbyMode ? "LOBBY" : "GAME") + ").");
     }
 
+    /** Leichter Schneefall um jeden Spieler (clientseitig, nur für ihn sichtbar). */
+    private void ambience() {
+        var a = configs.cfg().ambience;
+        if (!a.snow || a.snowDensity <= 0) return;
+        String duelWorld = configs.cfg().duels.world;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getWorld().getName().equals(duelWorld) || !configs.cfg().protection.noWeather && p.getWorld().hasStorm()) continue;
+            p.spawnParticle(org.bukkit.Particle.SNOWFLAKE, p.getLocation().add(0, 6, 0), a.snowDensity * 4, 8, 2, 8, 0.01);
+        }
+    }
+
+    public de.crafterteam.lobbysystem.progression.AdventManager advent() {
+        return advent;
+    }
+
     public boolean lobbyMode() {
         return !"game".equalsIgnoreCase(configs.cfg().mode);
     }
@@ -284,6 +301,7 @@ public final class LobbySystem extends JavaPlugin {
                 cookies.second();
                 cookieWorld.second();
                 if (afk != null) for (Player p : Bukkit.getOnlinePlayers()) afk.check(p);
+                safe("Ambience", this::ambience);
                 // Duell-Welt: immer Tag (ohne GameRules – versionssicher)
                 if (configs.cfg().duels.enabled) {
                     World dw = Bukkit.getWorld(configs.cfg().duels.world);
@@ -342,6 +360,7 @@ public final class LobbySystem extends JavaPlugin {
         lobby.setup(p, teleport);
         weekly.join(p);
         if (votes != null) votes.join(p);
+        if (advent != null) advent.join(p);
         sidebar.create(p);
         bars.show(p);
         lobby.updateVisibility();

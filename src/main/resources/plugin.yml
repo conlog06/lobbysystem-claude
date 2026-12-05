@@ -111,8 +111,16 @@ commands:
     usage: /setcookie [remove]
   cookie:
     description: Cookie Clicker – Upgrades & Kek-Rang
-    usage: /cookie
+    usage: /cookie [info [Spieler]]
     aliases: [kekse, cookies, cookieclicker]
+  givecookies:
+    description: Gibt einem Spieler Kekse (Admin, negativ = abziehen)
+    usage: /givecookies <Spieler> <Anzahl>
+    aliases: [cookiesgive, givecookie]
+  advent:
+    description: Adventskalender (1.–24. Dezember)
+    usage: /advent
+    aliases: [adventskalender]
   level:
     description: Zeigt dein Lobby-Level
     usage: /level [Spieler]

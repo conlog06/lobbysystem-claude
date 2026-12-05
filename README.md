@@ -19,6 +19,15 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.15
+
+- **Map-Setup für die Winter-Lobby:** `/lobbysystem mapsetup` (in der Lobby-Welt) setzt Spawn, 4 Spielmodus-NPCs, Riesen-Keks, Kisten-Station, Belohnungs-Hexe, Einstellungs-NPC, 3 Bestenlisten und baut den Winter-Parkour – alles passend zur Map berechnet.
+- **Parkour-Generator:** `/parkour generate <id> [Sprünge] [leicht|mittel|schwer]` baut ab deiner Position in Blickrichtung eine Strecke aus Eis/Schnee/Fichte (nur in Luft, mit Kopffreiheit-Check), Checkpoints mit Laternen, Ziel aus Gold/Smaragd. `/parkour undo <id>` stellt alles wieder her.
+- **`/givecookies <Spieler> <Anzahl>`** (Admin, `lobbysystem.cookies.give`) – auch offline, Kürzel wie `100k`, `1m`, negative Werte ziehen ab.
+- **`/cookies info [Spieler]`** – Kekse, pro Klick/Sekunde, insgesamt gebacken, Upgrades, Kek-Rang, Ranglistenplatz.
+- **Adventskalender** `/advent` (1.–24.12., Belohnungen in `config.json → advent.rewards`) mit Join-Erinnerung.
+- **Schneefall-Atmosphäre** um jeden Spieler (`ambience.snow`, `ambience.snowDensity`).
+
 ## Neu in 2.14
 
 **Duell-Arenen automatisch** – beim ersten Start baut das Plugin 3 Arenen in einer eigenen, leeren Welt `ls_duels`
