@@ -19,6 +19,13 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.17
+- **World Evolution: Skyblock oder Citybuild** – der Navigator-Eintrag und der Spielmodus-NPC öffnen jetzt eine Auswahl
+  (☁ Skyblock · Weiterspielen · 🏙 Citybuild) mit dem Stand des aktiven Profils (Start, freigeschaltete Welten, Level).
+  Das Ziel wird in `ls_game_joins` gespeichert, das [WorldEvolution-Plugin](https://github.com/conlog06/worldevolution) setzt den Spieler
+  beim Join direkt in die richtige Welt. Navigator-Ziel: `worldevolution:WorldEvolution` (bestehende Configs werden automatisch umgestellt).
+  Voraussetzung: WorldEvolution nutzt dieselbe MySQL-Datenbank.
+
 ## Neu in 2.16
 
 - **Map-Setup überarbeitet:** Spielmodus-NPCs stehen jetzt vor den Marktständen in der Straße nördlich vom Spawn (Richtung Tor), Höhe wird automatisch an Stufen/Slabs angepasst.
