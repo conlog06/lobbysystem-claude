@@ -109,7 +109,7 @@ public final class AdventManager {
                             .lore("<dark_gray>↪</dark_gray> <gray>Öffnet am <white>" + day + ". Dezember");
                 }
                 set(SLOTS[i], b.build(), e -> {
-                    if (open(player, day)) {
+                    if (AdventManager.this.open(player, day)) {
                         success();
                         refresh();
                     } else deny();
