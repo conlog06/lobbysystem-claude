@@ -70,6 +70,8 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.progression.CrateWorld crateWorld;
     private de.crafterteam.lobbysystem.progression.BoosterManager boosters;
     private de.crafterteam.lobbysystem.lobby.CombatManager combat;
+    private de.crafterteam.lobbysystem.lobby.DuelArenaGenerator duelArenas;
+    private de.crafterteam.lobbysystem.lobby.AfkTracker afk;
     private de.crafterteam.lobbysystem.lobby.BoardGameInvites boardGames;
     private de.crafterteam.lobbysystem.npc.GameNpcManager gameNpcs;
     private de.crafterteam.lobbysystem.progression.VoteListener votes;
@@ -146,6 +148,14 @@ public final class LobbySystem extends JavaPlugin {
             // 2.13: Spielmodus-NPCs, PvP/Duelle, Brettspiele, Kisten-Station, Votes
             combat = new de.crafterteam.lobbysystem.lobby.CombatManager(this);
             pm.registerEvents(combat, this);
+            duelArenas = new de.crafterteam.lobbysystem.lobby.DuelArenaGenerator(this);
+            try {
+                duelArenas.startup();
+            } catch (Exception e) {
+                getLogger().log(Level.WARNING, "Duell-Arenen konnten nicht vorbereitet werden", e);
+            }
+            afk = new de.crafterteam.lobbysystem.lobby.AfkTracker(this);
+            pm.registerEvents(afk, this);
             boardGames = new de.crafterteam.lobbysystem.lobby.BoardGameInvites(this);
             crateWorld = new de.crafterteam.lobbysystem.progression.CrateWorld(this);
             pm.registerEvents(crateWorld, this);
@@ -273,16 +283,25 @@ public final class LobbySystem extends JavaPlugin {
                 bars.tick();
                 cookies.second();
                 cookieWorld.second();
+                if (afk != null) for (Player p : Bukkit.getOnlinePlayers()) afk.check(p);
+                // Duell-Welt: immer Tag (ohne GameRules – versionssicher)
+                if (configs.cfg().duels.enabled) {
+                    World dw = Bukkit.getWorld(configs.cfg().duels.world);
+                    if (dw != null && dw.getTime() > 12000) dw.setTime(6000);
+                }
                 if (gameNpcs != null && Bukkit.getCurrentTick() % 40 < 20) gameNpcs.update();
                 if (configs.cfg().protection.alwaysDay) {
                     for (World w : Bukkit.getWorlds()) w.setTime(6000);
                 }
             }, 20L, 20L);
-            // jeden Tick: Ballone & Partikel
-            Bukkit.getScheduler().runTaskTimer(this, cosmetics::tick, 1L, 1L);
-            Bukkit.getScheduler().runTaskTimer(this, cookieWorld::tick, 1L, 1L);
-            Bukkit.getScheduler().runTaskTimer(this, crateWorld::tick, 1L, 1L);
-            if (gameNpcs != null) Bukkit.getScheduler().runTaskTimer(this, gameNpcs::look, 5L, 5L);
+            // jeden Tick: EIN gemeinsamer Task für Ballone/Partikel, Riesen-Keks, Kisten-Station & NPC-Blicke
+            Bukkit.getScheduler().runTaskTimer(this, () -> {
+                int t = Bukkit.getCurrentTick();
+                safe("Cosmetics", cosmetics::tick);
+                safe("Riesen-Keks", cookieWorld::tick);
+                safe("Kisten-Station", crateWorld::tick);
+                if (gameNpcs != null && t % 5 == 0) safe("Spielmodus-NPCs", gameNpcs::look);
+            }, 1L, 1L);
             // alle 2 Sekunden: NPCs prüfen, alle 5 Sekunden: Bestenlisten-Hologramme
             Bukkit.getScheduler().runTaskTimer(this, npcs::tick, 40L, 40L);
             Bukkit.getScheduler().runTaskTimer(this, leaderboards::tick, 100L, 100L);
@@ -305,6 +324,17 @@ public final class LobbySystem extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, boosters::refresh, 600L, 600L);
         // alle 5 Minuten: Autosave
         Bukkit.getScheduler().runTaskTimer(this, data::saveAll, 6000L, 6000L);
+    }
+
+    /** Ein Fehler in einem Teilsystem darf nicht den ganzen Tick-Task stoppen. */
+    private final java.util.Set<String> loggedErrors = new java.util.HashSet<>();
+
+    private void safe(String name, Runnable r) {
+        try {
+            r.run();
+        } catch (Exception e) {
+            if (loggedErrors.add(name)) getLogger().log(Level.WARNING, "Fehler im Tick (" + name + ")", e);
+        }
     }
 
     /** Spieler komplett einrichten (Join oder Reload). */
@@ -469,6 +499,14 @@ public final class LobbySystem extends JavaPlugin {
 
     public de.crafterteam.lobbysystem.progression.BoosterManager boosters() {
         return boosters;
+    }
+
+    public de.crafterteam.lobbysystem.lobby.DuelArenaGenerator duelArenas() {
+        return duelArenas;
+    }
+
+    public de.crafterteam.lobbysystem.lobby.AfkTracker afk() {
+        return afk;
     }
 
     public de.crafterteam.lobbysystem.lobby.CombatManager combat() {

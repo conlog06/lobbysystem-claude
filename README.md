@@ -19,6 +19,26 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.14
+
+**Duell-Arenen automatisch** – beim ersten Start baut das Plugin 3 Arenen in einer eigenen, leeren Welt `ls_duels`
+(33×33, Muster-Boden, Glaswände mit Laternen-Säulen, Deckung, roter & blauer Spawn, Barrieren gegen Rausspringen).
+Weitere Arenen: `/setduel generate [Anzahl]`. Einstellbar unter `duels.autoGenerate`, `duels.autoArenas`, `duels.world`.
+
+**Cookie Clicker fair gemacht**
+- XP **nur noch für selbst geklickte Kekse** (1 XP pro 10 Klicks, `cookieClicker.clicksPerXp`) und goldene Kekse –
+  passive Produktion (Oma, Farm …) und Belohnungs-Kekse geben **keine** XP mehr.
+- **Anti-Autoklicker:** zu gleichmäßige Klicks (Makros) → 60 s gesperrt (`cookieClicker.antiAutoclicker`).
+- **Anti-AFK:** Wer 5 Minuten nicht umschaut, klickt oder schreibt, ist AFK → keine passive Keks-Produktion und
+  keine Spielzeit-XP (AFK-Pools/Wasserströme zählen nicht als aktiv). Einstellbar unter `afk`.
+
+**Performance**
+- Riesen-Keks & Kisten-Station senden ihre Drehung nur noch alle 10 Ticks (Client interpoliert) und gar nicht,
+  wenn niemand in der Nähe ist – vorher alle 2 Ticks an jeden Spieler.
+- Alle Tick-Aufgaben laufen in **einem** Task; ein Fehler in einem Teil stoppt nicht mehr den Rest.
+- Booster-/Event-Berechnung wird 1 s gecacht (wurde bei jeder Coin-Änderung & jedem Scoreboard-Update neu berechnet).
+- **Datenbank-Indizes** auf Name, Coins, XP & Online-Server; Namenssuche ohne `lower()` → nutzt den Index statt jede Zeile zu lesen.
+
 ## Neu in 2.13 – Minispiele, Saison-Pass, Kisten, Booster
 
 **Spielmodus-NPCs** – `/setgamenpc <missilewars|zombies|hideandseek|worldevolution>`: echte Spieler-Figur (Mannequin, Paper 1.21.9+)

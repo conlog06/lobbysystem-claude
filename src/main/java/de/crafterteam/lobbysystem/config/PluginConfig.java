@@ -54,6 +54,7 @@ public class PluginConfig {
     public JumpPads jumpPads = new JumpPads();
     public Speed speed = new Speed();
     public Sit sit = new Sit();
+    public Afk afk = new Afk();
 
     // ════════════════════════ 6. BELOHNUNGEN & PROGRESSION ════════════════════════
     public DailyReward dailyReward = new DailyReward();
@@ -477,6 +478,16 @@ public class PluginConfig {
         public String empty = "<gray>Noch keine Einträge";
     }
 
+    public static class Afk {
+        public boolean enabled = true;
+        /** Nach so vielen Minuten ohne Umschauen/Klicken/Chatten gilt ein Spieler als AFK */
+        public int minutes = 5;
+        /** AFK = keine passive Keks-Produktion */
+        public boolean pauseCookies = true;
+        /** AFK = keine Spielzeit-XP */
+        public boolean pausePlaytimeXp = true;
+    }
+
     public static class Sit {
         /** Rechtsklick auf Treppen/Stufen zum Hinsetzen */
         public boolean enabled = true;
@@ -500,8 +511,14 @@ public class PluginConfig {
 
     public static class CookieClicker {
         public boolean enabled = true;
-        /** XP pro gebackenen Keksen (z. B. 10 XP je 1.000 Kekse) */
+        /** Veraltet (2.14): XP gibt es nur noch für eigene Klicks, siehe clicksPerXp */
         public int cookiesPerXp = 100;
+        /** XP NUR für selbst geklickte Kekse: 1 XP pro so vielen Klicks (passive Produktion gibt keine XP) */
+        public int clicksPerXp = 10;
+        /** XP für einen angeklickten goldenen Keks */
+        public int goldenXp = 25;
+        /** Erkennt Autoklicker/Makros (zu gleichmäßige Klicks) und sperrt 60 Sekunden */
+        public boolean antiAutoclicker = true;
         /** Kritischer Klick: Chance in % und Multiplikator */
         public double critChance = 4.0;
         public int critMultiplier = 10;
@@ -589,6 +606,10 @@ public class PluginConfig {
 
     public static class Duels {
         public boolean enabled = true;
+        /** Arenen automatisch bauen, wenn noch keine gesetzt sind (eigene leere Welt) */
+        public boolean autoGenerate = true;
+        public int autoArenas = 3;
+        public String world = "ls_duels";
         public int requestSeconds = 60;
         public int countdown = 3;
         public long winCoins = 25;
@@ -1143,6 +1164,7 @@ public class PluginConfig {
         m.put("duel_lose", "<red><b>ɴɪᴇᴅᴇʀʟᴀɢᴇ</b> <gray>– <white>{name}</white> <gray>hat das Duell gewonnen.");
         m.put("duel_arena_set", "<green>Duell-Arena <white>{arena}</white> <green>Spawn {pos} gesetzt.");
         m.put("duel_arena_removed", "<red>Duell-Arena <white>{arena}</white> <red>entfernt.");
+        m.put("duel_generated", "<green>{count} Duell-Arenen wurden in der Welt <white>{world}</white> <green>gebaut.");
         m.put("duel_not_in", "<red>Du bist in keinem Duell.");
         // ---- Brettspiele
         m.put("board_request_sent", "<gray>Einladung zu <white>{game}</white> <gray>an <white>{name}</white> <gray>gesendet.");
@@ -1172,6 +1194,9 @@ public class PluginConfig {
         m.put("vote_links", "<gray>Vote für uns und erhalte Belohnungen: {links}");
         m.put("vote_thanks", "<green>Danke fürs Voten! <gray>Belohnung: {reward}");
         m.put("vote_broadcast", "<white>{name}</white> <gray>hat gevotet und Belohnungen erhalten! <yellow><click:run_command:'/vote'><hover:show_text:'Vote-Links'>[/vote]</hover></click>");
+        m.put("afk_now", "<gray>Du bist jetzt <yellow>AFK</yellow><gray> – Keks-Produktion und Spielzeit-XP sind pausiert.");
+        m.put("afk_back", "<gray>Willkommen zurück! Keks-Produktion läuft wieder.");
+        m.put("cookie_autoclicker", "<red>Autoklicker erkannt – der Riesen-Keks ist für dich 60 Sekunden gesperrt.");
         m.put("cookie_set", "<green>Der Riesen-Keks wurde gesetzt.");
         m.put("cookie_removed", "<red>Der Riesen-Keks wurde entfernt.");
         m.put("cookie_actionbar", "{i_cookie} <gold>{cookies} Kekse</gold> <dark_gray>|</dark_gray> <gray>+{per_second}/s <dark_gray>|</dark_gray> <yellow>Sneak + Klick: Upgrades");

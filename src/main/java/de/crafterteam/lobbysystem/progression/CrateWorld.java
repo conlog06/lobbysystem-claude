@@ -100,15 +100,24 @@ public final class CrateWorld implements Listener {
             spawn();
             return;
         }
-        rotation = (rotation + 3f) % 360f;
-        if (plugin.getServer().getCurrentTick() % 2 == 0) {
+        int tick = plugin.getServer().getCurrentTick();
+        if (tick % 10 != 0) return; // Performance: Client interpoliert zwischen den Updates
+        boolean near = false;
+        for (Player p : chest.getWorld().getPlayers()) {
+            if (p.getLocation().distanceSquared(chest.getLocation()) < 48 * 48) {
+                near = true;
+                break;
+            }
+        }
+        if (!near) return;
+        rotation = (rotation + 30f) % 360f;
+        {
             chest.setInterpolationDelay(0);
+            chest.setInterpolationDuration(10);
             chest.setTransformation(new Transformation(new Vector3f(0, (float) Math.sin(Math.toRadians(rotation * 2)) * 0.08f, 0),
                     new Quaternionf(new AxisAngle4f((float) Math.toRadians(rotation), 0, 1, 0)), new Vector3f(1.4f), new Quaternionf()));
         }
-        if (plugin.getServer().getCurrentTick() % 10 == 0) {
-            chest.getWorld().spawnParticle(Particle.PORTAL, chest.getLocation(), 6, 0.4, 0.4, 0.4, 0.3);
-        }
+        chest.getWorld().spawnParticle(Particle.PORTAL, chest.getLocation(), 6, 0.4, 0.4, 0.4, 0.3);
     }
 
     private boolean handle(Player p, Entity e) {

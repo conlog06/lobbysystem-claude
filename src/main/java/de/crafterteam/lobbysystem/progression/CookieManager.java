@@ -136,24 +136,74 @@ public final class CookieManager {
             w[1] = 0;
         }
         if (++w[1] > 20) return 0; // max. 20 Klicks pro Sekunde
+        if (blockedUntil.getOrDefault(p.getUniqueId(), 0L) > now) return 0;
+        if (cfg().antiAutoclicker && autoclicker(p, now)) return 0;
+        if (plugin.afk() != null) plugin.afk().active(p);
         PlayerData d = plugin.data().get(p);
         long amount = perClick(d);
         boolean crit = Math.random() * 100 < cfg().critChance;
         if (crit) amount *= Math.max(1, cfg().critMultiplier);
         bake(p, d, amount);
+        clickXp(p, d);
         return crit ? -amount : amount;
     }
 
-    /** Kekse gutschreiben + Statistik + XP-Umrechnung. */
+    /** XP NUR für selbst geklickte Kekse: 1 XP pro X Klicks (unabhängig von Upgrades). */
+    private void clickXp(Player p, PlayerData d) {
+        long per = Math.max(1, cfg().clicksPerXp);
+        long pool = d.cookie("clickpool") + 1;
+        d.cookie("clickpool", pool % per);
+        if (pool >= per) plugin.levels().addXp(p, 1);
+    }
+
+    /** XP für einen selbst angeklickten goldenen Keks. */
+    public void goldenXp(Player p) {
+        if (cfg().goldenXp > 0) plugin.levels().addXp(p, cfg().goldenXp);
+    }
+
+    // ---------------------------------------------------------------- Anti-Autoklicker
+
+    private final Map<UUID, long[]> intervals = new HashMap<>();
+    private final Map<UUID, Long> lastClick = new HashMap<>();
+    private final Map<UUID, Long> blockedUntil = new HashMap<>();
+
+    /** Zu gleichmäßige Klick-Abstände (Makro/Autoklicker) → 60 Sekunden gesperrt. */
+    private boolean autoclicker(Player p, long now) {
+        UUID id = p.getUniqueId();
+        Long last = lastClick.put(id, now);
+        if (last == null) return false;
+        long diff = now - last;
+        if (diff > 1000) {
+            intervals.remove(id);
+            return false;
+        }
+        long[] buf = intervals.computeIfAbsent(id, k -> new long[31]); // [0] = Anzahl, Rest = Ring
+        int n = (int) buf[0];
+        buf[1 + (n % 30)] = diff;
+        buf[0] = n + 1;
+        if (n + 1 < 30) return false;
+        double mean = 0;
+        for (int i = 1; i <= 30; i++) mean += buf[i];
+        mean /= 30;
+        double var = 0;
+        for (int i = 1; i <= 30; i++) var += (buf[i] - mean) * (buf[i] - mean);
+        double sd = Math.sqrt(var / 30);
+        if (mean < 250 && sd < 8) {
+            blockedUntil.put(id, now + 60_000L);
+            intervals.remove(id);
+            plugin.configs().send(p, "cookie_autoclicker");
+            plugin.getLogger().info("Cookie Clicker: Autoklicker-Verdacht bei " + p.getName()
+                    + String.format(" (Ø %.0f ms, σ %.1f ms)", mean, sd));
+            return true;
+        }
+        return false;
+    }
+
+    /** Kekse gutschreiben + Statistik (gibt KEINE XP – XP nur für eigene Klicks). */
     public void bake(Player p, PlayerData d, double amount) {
         if (amount <= 0) return;
         d.addCookies(amount);
         d.cookie("baked", d.cookie("baked") + (long) amount);
-        long per = Math.max(1, cfg().cookiesPerXp);
-        long pool = d.cookie("xppool") + (long) amount;
-        long xp = pool / per;
-        d.cookie("xppool", pool % per);
-        if (xp > 0) plugin.levels().addXp(p, Math.min(xp, 500)); // Deckel gegen Level-Explosion
     }
 
     public boolean buy(Player p, Upgrade u, int amount) {
@@ -195,12 +245,18 @@ public final class CookieManager {
         for (Player p : Bukkit.getOnlinePlayers()) {
             PlayerData d = plugin.data().get(p);
             long ps = perSecond(d);
-            if (ps > 0) bake(p, d, ps);
+            if (ps <= 0) continue;
+            // Anti-AFK: keine passive Produktion für inaktive Spieler
+            if (plugin.afk() != null && plugin.configs().cfg().afk.pauseCookies && plugin.afk().isAfk(p)) continue;
+            bake(p, d, ps);
         }
     }
 
     public void quit(UUID id) {
         clickWindow.remove(id);
+        intervals.remove(id);
+        lastClick.remove(id);
+        blockedUntil.remove(id);
     }
 
     public static String format(double v) {

@@ -194,7 +194,7 @@ public final class PlayerDataManager {
         return db.submit(con -> {
             try (PreparedStatement ps = con.prepareStatement(
                     "select p.uuid, p.name, case when s.updated > ? then p.online_server else '' end as online_server, p.last_seen, p.friend_settings "
-                            + "from ls_players p left join ls_servers s on s.name = p.online_server where lower(p.name) = lower(?)")) {
+                            + "from ls_players p left join ls_servers s on s.name = p.online_server where " + de.crafterteam.lobbysystem.storage.Database.nameEq("p.name"))) {
                 ps.setLong(1, System.currentTimeMillis() - 45_000L);
                 ps.setString(2, name);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -258,7 +258,7 @@ public final class PlayerDataManager {
 
     public CompletableFuture<Optional<OfflineCoins>> offlineCoins(String name) {
         return db.submit(con -> {
-            try (PreparedStatement ps = con.prepareStatement("select name, coins from ls_players where lower(name) = lower(?)")) {
+            try (PreparedStatement ps = con.prepareStatement("select name, coins from ls_players where " + de.crafterteam.lobbysystem.storage.Database.nameEq("name"))) {
                 ps.setString(1, name);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) return Optional.of(new OfflineCoins(rs.getString("name"), rs.getLong("coins")));
@@ -272,9 +272,9 @@ public final class PlayerDataManager {
     public CompletableFuture<Optional<OfflineCoins>> offlineModify(String name, String mode, long amount) {
         return db.submit(con -> {
             String sql = switch (mode) {
-                case "set" -> "update ls_players set coins = ? where lower(name) = lower(?)";
-                case "remove" -> "update ls_players set coins = case when coins - ? < 0 then 0 else coins - ? end where lower(name) = lower(?)";
-                default -> "update ls_players set coins = coins + ? where lower(name) = lower(?)";
+                case "set" -> "update ls_players set coins = ? where " + de.crafterteam.lobbysystem.storage.Database.nameEq("name");
+                case "remove" -> "update ls_players set coins = case when coins - ? < 0 then 0 else coins - ? end where " + de.crafterteam.lobbysystem.storage.Database.nameEq("name");
+                default -> "update ls_players set coins = coins + ? where " + de.crafterteam.lobbysystem.storage.Database.nameEq("name");
             };
             try (PreparedStatement ps = con.prepareStatement(sql)) {
                 ps.setLong(1, amount);
@@ -286,7 +286,7 @@ public final class PlayerDataManager {
                 }
                 if (ps.executeUpdate() == 0) return Optional.empty();
             }
-            try (PreparedStatement ps = con.prepareStatement("select name, coins from ls_players where lower(name) = lower(?)")) {
+            try (PreparedStatement ps = con.prepareStatement("select name, coins from ls_players where " + de.crafterteam.lobbysystem.storage.Database.nameEq("name"))) {
                 ps.setString(1, name);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) return Optional.of(new OfflineCoins(rs.getString("name"), rs.getLong("coins")));

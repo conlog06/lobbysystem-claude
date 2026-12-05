@@ -83,14 +83,14 @@ public final class VoteListener implements Listener {
         String name = p.getName();
         plugin.database().submit(con -> {
             List<String> rewards = new ArrayList<>();
-            try (PreparedStatement ps = con.prepareStatement("select reward from ls_pending where lower(name) = lower(?)")) {
+            try (PreparedStatement ps = con.prepareStatement("select reward from ls_pending where " + de.crafterteam.lobbysystem.storage.Database.nameEq("name"))) {
                 ps.setString(1, name);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) rewards.add(rs.getString(1));
                 }
             }
             if (!rewards.isEmpty()) {
-                try (PreparedStatement ps = con.prepareStatement("delete from ls_pending where lower(name) = lower(?)")) {
+                try (PreparedStatement ps = con.prepareStatement("delete from ls_pending where " + de.crafterteam.lobbysystem.storage.Database.nameEq("name"))) {
                     ps.setString(1, name);
                     ps.executeUpdate();
                 }

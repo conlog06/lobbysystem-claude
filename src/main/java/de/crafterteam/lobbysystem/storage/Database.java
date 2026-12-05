@@ -102,6 +102,12 @@ public final class Database {
             addColumn(con, "ls_players", "cookie_data", "varchar(512) not null default ''");
             // ---- 2.13: Saison-Pass, Kisten, Booster, PvP, Votes
             addColumn(con, "ls_players", "extra", "text");
+            // ---- 2.14: Indizes für schnelle Namens-Lookups & Bestenlisten
+            mysqlMode = isMySql();
+            index(con, "ls_players", "idx_ls_players_name", "name");
+            index(con, "ls_players", "idx_ls_players_coins", "coins");
+            index(con, "ls_players", "idx_ls_players_xp", "xp");
+            index(con, "ls_players", "idx_ls_players_server", "online_server");
             try (Statement st = con.createStatement()) {
                 st.executeUpdate("create table if not exists ls_boosters (id varchar(36) not null primary key, "
                         + "type varchar(8) not null, multiplier double not null, ends bigint not null, owner varchar(16) not null default '')");
@@ -137,6 +143,25 @@ public final class Database {
             }
             return null;
         }).get(15, TimeUnit.SECONDS);
+    }
+
+    private static volatile boolean mysqlMode;
+
+    /**
+     * Groß-/kleinschreibungs-unabhängiger Namensvergleich, der den Index nutzt
+     * (statt lower(name) = lower(?), das jeden Lookup zum Full-Table-Scan macht).
+     */
+    public static String nameEq(String column) {
+        return mysqlMode ? column + " = ?" : column + " = ? collate nocase";
+    }
+
+    private static void index(Connection con, String table, String name, String columns) throws SQLException {
+        try (java.sql.ResultSet rs = con.getMetaData().getIndexInfo(con.getCatalog(), null, table, false, false)) {
+            while (rs.next()) if (name.equalsIgnoreCase(rs.getString("INDEX_NAME"))) return;
+        }
+        try (Statement st = con.createStatement()) {
+            st.executeUpdate("create index " + name + " on " + table + " (" + columns + ")");
+        }
     }
 
     private static void addColumn(Connection con, String table, String column, String definition) throws SQLException {

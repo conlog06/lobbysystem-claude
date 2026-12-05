@@ -56,6 +56,7 @@ public final class BoosterManager {
                 }
             }
             active = list;
+            cacheUntil = 0;
             return null;
         });
     }
@@ -80,9 +81,28 @@ public final class BoosterManager {
         });
     }
 
+    // Performance: Ergebnis 1 Sekunde cachen (wird bei jeder Coin-/XP-Änderung & im Scoreboard gefragt)
+    private volatile long cacheUntil;
+    private volatile double cachedCoins = 1.0, cachedXp = 1.0;
+    private volatile String cachedSummary = "<gray>-";
+
     /** Höchster aktiver Multiplikator (Booster oder Event). */
     public double multiplier(String type) {
         if (!cfg().enabled) return 1.0;
+        recache();
+        return "xp".equalsIgnoreCase(type) ? cachedXp : cachedCoins;
+    }
+
+    private void recache() {
+        long now = System.currentTimeMillis();
+        if (now < cacheUntil) return;
+        cachedCoins = compute("coins");
+        cachedXp = compute("xp");
+        cachedSummary = buildSummary(cachedCoins, cachedXp);
+        cacheUntil = now + 1000;
+    }
+
+    private double compute(String type) {
         double m = 1.0;
         for (Booster b : active) if (b.type().equalsIgnoreCase(type) && b.ends() > System.currentTimeMillis()) m = Math.max(m, b.multiplier());
         for (PluginConfig.TimedEvent e : cfg().events) if (e.type.equalsIgnoreCase(type) && running(e)) m = Math.max(m, e.multiplier);
@@ -113,7 +133,12 @@ public final class BoosterManager {
 
     /** Text für Scoreboard/Tab: "2× Coins" oder "-" */
     public String summary() {
-        double c = multiplier("coins"), x = multiplier("xp");
+        if (!cfg().enabled) return "<gray>-";
+        recache();
+        return cachedSummary;
+    }
+
+    private static String buildSummary(double c, double x) {
         if (c <= 1.0 && x <= 1.0) return "<gray>-";
         List<String> parts = new ArrayList<>();
         if (c > 1.0) parts.add("<yellow>" + fmt(c) + "× Coins");

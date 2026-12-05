@@ -318,13 +318,25 @@ public final class LobbyCommands implements TabExecutor {
     private void setDuel(CommandSender sender, String[] args) {
         Player p = player(sender);
         if (p == null || !check(sender, "setduel")) return;
+        if (args.length >= 1 && args[0].equalsIgnoreCase("generate")) {
+            int count = 1;
+            try {
+                if (args.length >= 2) count = Math.max(1, Math.min(20, Integer.parseInt(args[1])));
+            } catch (NumberFormatException e) {
+                c().send(p, "invalid_number");
+                return;
+            }
+            int n = plugin.duelArenas().generate(count);
+            c().send(p, "duel_generated", "count", Integer.toString(n), "world", c().cfg().duels.world);
+            return;
+        }
         if (args.length >= 2 && args[0].equalsIgnoreCase("remove")) {
             plugin.combat().removeArena(args[1]);
             c().send(p, "duel_arena_removed", "arena", args[1]);
             return;
         }
         if (args.length < 2 || !(args[1].equals("1") || args[1].equals("2"))) {
-            usage(sender, "/setduel <Arena> <1|2> | /setduel remove <Arena>");
+            usage(sender, "/setduel <Arena> <1|2> | /setduel remove <Arena> | /setduel generate [Anzahl]");
             return;
         }
         plugin.combat().setArena(args[0], Integer.parseInt(args[1]), p.getLocation());
@@ -620,6 +632,7 @@ public final class LobbyCommands implements TabExecutor {
                 if (args.length == 1) {
                     List<String> l = new ArrayList<>(c().locations().duelArenas.keySet());
                     l.add("remove");
+                    l.add("generate");
                     return Cmds.filter(l, args[0]);
                 }
                 if (args.length == 2 && !args[0].equalsIgnoreCase("remove")) return List.of("1", "2");

@@ -106,6 +106,10 @@ public final class LevelManager {
     public void minute() {
         int xp = cfg().xpPerMinute;
         if (xp <= 0) return;
-        for (Player p : Bukkit.getOnlinePlayers()) addXp(p, xp);
+        boolean pause = plugin.configs().cfg().afk.pausePlaytimeXp;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (pause && plugin.afk() != null && plugin.afk().isAfk(p)) continue; // Anti-AFK
+            addXp(p, xp);
+        }
     }
 }

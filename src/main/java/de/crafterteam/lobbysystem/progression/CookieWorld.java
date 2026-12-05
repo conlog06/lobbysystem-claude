@@ -146,22 +146,35 @@ public final class CookieWorld implements Listener {
             spawn();
             return;
         }
-        // langsam drehen + leicht schweben
-        rotation = (rotation + 2.5f) % 360f;
-        float scale = (float) Math.max(0.5, cfg().headScale);
-        float s = pulse > 0 ? scale * 0.88f : scale;
-        if (pulse > 0) pulse--;
-        double bob = Math.sin(rotation / 180.0 * Math.PI * 2) * 0.06;
-        if (plugin.getServer().getCurrentTick() % 2 == 0) {
-            head.setInterpolationDelay(0);
-            head.setTransformation(new Transformation(new Vector3f(0, (float) bob, 0),
-                    new Quaternionf(new AxisAngle4f((float) Math.toRadians(rotation), 0, 1, 0)), new Vector3f(s), new Quaternionf()));
-        }
+        int tick = plugin.getServer().getCurrentTick();
         // goldener Keks
         if (golden != null) {
             if (--goldenTicks <= 0 || !golden.isValid()) removeGolden();
-            else golden.setRotation(golden.getLocation().getYaw() + 12, 0);
+            else if (tick % 5 == 0) golden.setRotation(golden.getLocation().getYaw() + 60, 0);
         }
+        // Performance: Drehung nur alle 10 Ticks senden – der Client interpoliert flüssig dazwischen.
+        // Niemand in der Nähe → gar keine Updates.
+        boolean pulsing = pulse > 0;
+        if (pulsing) pulse--;
+        if (!pulsing && !pulseEnd && tick % 10 != 0) return;
+        if (!pulsing && !pulseEnd && !anyoneNear(head.getLocation(), 48)) return;
+        if (!pulsing && !pulseEnd) rotation = (rotation + 30f) % 360f;
+        pulseEnd = pulsing && pulse == 0;
+        float scale = (float) Math.max(0.5, cfg().headScale);
+        float s = pulsing ? scale * 0.88f : scale;
+        double bob = Math.sin(Math.toRadians(rotation * 2)) * 0.06;
+        head.setInterpolationDelay(0);
+        head.setInterpolationDuration(pulsing ? 2 : 10);
+        head.setTransformation(new Transformation(new Vector3f(0, (float) bob, 0),
+                new Quaternionf(new AxisAngle4f((float) Math.toRadians(rotation), 0, 1, 0)), new Vector3f(s), new Quaternionf()));
+    }
+
+    private boolean pulseEnd;
+
+    private static boolean anyoneNear(Location loc, double radius) {
+        double r2 = radius * radius;
+        for (Player p : loc.getWorld().getPlayers()) if (p.getLocation().distanceSquared(loc) < r2) return true;
+        return false;
     }
 
     /** Jede Sekunde: goldene Kekse würfeln. */
@@ -213,6 +226,7 @@ public final class CookieWorld implements Listener {
             at.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, at, 40, 0.3, 0.3, 0.3, 0.3);
             p.playSound(at, Sound.ENTITY_PLAYER_LEVELUP, 1f, 2f);
             plugin.configs().send(p, "cookie_golden", "cookies", CookieManager.format(bonus));
+            plugin.cookies().goldenXp(p);
             return true;
         }
         if (!clicked.equals(hitbox) && !clicked.equals(head)) return true;
