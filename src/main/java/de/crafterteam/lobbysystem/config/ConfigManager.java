@@ -134,6 +134,28 @@ public final class ConfigManager {
             config.migrations.add("navigator_zombies_maps_2_12");
             changed = true;
         }
+        if (!config.migrations.contains("worldevolution_choice_2_17")) {
+            // WorldEvolution: Skyblock/Citybuild-Auswahl statt direktem Connect (Navigator & Spielmodus-NPC)
+            for (int i = 0; i < config.navigatorItems.size(); i++) {
+                String l = config.navigatorItems.get(i);
+                if (l.contains(";connect-best:WorldEvolution;") || l.contains(";connect-best:WorldEvolution*;")) {
+                    config.navigatorItems.set(i, l.replace(";connect-best:WorldEvolution*;", ";connect-best:WorldEvolution;")
+                            .replace(";connect-best:WorldEvolution;", ";" + PluginConfig.WORLDEVOLUTION_TARGET + ";")
+                            .replace("Deine Welt entwickelt sich weiter", "Skyblock oder Citybuild – du entscheidest")
+                            .replace("Klicke zum Spielen", "Klicke für Skyblock/Citybuild"));
+                }
+            }
+            if (config.gameNpcs != null && config.gameNpcs.list != null) {
+                for (PluginConfig.GameNpc npc : config.gameNpcs.list) {
+                    if (npc != null && "worldevolution".equalsIgnoreCase(npc.id) && npc.target != null
+                            && npc.target.toLowerCase().startsWith("connect-best:worldevolution")) {
+                        npc.target = PluginConfig.WORLDEVOLUTION_TARGET;
+                    }
+                }
+            }
+            config.migrations.add("worldevolution_choice_2_17");
+            changed = true;
+        }
         if (!config.migrations.contains("ranks_shop_2_9")) {
             // Kaufbare Ränge (VIP, Premium, Premium+, Elite, Legende) in bestehende ranks.json übernehmen
             for (Rank r : Rank.shopRanks()) {

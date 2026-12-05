@@ -570,7 +570,7 @@ public class PluginConfig {
                 new GameNpc("missilewars", "<red><b>ᴍɪꜱꜱɪʟᴇ ᴡᴀʀꜱ</b>", "MHF_TNT", "lobbies:missilewars:MissileWars", "MissileWars*"),
                 new GameNpc("zombies", "<dark_green><b>ᴢᴏᴍʙɪᴇꜱ</b>", "MHF_Zombie", ZOMBIES_TARGET, "Zombies*"),
                 new GameNpc("hideandseek", "<aqua><b>ʜɪᴅᴇ ᴀɴᴅ ꜱᴇᴇᴋ</b>", "MHF_Question", "connect-best:HideAndSeek", "HideAndSeek*"),
-                new GameNpc("worldevolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "MHF_Steve", "connect-best:WorldEvolution", "WorldEvolution*"),
+                new GameNpc("worldevolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "MHF_Steve", WORLDEVOLUTION_TARGET, "WorldEvolution*"),
                 parkourNpc()));
     }
 
@@ -991,6 +991,9 @@ public class PluginConfig {
     }
 
     /** Zombies: eine Partie pro Map auf einem Server → Map-Auswahl wie bei MissileWars. */
+    /** WorldEvolution: Auswahl Skyblock / Citybuild mit Profil-Stand. */
+    public static final String WORLDEVOLUTION_TARGET = "worldevolution:WorldEvolution";
+
     public static final String ZOMBIES_TARGET = "lobbies:zombies:Zombies:<gradient:#56ab2f:#a8e063>Zombies – Map wählen</gradient>";
 
     public static List<String> defaultNavigator() {
@@ -1002,7 +1005,9 @@ public class PluginConfig {
                 modeEntry(23, "ZOMBIE_HEAD", "mode_zombies", "Zombies", "<dark_green><b>ᴢᴏᴍʙɪᴇꜱ</b>", "Überlebe Welle um Welle im Team")
                         .replace(";connect-best:Zombies;", ";" + ZOMBIES_TARGET + ";")
                         .replace("Klicke zum Spielen", "Klicke für die Map-Auswahl"),
-                modeEntry(25, "GRASS_BLOCK", "mode_worldevolution", "WorldEvolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "Deine Welt entwickelt sich weiter"),
+                modeEntry(25, "GRASS_BLOCK", "mode_worldevolution", "WorldEvolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "Skyblock oder Citybuild – du entscheidest")
+                        .replace(";connect-best:WorldEvolution;", ";" + WORLDEVOLUTION_TARGET + ";")
+                        .replace("Klicke zum Spielen", "Klicke für Skyblock/Citybuild"),
                 "40;CHEST@mode_lobby;spawn;<dark_gray>»</dark_gray> <yellow><b>ꜱᴘᴀᴡɴ</b>;<dark_gray>»</dark_gray> <gray>Zurück zum Spawn"
         ));
     }
