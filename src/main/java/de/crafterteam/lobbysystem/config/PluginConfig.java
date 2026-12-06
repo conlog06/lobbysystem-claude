@@ -269,12 +269,17 @@ public class PluginConfig {
         public int maxMinutes = 30;
     }
 
+    public static Challenge cookiesChallenge() {
+        return new Challenge("ck_wins", "<gold>Cookies: 3 Siege", "COOKIE", "cookies", "wins", 3, 600);
+    }
+
     /** Wöchentliche Challenges (Reset Montag 00:00). game = Spiel-ID aus ls_game_stats, "any" = alle Spiele, "lobby" = Lobby-Werte */
     public static class Weekly {
         public boolean enabled = true;
         public List<Challenge> challenges = new ArrayList<>(List.of(
                 new Challenge("mw_wins", "<red>MissileWars: 5 Siege", "TNT", "missilewars", "wins", 5, 750),
                 new Challenge("mw_kills", "<red>MissileWars: 25 Kills", "IRON_SWORD", "missilewars", "kills", 25, 500),
+                cookiesChallenge(),
                 new Challenge("any_games", "<aqua>15 Runden in beliebigen Modi", "COMPASS", "any", "games", 15, 600),
                 new Challenge("playtime", "<green>3 Stunden online", "CLOCK", "lobby", "playtime", 180, 400),
                 new Challenge("parkour", "<yellow>3 Parkour-Läufe", "LIGHT_WEIGHTED_PRESSURE_PLATE", "lobby", "parkour", 3, 250)
@@ -554,6 +559,7 @@ public class PluginConfig {
             m.put("missilewars", "<red>Missile Wars");
             m.put("hideandseek", "<aqua>Hide and Seek");
             m.put("zombies", "<dark_green>Zombies");
+            m.put("cookies", "<gold>Cookies");
             m.put("worldevolution", "<green>World Evolution");
             m.put("bedwars", "<red>BedWars");
             m.put("skywars", "<aqua>SkyWars");
@@ -571,7 +577,20 @@ public class PluginConfig {
                 new GameNpc("zombies", "<dark_green><b>ᴢᴏᴍʙɪᴇꜱ</b>", "MHF_Zombie", ZOMBIES_TARGET, "Zombies*"),
                 new GameNpc("hideandseek", "<aqua><b>ʜɪᴅᴇ ᴀɴᴅ ꜱᴇᴇᴋ</b>", "MHF_Question", "connect-best:HideAndSeek", "HideAndSeek*"),
                 new GameNpc("worldevolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "MHF_Steve", WORLDEVOLUTION_TARGET, "WorldEvolution*"),
+                cookiesNpc(),
                 parkourNpc()));
+    }
+
+    public static GameNpc cookiesNpc() {
+        return new GameNpc("cookies", "<gradient:#f6d365:#fda085><b>ᴄᴏᴏᴋɪᴇꜱ</b></gradient>", "MHF_Cake", COOKIES_TARGET, "Cookies*");
+    }
+
+    /** Cookies: eine Runde pro Server → bester Server (wartend & am vollsten). */
+    public static final String COOKIES_TARGET = "connect-best:Cookies";
+
+    public static String cookiesNavEntry(int slot) {
+        return modeEntry(slot, "COOKIE", "mode_cookies", "Cookies", "<gradient:#f6d365:#fda085><b>ᴄᴏᴏᴋɪᴇꜱ</b></gradient>",
+                "Kekse sammeln, Cube füllen – Team gegen Team");
     }
 
     public static GameNpc parkourNpc() {
@@ -1008,6 +1027,7 @@ public class PluginConfig {
                 modeEntry(25, "GRASS_BLOCK", "mode_worldevolution", "WorldEvolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "Skyblock oder Citybuild – du entscheidest")
                         .replace(";connect-best:WorldEvolution;", ";" + WORLDEVOLUTION_TARGET + ";")
                         .replace("Klicke zum Spielen", "Klicke für Skyblock/Citybuild"),
+                cookiesNavEntry(31),
                 "40;CHEST@mode_lobby;spawn;<dark_gray>»</dark_gray> <yellow><b>ꜱᴘᴀᴡɴ</b>;<dark_gray>»</dark_gray> <gray>Zurück zum Spawn"
         ));
     }

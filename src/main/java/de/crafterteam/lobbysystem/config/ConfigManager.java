@@ -168,6 +168,26 @@ public final class ConfigManager {
             config.migrations.add("ranks_shop_2_9");
             changed = true;
         }
+        if (!config.migrations.contains("cookies_mode_2_21")) {
+            // Cookies-Spielmodus: Navigator, NPC, Profil-Stats
+            if (config.navigatorItems.stream().noneMatch(l -> l.toLowerCase().contains("cookies"))) {
+                boolean used31 = config.navigatorItems.stream().anyMatch(l -> l.startsWith("31;"));
+                int slot = used31 ? freeNavigatorSlot() : 31;
+                if (slot >= 0) {
+                    config.navigatorItems.add(PluginConfig.cookiesNavEntry(slot));
+                    plugin.getLogger().info("Navigator: Cookies-Eintrag in Slot " + slot + " ergänzt.");
+                }
+            }
+            if (config.gameNpcs.list.stream().noneMatch(n -> "cookies".equalsIgnoreCase(n.id))) {
+                int idx = 0;
+                for (int i = 0; i < config.gameNpcs.list.size(); i++) if (!"parkour".equalsIgnoreCase(config.gameNpcs.list.get(i).id)) idx = i + 1;
+                config.gameNpcs.list.add(idx, PluginConfig.cookiesNpc());
+            }
+            config.integrations.games.putIfAbsent("cookies", "<gold>Cookies");
+            if (config.weekly.challenges.stream().noneMatch(c -> "ck_wins".equals(c.id))) config.weekly.challenges.add(PluginConfig.cookiesChallenge());
+            config.migrations.add("cookies_mode_2_21");
+            changed = true;
+        }
         if (!config.migrations.contains("parkour_npc_2_16")) {
             // Parkour-NPC (teleportiert zum Start des Winter-Parkours)
             if (config.gameNpcs.list.stream().noneMatch(n -> "parkour".equalsIgnoreCase(n.id))) config.gameNpcs.list.add(PluginConfig.parkourNpc());

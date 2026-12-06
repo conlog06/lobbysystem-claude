@@ -366,7 +366,7 @@ def starmenu():
 ITEMS = [
     # Spielmodi
     ("mode_missilewars", rocket()), ("mode_hideandseek", magnifier()), ("mode_zombies", zombie()),
-    ("mode_worldevolution", globe()), ("mode_lobby", house()),
+    ("mode_worldevolution", globe()), ("mode_lobby", house()), ("mode_cookies", outline(cookie_icon())),
     # Lobby-Menüs & Hotbar
     ("navigator", compass()), ("visibility", eye()), ("cosmetics", wand()), ("settings", gear()),
     ("daily", gift()), ("lottery", outline(ticket())), ("switcher", portal()), ("coins", outline(coin())),

@@ -19,6 +19,13 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.21 – Cookies-Spielmodus
+
+- **Navigator:** Cookies-Eintrag (Slot 31, eigenes Keks-Icon im Pack) → bester wartender Cookies-Server (`Cookies*`).
+- **NPC `cookies`:** `/lobbysystem mapsetup` stellt ihn mittig vor das Tor am Ende der Marktstraße.
+- **Profil-Stats, Bestenlisten** (`/setleaderboard cookies_wins`, `cookies_kills` …) und **Wochen-Challenge** „Cookies: 3 Siege“.
+- Gegenstück: **Cookies 1.2.0** meldet Status, Stats, Level, Lobby-XP und Coins (LobbySystem im Modus `game` auf dem Cookies-Server).
+
 ## Neu in 2.18
 - **Netzwerk-Pack mit WorldEvolution-Items:** Hammer, Erntehelfer, Blitzstab, Heilstab, Magnet, Crate-Keys (Common/Epic/Mythic),
   LuckyBlock (Schwamm → goldener ?-Block) und Glyphen für WE-Coins & Kristalle (`\uE300`, `\uE301`). Die Items nutzen
