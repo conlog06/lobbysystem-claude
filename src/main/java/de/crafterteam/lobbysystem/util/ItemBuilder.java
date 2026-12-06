@@ -86,6 +86,14 @@ public final class ItemBuilder {
         return this;
     }
 
+    /** Nur für Menü-Icons: versteckt auch Standard-Attribute ("6 Attack Damage") – NICHT für echte Waffen/Rüstung. */
+    public ItemBuilder hideAttributes() {
+        // ab 1.20.5 werden Standard-Attribute nur mit eigenen (leeren) Modifiern versteckt
+        meta.setAttributeModifiers(com.google.common.collect.ArrayListMultimap.create());
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
+        return this;
+    }
+
     public ItemBuilder skull(OfflinePlayer owner) {
         if (meta instanceof SkullMeta sm && owner != null) sm.setOwningPlayer(owner);
         return this;
@@ -123,6 +131,8 @@ public final class ItemBuilder {
     public ItemBuilder icon(org.bukkit.entity.Player viewer, String key) {
         if (key == null || key.isBlank() || viewer == null) return this;
         if (!de.crafterteam.lobbysystem.pack.ResourcePackManager.icons(viewer)) return this;
+        // nur Modelle, die es im Pack wirklich gibt – sonst lila-schwarzer Würfel
+        if (!de.crafterteam.lobbysystem.pack.ResourcePackManager.hasModel(key.toLowerCase())) return this;
         try {
             meta.setItemModel(new org.bukkit.NamespacedKey("lobbysystem", key.toLowerCase()));
         } catch (Throwable ignored) {

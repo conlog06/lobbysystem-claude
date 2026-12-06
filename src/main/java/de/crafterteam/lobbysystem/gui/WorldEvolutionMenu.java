@@ -35,10 +35,15 @@ public final class WorldEvolutionMenu extends Menu {
     public static void open(LobbySystem plugin, Player player, String server) {
         String id = player.getUniqueId().toString();
         plugin.database().submit(con -> {
+            // aktives Profil – sonst das erste eigene (ältere Profile haben evtl. keinen ct_active_island-Eintrag)
             try (PreparedStatement ps = con.prepareStatement("select i.start_path, i.sky_unlocked, i.city_unlocked, i.phase, i.broken, "
                     + "(select count(*) from ct_island_themes t where t.island_id = i.id) "
-                    + "from ct_active_island a join ct_islands i on i.id = a.island_id where a.uuid = ?")) {
+                    + "from ct_islands i left join ct_active_island a on a.uuid = ? and a.island_id = i.id "
+                    + "where i.owner = ? or i.id in (select island_id from ct_island_members where uuid = ?) "
+                    + "order by (a.island_id is not null) desc, i.id limit 1")) {
                 ps.setString(1, id);
+                ps.setString(2, id);
+                ps.setString(3, id);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) return null;
                     int level = 1 + rs.getInt(4) * 10 + rs.getInt(5) / 50 + rs.getInt(6) * 5;

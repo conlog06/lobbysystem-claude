@@ -280,4 +280,30 @@ public final class ResourcePackManager implements Listener {
     public static String hex(byte[] b) {
         return HexFormat.of().formatHex(b);
     }
+
+    /** Item-Modelle (assets/lobbysystem/items/*.json) im mitgelieferten Pack – leer = unbekannt, dann alles erlauben. */
+    private static volatile java.util.Set<String> models;
+
+    public static boolean hasModel(String key) {
+        java.util.Set<String> set = models;
+        if (set == null) {
+            java.util.Set<String> found = new java.util.HashSet<>();
+            try (var in = ResourcePackManager.class.getResourceAsStream("/pack/LobbyPack.zip")) {
+                if (in != null) {
+                    try (var zip = new java.util.zip.ZipInputStream(in)) {
+                        java.util.zip.ZipEntry e;
+                        while ((e = zip.getNextEntry()) != null) {
+                            String n = e.getName();
+                            if (n.startsWith("assets/lobbysystem/items/") && n.endsWith(".json")) {
+                                found.add(n.substring("assets/lobbysystem/items/".length(), n.length() - 5));
+                            }
+                        }
+                    }
+                }
+            } catch (java.io.IOException ignored) {
+            }
+            models = set = found;
+        }
+        return set.isEmpty() || set.contains(key);
+    }
 }

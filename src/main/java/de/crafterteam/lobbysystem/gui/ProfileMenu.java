@@ -119,7 +119,7 @@ public final class ProfileMenu extends Menu {
             List<String> lore = new ArrayList<>();
             lore.add("<dark_gray>↪</dark_gray> <gray>Level: <gold>" + g.level());
             if (g.elo() > 0) lore.add("<dark_gray>↪</dark_gray> <gray>Elo: <white>" + g.elo() + " <dark_gray>·</dark_gray> " + EloTopMenu.tier(g.elo()));
-            set(slots[i], new ItemBuilder(icon(g.game())).icon(player, "mode_" + g.game()).name("<dark_gray>»</dark_gray> " + title(g.game()))
+            set(slots[i], new ItemBuilder(icon(g.game())).hideAttributes().icon(player, "mode_" + g.game()).name("<dark_gray>»</dark_gray> " + title(g.game()))
                     .lore(lore).lore(
                             "<dark_gray>↪</dark_gray> <gray>Siege: <green>" + g.wins() + " <dark_gray>(" + String.format(Locale.GERMANY, "%.0f", wr) + " %)",
                             "<dark_gray>↪</dark_gray> <gray>Runden: <white>" + g.games(),
@@ -158,7 +158,14 @@ public final class ProfileMenu extends Menu {
     }
 
     private static String title(String game) {
-        return TITLES.getOrDefault(game, "<aqua>" + Text.escape(game));
+        String t = TITLES.get(game);
+        if (t != null) return t;
+        return switch (game) {
+            case "tictactoe" -> "<gold>TicTacToe";
+            case "connect4" -> "<red>4 Gewinnt";
+            case "worldevolution" -> "<green>World Evolution";
+            default -> "<aqua>" + Text.escape(Character.toUpperCase(game.charAt(0)) + game.substring(1));
+        };
     }
 
     /** wird beim Bauen aus integrations.games befüllt */
@@ -172,6 +179,9 @@ public final class ProfileMenu extends Menu {
             case "hideandseek" -> Material.SPYGLASS;
             case "zombies" -> Material.ZOMBIE_HEAD;
             case "worldevolution" -> Material.GRASS_BLOCK;
+            case "tictactoe" -> Material.OAK_SIGN;
+            case "connect4" -> Material.RED_CONCRETE;
+            case "cookies" -> Material.COOKIE;
             default -> Material.IRON_SWORD;
         };
     }
