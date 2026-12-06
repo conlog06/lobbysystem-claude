@@ -118,7 +118,7 @@ commands:
     usage: /givecookies <Spieler> <Anzahl>
     aliases: [cookiesgive, givecookie]
   geschenke:
-    description: Geschenkesuche – Fortschritt (Admin: add/remove/clear/list)
+    description: "Geschenkesuche – Fortschritt (Admin: add/remove/clear/list)"
     usage: /geschenke [add|remove|clear|list]
     aliases: [presents, geschenk]
   advent:
