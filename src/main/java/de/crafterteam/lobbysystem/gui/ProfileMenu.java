@@ -178,7 +178,6 @@ public final class ProfileMenu extends Menu {
             case "skywars" -> Material.FEATHER;
             case "hideandseek" -> Material.SPYGLASS;
             case "zombies" -> Material.ZOMBIE_HEAD;
-            case "cookies" -> Material.COOKIE;
             case "worldevolution" -> Material.GRASS_BLOCK;
             case "tictactoe" -> Material.OAK_SIGN;
             case "connect4" -> Material.RED_CONCRETE;
