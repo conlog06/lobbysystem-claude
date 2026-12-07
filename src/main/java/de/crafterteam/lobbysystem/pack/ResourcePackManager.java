@@ -79,7 +79,7 @@ public final class ResourcePackManager implements Listener {
 
     private void refreshItems(Player p) {
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (p.isOnline()) plugin.lobby().giveHotbar(p);
+            if (p.isOnline() && plugin.lobbyMode()) plugin.lobby().giveHotbar(p);
         });
     }
 

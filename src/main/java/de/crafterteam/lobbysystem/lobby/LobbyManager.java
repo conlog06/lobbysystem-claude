@@ -104,6 +104,8 @@ public final class LobbyManager {
     // ---------------------------------------------------------------- Hotbar
 
     public void giveHotbar(Player player) {
+        // Spielserver (Modus game): niemals das Inventar anfassen – gehört dem Spielmodus
+        if (!plugin.lobbyMode()) return;
         if (isBuilding(player)) return;
         if (plugin.combat() != null && plugin.combat().inDuel(player)) return; // Duell-Kit nicht überschreiben
         PlayerData data = plugin.data().get(player);
