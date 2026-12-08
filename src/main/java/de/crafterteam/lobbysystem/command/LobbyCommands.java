@@ -419,11 +419,23 @@ public final class LobbyCommands implements TabExecutor {
         Player p = player(sender);
         if (p == null || !check(sender, "duel") || !c().cfg().duels.enabled) return;
         if (args.length == 0) {
-            usage(sender, "/duel <Spieler> | /duel accept|deny <Spieler> | /duel leave");
+            usage(sender, "/duel <Spieler> [Kit] | /duel accept|deny <Spieler> | /duel leave | /duel kit [items|save|reset|leave]");
             return;
         }
         if (args[0].equalsIgnoreCase("leave")) {
             plugin.combat().leaveDuel(p);
+            return;
+        }
+        if (args[0].equalsIgnoreCase("kit")) {
+            var kits = plugin.combat().kits();
+            String sub = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT) : "";
+            if (!kits.editing(p)) kits.enter(p);
+            else switch (sub) {
+                case "save", "speichern" -> kits.save(p);
+                case "reset" -> kits.reset(p);
+                case "leave", "verlassen" -> kits.leave(p, true);
+                default -> kits.openItems(p);
+            }
             return;
         }
         boolean accept = args[0].equalsIgnoreCase("accept"), deny = args[0].equalsIgnoreCase("deny");
@@ -435,7 +447,18 @@ public final class LobbyCommands implements TabExecutor {
         }
         if (accept) plugin.combat().accept(p, target);
         else if (deny) plugin.combat().deny(p, target);
-        else plugin.combat().request(p, target);
+        else if (args.length >= 2) {
+            var kits = plugin.combat().kits();
+            String kit = args[1].equalsIgnoreCase("eigenes") || args[1].equalsIgnoreCase("custom") ? de.crafterteam.lobbysystem.lobby.DuelKits.CUSTOM
+                    : kits.kit(args[1]) != null ? kits.kit(args[1]).id : null;
+            if (kit == null) {
+                usage(sender, "/duel <Spieler> <" + String.join("|", kits.kits().stream().map(k -> k.id).toList()) + "|eigenes>");
+                return;
+            }
+            plugin.combat().request(p, target, kit);
+        } else if (p.equals(target)) {
+            plugin.combat().request(p, target);
+        } else plugin.combat().kits().openSelect(p, target);
     }
 
     private void setDuel(CommandSender sender, String[] args) {
@@ -451,6 +474,11 @@ public final class LobbyCommands implements TabExecutor {
             }
             int n = plugin.duelArenas().generate(count);
             c().send(p, "duel_generated", "count", Integer.toString(n), "world", c().cfg().duels.world);
+            return;
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("kitzone")) {
+            plugin.combat().kits().setZone(p);
+            c().send(p, "duel_kitzone_set");
             return;
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("remove")) {
@@ -758,8 +786,15 @@ public final class LobbyCommands implements TabExecutor {
             case "duel", "tictactoe", "viergewinnt" -> {
                 if (args.length == 1) {
                     List<String> l = new ArrayList<>(Cmds.players(args[0]));
-                    l.addAll(Cmds.filter(name.equals("duel") ? List.of("accept", "deny", "leave") : List.of("accept", "deny"), args[0]));
+                    l.addAll(Cmds.filter(name.equals("duel") ? List.of("accept", "deny", "leave", "kit") : List.of("accept", "deny"), args[0]));
                     return l;
+                }
+                if (args.length == 2 && name.equals("duel") && args[0].equalsIgnoreCase("kit"))
+                    return Cmds.filter(List.of("items", "save", "reset", "leave"), args[1]);
+                if (args.length == 2 && name.equals("duel") && !List.of("accept", "deny", "leave").contains(args[0].toLowerCase(java.util.Locale.ROOT))) {
+                    List<String> k = new ArrayList<>(plugin.combat().kits().kits().stream().map(x -> x.id).toList());
+                    k.add("eigenes");
+                    return Cmds.filter(k, args[1]);
                 }
                 if (args.length == 2) return Cmds.players(args[1]);
             }
@@ -776,6 +811,7 @@ public final class LobbyCommands implements TabExecutor {
                     List<String> l = new ArrayList<>(c().locations().duelArenas.keySet());
                     l.add("remove");
                     l.add("generate");
+                    l.add("kitzone");
                     return Cmds.filter(l, args[0]);
                 }
                 if (args.length == 2 && !args[0].equalsIgnoreCase("remove")) return List.of("1", "2");

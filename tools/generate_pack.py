@@ -526,18 +526,18 @@ BADGES = [
 
 def logo():
     """CRAFTERTEAM-Schriftzug: Verlauf Cyan → Blau, doppelte Größe eines Badges."""
-    base = badge("CRAFTERTEAM", (0, 170, 230))
+    base = badge("CRAFTERTEAM", (240, 150, 20))
     w, h = base.size
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     for x in range(w):
         t = x / max(1, w - 1)
-        tint = (int(0 + 58 * t), int(210 - 87 * t), int(255 - 42 * t))
+        tint = (255, int(110 + 110 * t), int(20 + 20 * t))   # Orange → Gelb
         for y in range(h):
             r, g, b, al = base.getpixel((x, y))
             if al == 0 or (r, g, b) == (255, 255, 255) or r < 60 and g < 60:
                 im.putpixel((x, y), (r, g, b, al))
             else:
-                f = (r + g + b) / (3 * 200)
+                f = max(r, g, b) / 255 * 1.05
                 im.putpixel((x, y), (min(255, int(tint[0] * f)), min(255, int(tint[1] * f)), min(255, int(tint[2] * f)), al))
     return im
 
@@ -551,14 +551,14 @@ def pack_png():
     d = ImageDraw.Draw(im)
     for y in range(128):
         t = y / 127
-        d.line((0, y, 127, y), fill=(int(0 + 58 * t), int(210 - 87 * t), int(255 - 42 * t), 255))
+        d.line((0, y, 127, y), fill=(255, int(110 + 110 * t), int(20 + 20 * t), 255))
     big = coin().resize((96, 96), Image.NEAREST)
     im.alpha_composite(big, (16, 16))
     return im
 
 def _logos():
     global LOGOS
-    LOGOS = [(n, c, logo() if n == "crafterteam" else badge("CT", (0, 170, 230)), h, asc) for n, c, _, h, asc in LOGOS]
+    LOGOS = [(n, c, logo() if n == "crafterteam" else gradient_badge("CT", (255, 120, 20), (255, 210, 40)), h, asc) for n, c, _, h, asc in LOGOS]
 
 def main():
     _logos()

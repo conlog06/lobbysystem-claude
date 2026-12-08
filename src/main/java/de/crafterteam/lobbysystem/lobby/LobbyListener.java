@@ -69,7 +69,7 @@ public final class LobbyListener implements Listener {
     }
 
     private boolean bypass(Player p) {
-        return plugin.lobby().isBuilding(p);
+        return plugin.lobby().isBuilding(p) || (plugin.combat() != null && plugin.combat().kits().editing(p));
     }
 
     // ---------------------------------------------------------------- Join / Quit
@@ -414,6 +414,7 @@ public final class LobbyListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p) || bypass(p) || !prot().lockInventory) return;
+        if (plugin.combat() != null && plugin.combat().inDuel(p)) return; // im Duell Inventar sortieren erlaubt
         if (event.getClickedInventory() == p.getInventory() || event.getClick().isShiftClick()
                 || event.getClick() == org.bukkit.event.inventory.ClickType.NUMBER_KEY) {
             event.setCancelled(true);

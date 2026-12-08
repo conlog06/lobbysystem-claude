@@ -37,8 +37,14 @@ public final class CrateMenu extends Menu {
                             "<dark_gray>↪</dark_gray> " + CrateManager.Rarity.LEGENDARY.label + " <gray>" + pct(t.legendary, total),
                             "",
                             keys > 0 ? "<dark_gray>»</dark_gray> <green>Linksklick: Öffnen" : "<dark_gray>»</dark_gray> <red>Kein Schlüssel",
-                            t.keyPrice > 0 ? "<dark_gray>»</dark_gray> <yellow>Rechtsklick: Schlüssel kaufen (" + Text.formatNumber(t.keyPrice) + " Coins)" : "")
+                            t.keyPrice > 0 ? "<dark_gray>»</dark_gray> <yellow>Rechtsklick: Schlüssel kaufen (" + Text.formatNumber(t.keyPrice) + " Coins)" : "",
+                            "<dark_gray>»</dark_gray> <aqua>Shift-Klick: Inhalt ansehen")
                     .amount((int) Math.max(1, Math.min(64, keys))).glow(keys > 0).hideFlags().build(), e -> {
+                if (e.getClick().isShiftClick()) {
+                    click();
+                    new CratePreviewMenu(plugin, player, t).open();
+                    return;
+                }
                 if (e.getClick().isRightClick()) {
                     if (cm.buyKey(player, t)) {
                         success();

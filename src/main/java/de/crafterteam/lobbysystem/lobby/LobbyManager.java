@@ -107,6 +107,7 @@ public final class LobbyManager {
         // Spielserver (Modus game): niemals das Inventar anfassen – gehört dem Spielmodus
         if (!plugin.lobbyMode()) return;
         if (isBuilding(player)) return;
+        if (plugin.combat() != null && plugin.combat().kits().editing(player)) return;
         if (plugin.combat() != null && plugin.combat().inDuel(player)) return; // Duell-Kit nicht überschreiben
         PlayerData data = plugin.data().get(player);
         PlayerInventory inv = player.getInventory();

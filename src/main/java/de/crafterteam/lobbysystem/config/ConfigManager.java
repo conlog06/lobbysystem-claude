@@ -168,6 +168,11 @@ public final class ConfigManager {
             config.migrations.add("ranks_shop_2_9");
             changed = true;
         }
+        if (!config.migrations.contains("sit_2_23")) {
+            if (config.sit.yOffset == 0.3) config.sit.yOffset = 0.55;
+            config.migrations.add("sit_2_23");
+            changed = true;
+        }
         if (!config.migrations.contains("clan_color_2_22")) {
             if (" <dark_gray>[</dark_gray><yellow>#{tag}</yellow><dark_gray>]</dark_gray>".equals(config.social.clanSuffix))
                 config.social.clanSuffix = " <dark_gray>[</dark_gray>{tag}<dark_gray>]</dark_gray>";
@@ -439,6 +444,8 @@ public final class ConfigManager {
         public SLoc crate;
         /** Bestenlisten: Typ (coins, playtime, streak, friends) -> Position */
         public Map<String, SLoc> leaderboards = new LinkedHashMap<>();
+        /** Kit-Schmiede (Duell-Kits bearbeiten) */
+        public SLoc kitEditor;
         /** Geschenkesuche (/geschenke add) */
         public List<SLoc> presents = new ArrayList<>();
         public List<String> info = new ArrayList<>(List.of(

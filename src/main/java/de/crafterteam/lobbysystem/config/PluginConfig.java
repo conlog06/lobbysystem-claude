@@ -508,7 +508,8 @@ public class PluginConfig {
     public static class Sit {
         /** Rechtsklick auf Treppen/Stufen zum Hinsetzen */
         public boolean enabled = true;
-        public double yOffset = 0.3;
+        /** Sitzhöhe über der Blockunterkante (Treppe/Stufe = 0.5). Wird nach dem Hinsetzen automatisch nachjustiert. */
+        public double yOffset = 0.55;
     }
 
     public static class Levels {
@@ -657,6 +658,82 @@ public class PluginConfig {
         /** Kit: MATERIAL[:Anzahl] – Rüstung wird automatisch angezogen */
         public List<String> kit = new ArrayList<>(List.of("IRON_SWORD", "BOW", "ARROW:16", "GOLDEN_APPLE:2", "COOKED_BEEF:8",
                 "IRON_HELMET", "IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS", "SHIELD"));
+        /** Wählbare Kits – Items: MATERIAL[:Anzahl][:verzauberung=Stufe,…] */
+        public List<DuelKit> kits = defaultKits();
+        /** Kit-Schmiede für eigene Kits (/setduel kitzone) */
+        public KitEditor editor = new KitEditor();
+    }
+
+    public static class DuelKit {
+        public String id, name, icon;
+        public List<String> items = new ArrayList<>();
+
+        public DuelKit() {
+        }
+
+        public DuelKit(String id, String name, String icon, String... items) {
+            this.id = id;
+            this.name = name;
+            this.icon = icon;
+            this.items = new ArrayList<>(List.of(items));
+        }
+    }
+
+    public static List<DuelKit> defaultKits() {
+        return new ArrayList<>(List.of(
+                new DuelKit("klassik", "<white>Klassisch", "IRON_SWORD", "IRON_SWORD", "BOW", "ARROW:16", "GOLDEN_APPLE:2", "COOKED_BEEF:8",
+                        "IRON_HELMET", "IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS", "SHIELD"),
+                new DuelKit("diamant", "<aqua>Diamant", "DIAMOND_SWORD", "DIAMOND_SWORD:1:sharpness=1", "BOW:1:power=1", "ARROW:24", "GOLDEN_APPLE:3",
+                        "COOKED_BEEF:16", "DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS", "DIAMOND_BOOTS", "SHIELD"),
+                new DuelKit("bogen", "<green>Bogenschütze", "BOW", "STONE_SWORD", "BOW:1:power=2,punch=1", "ARROW:64", "GOLDEN_APPLE:2",
+                        "COOKED_BEEF:8", "CHAINMAIL_HELMET", "LEATHER_CHESTPLATE:1:projectile_protection=2", "CHAINMAIL_LEGGINGS", "LEATHER_BOOTS"),
+                new DuelKit("uhc", "<gold>UHC", "GOLDEN_APPLE", "DIAMOND_SWORD", "BOW", "ARROW:32", "FISHING_ROD", "GOLDEN_APPLE:6", "COOKED_BEEF:16",
+                        "IRON_HELMET:1:protection=1", "DIAMOND_CHESTPLATE", "IRON_LEGGINGS:1:protection=1", "DIAMOND_BOOTS"),
+                new DuelKit("axt", "<red>Axt & Schild", "IRON_AXE", "IRON_AXE:1:sharpness=1", "SHIELD", "GOLDEN_APPLE:2", "COOKED_BEEF:8",
+                        "IRON_HELMET", "IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS")));
+    }
+
+    public static class KitEditor {
+        public boolean enabled = true;
+        /** Bewegungsradius um die Kit-Schmiede */
+        public int radius = 8;
+        /** XP-Level zum Verzaubern (wird immer wieder aufgefüllt) */
+        public int xpLevels = 30;
+        /** MATERIAL[:Max-Anzahl im Kit] */
+        public List<String> allowedItems = new ArrayList<>(List.of(
+                "WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "DIAMOND_SWORD", "STONE_AXE", "IRON_AXE", "DIAMOND_AXE",
+                "BOW", "CROSSBOW", "ARROW:64", "SPECTRAL_ARROW:16", "SHIELD", "FISHING_ROD", "SNOWBALL:16", "EGG:16",
+                "GOLDEN_APPLE:4", "COOKED_BEEF:32", "GOLDEN_CARROT:32", "BREAD:32",
+                "LEATHER_HELMET", "LEATHER_CHESTPLATE", "LEATHER_LEGGINGS", "LEATHER_BOOTS",
+                "CHAINMAIL_HELMET", "CHAINMAIL_CHESTPLATE", "CHAINMAIL_LEGGINGS", "CHAINMAIL_BOOTS",
+                "IRON_HELMET", "IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS",
+                "DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS", "DIAMOND_BOOTS"));
+        /** Erlaubte Verzauberungen → Maximalstufe */
+        public Map<String, Integer> maxEnchant = defaultMaxEnchant();
+    }
+
+    private static Map<String, Integer> defaultMaxEnchant() {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        m.put("sharpness", 3);
+        m.put("smite", 3);
+        m.put("knockback", 1);
+        m.put("fire_aspect", 1);
+        m.put("sweeping_edge", 2);
+        m.put("protection", 3);
+        m.put("projectile_protection", 3);
+        m.put("fire_protection", 3);
+        m.put("blast_protection", 3);
+        m.put("feather_falling", 3);
+        m.put("thorns", 1);
+        m.put("unbreaking", 3);
+        m.put("power", 3);
+        m.put("punch", 1);
+        m.put("flame", 1);
+        m.put("infinity", 1);
+        m.put("quick_charge", 2);
+        m.put("piercing", 2);
+        m.put("multishot", 1);
+        return m;
     }
 
     public static class BoardGames {
@@ -1285,7 +1362,19 @@ public class PluginConfig {
         m.put("pvp_kill", "<gray>Du hast <white>{name}</white> <gray>besiegt! <yellow>+{coins} Coins");
         m.put("pvp_death", "<gray>Du wurdest von <white>{name}</white> <gray>besiegt.");
         m.put("duel_request_sent", "<gray>Duell-Anfrage an <white>{name}</white> <gray>gesendet.");
-        m.put("duel_request", "<white>{name}</white> <gray>fordert dich zum <red>Duell</red> <gray>heraus! <green><click:run_command:'/duel accept {name}'><hover:show_text:'Annehmen'>[Annehmen]</hover></click></green> <red><click:run_command:'/duel deny {name}'><hover:show_text:'Ablehnen'>[Ablehnen]</hover></click></red>");
+        m.put("duel_kit_no_custom", "<gray>Kein eigenes Kit gespeichert – du kämpfst mit dem Standard-Kit. <dark_gray>(/duel kit)");
+        m.put("duel_kitzone_missing", "<red>Die Kit-Schmiede ist noch nicht gesetzt. <gray>(Admin: /setduel kitzone)");
+        m.put("duel_kit_editor", "<gold><b>ᴋɪᴛ-ꜱᴄʜᴍɪᴇᴅᴇ</b></gold> <dark_gray>»</dark_gray> <gray>Sortiere dein Inventar, verzaubere am <light_purple>Zaubertisch</light_purple><gray>, kombiniere am <white>Amboss</white><gray>."
+                + "<newline><dark_gray>» </dark_gray><yellow><click:run_command:'/duel kit items'><hover:show_text:'Erlaubte Items holen (oder Sneak + Rechtsklick)'>[Items]</hover></click> "
+                + "<green><click:run_command:'/duel kit save'><hover:show_text:'Kit speichern'>[Speichern]</hover></click> "
+                + "<gold><click:run_command:'/duel kit reset'><hover:show_text:'Standard-Kit laden'>[Zurücksetzen]</hover></click> "
+                + "<red><click:run_command:'/duel kit leave'><hover:show_text:'Ohne Speichern verlassen'>[Verlassen]</hover></click>");
+        m.put("duel_kit_saved", "<green>Kit gespeichert! <gray>Wähle beim Herausfordern <gold>Eigenes Kit</gold><gray>. <red><click:run_command:'/duel kit leave'>[Verlassen]</click>");
+        m.put("duel_kit_reset", "<gray>Standard-Kit geladen.");
+        m.put("duel_kit_zone_border", "<red>Bleib in der Kit-Schmiede. <gray>(/duel kit leave zum Verlassen)");
+        m.put("duel_kitzone_set", "<green>Kit-Schmiede gesetzt <gray>(Amboss links, Zaubertisch rechts vor dir).");
+        m.put("duel_teleport_failed", "<red>Teleport in die Arena fehlgeschlagen – Duell abgebrochen.");
+        m.put("duel_request", "<white>{name}</white> <gray>fordert dich zum <red>Duell</red> <gray>heraus! <dark_gray>(</dark_gray><gray>Kit: {kit}<dark_gray>)</dark_gray> <green><click:run_command:'/duel accept {name}'><hover:show_text:'Annehmen'>[Annehmen]</hover></click></green> <red><click:run_command:'/duel deny {name}'><hover:show_text:'Ablehnen'>[Ablehnen]</hover></click></red>");
         m.put("duel_no_request", "<red>Keine Duell-Anfrage von <white>{name}</white><red>.");
         m.put("duel_busy", "<red><white>{name}</white> <red>ist gerade beschäftigt.");
         m.put("duel_no_arena", "<red>Keine freie Duell-Arena. <gray>(/setduel <Arena> <1|2>)");

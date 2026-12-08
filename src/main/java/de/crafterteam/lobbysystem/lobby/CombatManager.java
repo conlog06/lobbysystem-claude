@@ -49,14 +49,17 @@ public final class CombatManager implements Listener {
     private final Set<UUID> pvp = new HashSet<>();
     private final Map<UUID, Long> leaving = new HashMap<>();
     private final Map<String, Long> killCooldown = new HashMap<>();
-    /** Duell-Anfragen: Ziel → (Herausforderer → Ablauf) */
-    private final Map<UUID, Map<UUID, Long>> requests = new HashMap<>();
+    /** Duell-Anfragen: Ziel → (Herausforderer → Anfrage) */
+    private final Map<UUID, Map<UUID, Req>> requests = new HashMap<>();
+    private record Req(long until, String kit) {
+    }
+    private final DuelKits kits;
     private final Map<UUID, Duel> duels = new HashMap<>();
 
     private static final class Duel {
         final UUID a, b;
         final String arena;
-        String world;
+        String world, kit;
         boolean started;
 
         Duel(UUID a, UUID b, String arena) {
@@ -72,6 +75,12 @@ public final class CombatManager implements Listener {
 
     public CombatManager(LobbySystem plugin) {
         this.plugin = plugin;
+        this.kits = new DuelKits(plugin);
+        plugin.getServer().getPluginManager().registerEvents(kits, plugin);
+    }
+
+    public DuelKits kits() {
+        return kits;
     }
 
     private ConfigManager c() {
@@ -157,42 +166,57 @@ public final class CombatManager implements Listener {
     // ---------------------------------------------------------------- Duelle
 
     public void request(Player from, Player to) {
+        request(from, to, kits.defaultKit());
+    }
+
+    public void request(Player from, Player to, String kit) {
         PluginConfig.Duels cfg = c().cfg().duels;
         if (!cfg.enabled || from.equals(to)) return;
-        if (fighting(to) || plugin.lobby().isBuilding(to)) {
+        if (fighting(to) || plugin.lobby().isBuilding(to) || kits.editing(to)) {
             c().send(from, "duel_busy", "name", to.getName());
             return;
         }
         requests.computeIfAbsent(to.getUniqueId(), k -> new HashMap<>())
-                .put(from.getUniqueId(), System.currentTimeMillis() + cfg.requestSeconds * 1000L);
+                .put(from.getUniqueId(), new Req(System.currentTimeMillis() + cfg.requestSeconds * 1000L, kit));
         c().send(from, "duel_request_sent", "name", to.getName());
-        to.sendMessage(c().msg("duel_request", "name", from.getName()));
+        to.sendMessage(c().msg("duel_request", "name", from.getName(), "kit", kits.kitName(kit)));
         to.playSound(to.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.2f);
     }
 
     public void deny(Player p, Player from) {
-        Map<UUID, Long> m = requests.get(p.getUniqueId());
+        Map<UUID, Req> m = requests.get(p.getUniqueId());
         if (m != null) m.remove(from.getUniqueId());
     }
 
     public void accept(Player p, Player from) {
-        Map<UUID, Long> m = requests.get(p.getUniqueId());
-        Long until = m == null ? null : m.remove(from.getUniqueId());
-        if (until == null || until < System.currentTimeMillis()) {
+        Map<UUID, Req> m = requests.get(p.getUniqueId());
+        Req req = m == null ? null : m.remove(from.getUniqueId());
+        if (req == null || req.until() < System.currentTimeMillis()) {
             c().send(p, "duel_no_request", "name", from.getName());
             return;
         }
-        if (fighting(from) || fighting(p)) {
+        if (fighting(from) || fighting(p) || kits.editing(from) || kits.editing(p)) {
             c().send(p, "duel_busy", "name", from.getName());
             return;
         }
+        // eigene Kits beider Spieler laden, dann starten
+        if (DuelKits.CUSTOM.equals(req.kit())) {
+            kits.load(from.getUniqueId()).thenCompose(v -> kits.load(p.getUniqueId()))
+                    .whenComplete((v, e) -> Bukkit.getScheduler().runTask(plugin, () -> begin(from, p, req.kit())));
+            return;
+        }
+        begin(from, p, req.kit());
+    }
+
+    private void begin(Player from, Player p, String kit) {
+        if (!from.isOnline() || !p.isOnline() || fighting(from) || fighting(p)) return;
         String arena = freeArena();
         if (arena == null) {
             c().send(p, "duel_no_arena");
             c().send(from, "duel_no_arena");
             return;
         }
-        start(from, p, arena);
+        start(from, p, arena, kit);
     }
 
     private String freeArena() {
@@ -205,8 +229,9 @@ public final class CombatManager implements Listener {
         return null;
     }
 
-    private void start(Player a, Player b, String arena) {
+    private void start(Player a, Player b, String arena, String kit) {
         List<SLoc> spawns = c().locations().duelArenas.get(arena);
+        if (plugin.duelArenas() != null) plugin.duelArenas().repair(arena);
         Location la = spawns.get(0).toLocation(), lb = spawns.get(1).toLocation();
         if (la == null || lb == null) {
             c().send(a, "duel_no_arena");
@@ -216,20 +241,33 @@ public final class CombatManager implements Listener {
         ensurePvp(lb.getWorld());
         Duel duel = new Duel(a.getUniqueId(), b.getUniqueId(), arena);
         duel.world = la.getWorld().getName();
+        duel.kit = kit;
         for (Player p : new Player[]{a, b}) {
             pvp.remove(p.getUniqueId());
             leaving.remove(p.getUniqueId());
-            duels.put(p.getUniqueId(), duel);
+            if (plugin.parkour() != null) plugin.parkour().stop(p, false);
+            // Sitzen/Reiten/Mitfahrer verhindern den Teleport
+            if (p.isInsideVehicle()) p.leaveVehicle();
+            p.eject();
             plugin.cosmetics().clear(p);
+            duels.put(p.getUniqueId(), duel);
             p.closeInventory();
             p.setGameMode(GameMode.ADVENTURE);
             p.setAllowFlight(false);
             p.setFlying(false);
             heal(p);
-            giveKit(p);
+            kits.give(p, kit);
         }
-        a.teleportAsync(la);
-        b.teleportAsync(lb);
+        // Teleport prüfen – klappt er nicht, Duell sauber abbrechen
+        java.util.concurrent.CompletableFuture<Boolean> ta = a.teleportAsync(la, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
+        java.util.concurrent.CompletableFuture<Boolean> tb = b.teleportAsync(lb, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
+        ta.thenCombine(tb, (x, y) -> Boolean.TRUE.equals(x) && Boolean.TRUE.equals(y)).whenComplete((ok, ex) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (Boolean.TRUE.equals(ok) || duels.get(a.getUniqueId()) != duel) return;
+            plugin.getLogger().warning("Duell-Teleport fehlgeschlagen (" + a.getName() + " → " + la + ", " + b.getName() + " → " + lb + ")"
+                    + (ex != null ? ": " + ex.getMessage() : ""));
+            for (Player p : new Player[]{a, b}) if (p.isOnline()) c().send(p, "duel_teleport_failed");
+            endDuel(duel, null);
+        }));
         a.showPlayer(plugin, b);
         b.showPlayer(plugin, a);
         c().send(a, "duel_start", "name", b.getName());

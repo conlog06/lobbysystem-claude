@@ -78,6 +78,28 @@ public final class DuelArenaGenerator {
         }
     }
 
+    /**
+     * Vor jedem Duell: automatisch gebaute Arena prüfen und neu bauen, falls der Boden fehlt
+     * (z. B. Welt neu erzeugt/nicht gespeichert) – sonst fallen die Spieler ins Leere.
+     */
+    public void repair(String arena) {
+        if (arena == null || !arena.startsWith("auto")) return;
+        int n;
+        try {
+            n = Integer.parseInt(arena.substring(4));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        World w = world();
+        if (w == null) return;
+        int cx = (n - 1) * SPACING, cz = 0;
+        w.getChunkAt(cx >> 4, cz >> 4).load(true);
+        if (w.getBlockAt(cx - 12, Y, cz).getType().isAir() || w.getBlockAt(cx + 12, Y, cz).getType().isAir()) {
+            build(w, cx, cz);
+            plugin.getLogger().info("Duell-Arena " + arena + " war leer – neu gebaut.");
+        }
+    }
+
     /** Baut weitere Arenen und trägt sie ein. @return Anzahl gebauter Arenen */
     public int generate(int count) {
         World w = world();

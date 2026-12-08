@@ -305,7 +305,9 @@ public final class ParkourManager implements Listener, TabExecutor {
                 if (run == null || !run.course.equals(m.course())) return;
                 if (m.index() == run.reached) {
                     run.reached++;
-                    run.respawn = p.getLocation().getBlock().getLocation().add(0.5, 0.1, 0.5);
+                    // genau auf die Checkpoint-Platte (nicht daneben, falls nur die Kante berührt wurde)
+                    Location cp = c.checkpoints.get(m.index()).toLocation();
+                    run.respawn = (cp != null ? cp : p.getLocation()).getBlock().getLocation().add(0.5, 0.1, 0.5);
                     run.respawn.setYaw(p.getLocation().getYaw());
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
                     send(p, "parkour_checkpoint", "number", Integer.toString(run.reached), "total", Integer.toString(c.checkpoints.size()),
@@ -357,7 +359,9 @@ public final class ParkourManager implements Listener, TabExecutor {
     private void toCheckpoint(Player p, Run run) {
         ownTeleport.add(p.getUniqueId());
         p.setFallDistance(0);
+        p.setVelocity(new org.bukkit.util.Vector());
         p.teleport(run.respawn);
+        p.setVelocity(new org.bukkit.util.Vector());
         ownTeleport.remove(p.getUniqueId());
         p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1.4f);
     }

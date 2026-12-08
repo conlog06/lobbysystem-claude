@@ -66,6 +66,15 @@ public final class SitListener implements Listener {
         }
         seats.put(p.getUniqueId(), seatEntity);
         occupied.put(b, p.getUniqueId());
+        // Nachjustieren: Hüfte (Spieler-Y + 0,6) soll genau auf der Sitzfläche liegen – egal wie die Version den Sitz-Offset rechnet
+        double surface = b.getY() + 0.5;
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline() || seats.get(p.getUniqueId()) != seatEntity || !seatEntity.isValid()) return;
+            double delta = (surface - 0.6 + 0.05) - p.getLocation().getY();
+            if (Math.abs(delta) > 0.08 && Math.abs(delta) < 2) {
+                seatEntity.teleport(seatEntity.getLocation().add(0, delta, 0), io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
+            }
+        }, 2L);
     }
 
     public static boolean isSeatBlock(Block b) {

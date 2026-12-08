@@ -19,6 +19,16 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.23
+
+- **Duell-Kits:** `/duel <Spieler>` öffnet die Kit-Auswahl (Klassisch, Diamant, Bogenschütze, UHC, Axt & Schild – in `duels.kits` frei definierbar) oder **Eigenes Kit**.
+- **Kit-Schmiede:** `/duel kit` teleportiert in eine Zone auf der Lobby-Map (setzen mit `/setduel kitzone` – Amboss & Zaubertisch werden davor gestellt). Dort Items aus der erlaubten Liste holen (`/duel kit items` oder Sneak + Rechtsklick), am Zaubertisch & Amboss verbessern – nur erlaubte Verzauberungen bis zur Maximalstufe (`duels.editor.maxEnchant`), XP & Lapis gibt’s gratis. Gespeichert wird immer bereinigt (keine verbotenen Items/Stufen).
+- **Duell-Teleport repariert:** Sitzen/Reiten wird vorher beendet, Teleport wird geprüft (sonst Abbruch statt Kampf in der Lobby), leere Auto-Arenen werden automatisch neu gebaut.
+- **Kisten-Vorschau:** Shift-Klick auf eine Kiste zeigt alle möglichen Gewinne mit Seltenheit, Chance und ob man sie schon hat.
+- **Parkour:** Respawn immer exakt auf der Checkpoint-Platte, Schwung wird beim Zurücksetzen gestoppt.
+- **Sitzen:** Sitzhöhe korrigiert (man sinkt nicht mehr in die Treppe) und wird nach dem Hinsetzen automatisch nachjustiert.
+- **Logo:** CrafterTeam-Logo & CT-Tag jetzt Orange → Gelb.
+
 ## Neu in 2.22
 
 - **Rang Mallaga** direkt unter Owner: Badge mit Verlauf Türkis → Blau, Permission `lobbysystem.rank.mallaga`, LuckPerms-Gruppe `mallaga` (Gewicht 950, erbt Leitung). Bestehende `ranks.json` wird automatisch ergänzt.
