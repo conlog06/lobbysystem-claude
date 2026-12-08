@@ -96,6 +96,7 @@ public final class Database {
             addColumn(con, "ls_players", "last_seen", "bigint not null default 0");
             addColumn(con, "ls_players", "streak", "int not null default 0");
             addColumn(con, "ls_players", "friend_settings", "varchar(64) not null default ''");
+            addColumn(con, "ls_clans", "color", "varchar(16) not null default 'yellow'");
             // ---- Level & Cookie Clicker (v2.5)
             addColumn(con, "ls_players", "xp", "bigint not null default 0");
             addColumn(con, "ls_players", "cookies", "double not null default 0");
@@ -118,6 +119,8 @@ public final class Database {
             addColumn(con, "ls_servers", "state", "varchar(32) not null default ''");
             addColumn(con, "ls_servers", "game", "varchar(32) not null default ''");
             try (Statement st = con.createStatement()) {
+                st.executeUpdate("create table if not exists ls_game_commands (id varchar(36) not null primary key, uuid varchar(36) not null, "
+                        + "game varchar(32) not null, command varchar(255) not null, created bigint not null)");
                 st.executeUpdate("create table if not exists ls_game_stats (uuid varchar(36) not null, game varchar(32) not null, "
                         + "name varchar(16) not null, wins int not null default 0, kills int not null default 0, "
                         + "deaths int not null default 0, games int not null default 0, level int not null default 0, "
@@ -132,6 +135,7 @@ public final class Database {
                         + "game varchar(32) not null, lobby_id int not null, created bigint not null)");
             }
             addColumn(con, "ls_game_stats", "elo", "int not null default 0");
+            index(con, "ls_game_commands", "idx_ls_game_commands_uuid", "uuid, game");
             try (Statement st = con.createStatement()) {
                 // Parkour-Bestzeiten & Wochen-Challenges
                 st.executeUpdate("create table if not exists ls_parkour_times (uuid varchar(36) not null, course varchar(32) not null, "

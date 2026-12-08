@@ -6,7 +6,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue000"
+        ""
       ]
     },
     {
@@ -15,7 +15,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue001"
+        ""
       ]
     },
     {
@@ -24,7 +24,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue002"
+        ""
       ]
     },
     {
@@ -33,7 +33,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue003"
+        ""
       ]
     },
     {
@@ -42,7 +42,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue004"
+        ""
       ]
     },
     {
@@ -51,7 +51,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue005"
+        ""
       ]
     },
     {
@@ -60,7 +60,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue006"
+        ""
       ]
     },
     {
@@ -69,7 +69,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue007"
+        ""
       ]
     },
     {
@@ -78,7 +78,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue008"
+        ""
       ]
     },
     {
@@ -87,7 +87,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue009"
+        ""
       ]
     },
     {
@@ -96,7 +96,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue00a"
+        ""
       ]
     },
     {
@@ -105,7 +105,7 @@
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\ue00b"
+        ""
       ]
     },
     {
@@ -114,7 +114,7 @@
       "ascent": 12,
       "height": 16,
       "chars": [
-        "\ue200"
+        ""
       ]
     },
     {
@@ -123,7 +123,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue201"
+        ""
       ]
     },
     {
@@ -132,7 +132,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue100"
+        ""
       ]
     },
     {
@@ -141,7 +141,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue101"
+        ""
       ]
     },
     {
@@ -150,7 +150,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue102"
+        ""
       ]
     },
     {
@@ -159,7 +159,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue103"
+        ""
       ]
     },
     {
@@ -168,7 +168,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue104"
+        ""
       ]
     },
     {
@@ -177,7 +177,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue105"
+        ""
       ]
     },
     {
@@ -186,7 +186,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue106"
+        ""
       ]
     },
     {
@@ -195,7 +195,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue107"
+        ""
       ]
     },
     {
@@ -204,7 +204,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue108"
+        ""
       ]
     },
     {
@@ -213,7 +213,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue109"
+        ""
       ]
     },
     {
@@ -222,7 +222,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue10a"
+        ""
       ]
     },
     {
@@ -231,7 +231,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue10b"
+        ""
       ]
     },
     {
@@ -240,7 +240,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue10c"
+        ""
       ]
     },
     {
@@ -249,7 +249,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue10d"
+        ""
       ]
     },
     {
@@ -258,7 +258,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue10e"
+        ""
       ]
     },
     {
@@ -267,7 +267,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue10f"
+        ""
       ]
     },
     {
@@ -276,7 +276,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue110"
+        ""
       ]
     },
     {
@@ -285,7 +285,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue111"
+        ""
       ]
     },
     {
@@ -294,7 +294,7 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue300"
+        ""
       ]
     },
     {
@@ -303,7 +303,16 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "\ue301"
+        ""
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "lobbysystem:font/rank/mallaga.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        ""
       ]
     }
   ]

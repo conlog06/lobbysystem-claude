@@ -27,8 +27,7 @@ public final class CrateOpenMenu extends Menu {
     private static final int REEL = 40;
     private static final int WIN_INDEX = REEL - 5;
     private final PluginConfig.CrateType crate;
-    private final List<Cosmetic> reel = new ArrayList<>();
-    private final List<Rarity> rarities = new ArrayList<>();
+    private final List<CrateManager.Prize> reel = new ArrayList<>();
     private CrateManager.Drop drop;
     private int offset;
     private boolean done;
@@ -49,15 +48,8 @@ public final class CrateOpenMenu extends Menu {
         }
         Map<Rarity, List<Cosmetic>> pool = cm.pool();
         for (int i = 0; i < REEL; i++) {
-            if (i == WIN_INDEX) {
-                reel.add(drop.cosmetic());
-                rarities.add(drop.rarity());
-            } else {
-                Rarity r = cm.rollRarity(crate);
-                Cosmetic c = cm.random(pool, r);
-                reel.add(c);
-                rarities.add(c == null ? r : cm.rarity(c));
-            }
+            if (i == WIN_INDEX) reel.add(new CrateManager.Prize(drop.cosmetic(), drop.game(), drop.rarity()));
+            else reel.add(cm.randomPrize(pool, crate));
         }
         super.open();
         step(0);
@@ -85,17 +77,28 @@ public final class CrateOpenMenu extends Menu {
         player.playSound(player.getLocation(), r == Rarity.LEGENDARY ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
         player.getWorld().spawnParticle(r == Rarity.LEGENDARY ? Particle.TOTEM_OF_UNDYING : Particle.HAPPY_VILLAGER,
                 player.getLocation().add(0, 1, 0), 40, 0.5, 0.8, 0.5, 0.2);
-        plugin.configs().send(player, "crate_win", "rarity", r.label, "item", drop.cosmetic().name());
+        plugin.configs().send(player, "crate_win", "rarity", r.label, "item", drop.name());
+        if (drop.game() != null) plugin.configs().send(player, "crate_game_win", "game", gameName(drop.game().game), "item", drop.name());
         if (drop.duplicate()) plugin.configs().send(player, "crate_duplicate", "coins", Text.formatNumber(drop.refund()));
         if (r == Rarity.LEGENDARY) {
-            Bukkit.broadcast(plugin.configs().msg("crate_legendary", "name", player.getName(), "item", drop.cosmetic().name()));
+            Bukkit.broadcast(plugin.configs().msg("crate_legendary", "name", player.getName(), "item", drop.name()));
         }
     }
 
+    private String gameName(String game) {
+        return plugin.configs().cfg().integrations.games.getOrDefault(game, game);
+    }
+
     private ItemStack item(int index) {
-        Cosmetic c = index >= 0 && index < reel.size() ? reel.get(index) : null;
-        if (c == null) return new ItemBuilder(Material.BARRIER).name("<gray>?").build();
-        Rarity r = rarities.get(index);
+        CrateManager.Prize prize = index >= 0 && index < reel.size() ? reel.get(index) : null;
+        if (prize == null || (prize.cosmetic() == null && prize.game() == null)) return new ItemBuilder(Material.BARRIER).name("<gray>?").build();
+        Rarity r = prize.rarity();
+        if (prize.game() != null) {
+            var g = prize.game();
+            return new ItemBuilder(ItemBuilder.material(g.icon, Material.CHEST)).name(g.name)
+                    .lore("<dark_gray>↪</dark_gray> " + r.label, "<dark_gray>↪</dark_gray> <gray>Für " + gameName(g.game)).glow(true).hideFlags().build();
+        }
+        Cosmetic c = prize.cosmetic();
         ItemBuilder b = c.category() == Cosmetic.Category.HEAD ? plugin.cosmetics().headItem(c) : new ItemBuilder(c.icon()).name(c.name());
         return b.lore("<dark_gray>↪</dark_gray> " + r.label).hideFlags().build();
     }
@@ -105,7 +108,7 @@ public final class CrateOpenMenu extends Menu {
         for (int col = 0; col < 9; col++) {
             int index = offset + col;
             set(9 + col, item(index));
-            Rarity r = index < rarities.size() ? rarities.get(index) : Rarity.COMMON;
+            Rarity r = index < reel.size() && reel.get(index) != null ? reel.get(index).rarity() : Rarity.COMMON;
             ItemStack pane = new ItemBuilder(col == 4 ? Material.HOPPER : r.pane).name(col == 4 ? "<yellow>▼" : " ").build();
             set(col, pane);
             set(18 + col, col == 4 ? new ItemBuilder(Material.LIGHTNING_ROD).name("<yellow>▲").build() : pane);

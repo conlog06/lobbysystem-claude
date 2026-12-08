@@ -486,6 +486,21 @@ def kek_badge():
         d.point((sx, sy), fill=(255, 255, 255, 255))
     return im
 
+def gradient_badge(text, c1, c2):
+    """Badge mit horizontalem Farbverlauf (z. B. Mallaga: Türkis → Blau)."""
+    im = badge(text, (128, 128, 128))
+    W, H = im.size
+    for x in range(W):
+        t = x / max(1, W - 1)
+        base = tuple(int(c1[i] + (c2[i] - c1[i]) * t) for i in range(3))
+        for y in range(H):
+            r, g, b, a = im.getpixel((x, y))
+            if a == 0 or (r, g, b) == (255, 255, 255):
+                continue
+            f = (r + g + b) / 3 / 128.0          # Helligkeit des Grau-Badges übernehmen
+            im.putpixel((x, y), tuple(max(0, min(255, int(v * f))) for v in base) + (255,))
+    return im
+
 # key, Zeichen, Text, Farbe  (Keys passen automatisch zu den Rangnamen in ranks.json)
 BADGES = [
     ("owner",       "", "OWNER",    (170, 0, 0)),
@@ -506,6 +521,7 @@ BADGES = [
     ("legende",     "", "LEGENDE",  (235, 120, 20)),
     ("kek",         "", None,       None),            # Spezial-Badge mit Keks (kek_badge)
     ("srmod",       "", "SR-MOD",   (0, 110, 30)),
+    ("mallaga",     "", "MALLAGA",  ((0, 198, 255), (0, 114, 255))),   # Verlauf Türkis → Blau
 ]
 
 def logo():
@@ -570,7 +586,7 @@ def main():
         files[f"assets/lobbysystem/textures/font/{name}.png"] = buf.getvalue()
         providers.append({"type": "bitmap", "file": f"lobbysystem:font/{name}.png", "ascent": ascent, "height": height, "chars": [ch]})
     for key, ch, text, color in BADGES:
-        buf = io.BytesIO(); (kek_badge() if key == "kek" else badge(text, color)).save(buf, "PNG", optimize=True)
+        buf = io.BytesIO(); (kek_badge() if key == "kek" else gradient_badge(text, *color) if isinstance(color[0], tuple) else badge(text, color)).save(buf, "PNG", optimize=True)
         files[f"assets/lobbysystem/textures/font/rank/{key}.png"] = buf.getvalue()
         providers.append({"type": "bitmap", "file": f"lobbysystem:font/rank/{key}.png", "ascent": 7, "height": 8, "chars": [ch]})
     files["assets/minecraft/font/default.json"] = json.dumps({"providers": providers}, indent=2).encode()

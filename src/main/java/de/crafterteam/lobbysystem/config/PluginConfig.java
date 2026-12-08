@@ -387,7 +387,15 @@ public class PluginConfig {
             l.add("lp group " + r[0] + " meta setprefix " + r[1] + " \"" + r[3] + "\"");
             for (String perm : r[5].split(",")) l.add("lp group " + r[0] + " permission set " + perm + " true");
         }
+        l.addAll(mallagaSetupCommands());
         return l;
+    }
+
+    /** Mallaga: direkt unter Owner (Gewicht 950), erbt Leitung */
+    public static List<String> mallagaSetupCommands() {
+        return List.of("lp creategroup mallaga", "lp group mallaga setweight 950", "lp group mallaga setdisplayname Mallaga",
+                "lp group mallaga parent add leitung", "lp group mallaga meta setprefix 950 \"&#00c6ff&lMALLAGA &8• &b\"",
+                "lp group mallaga permission set lobbysystem.rank.mallaga true");
     }
 
     /** Der Kek-Rang (Cookie Clicker): Gewichtung über Legende, unter dem Team */
@@ -431,7 +439,8 @@ public class PluginConfig {
         public String partyChatFormat = "<light_purple>ᴘᴀʀᴛʏ</light_purple> <dark_gray>»</dark_gray> <white>{name}</white><dark_gray>:</dark_gray> <gray>{message}";
         public String clanChatFormat = "<gold>ᴄʟᴀɴ</gold> <dark_gray>[</dark_gray><yellow>{tag}</yellow><dark_gray>]</dark_gray> <white>{name}</white><dark_gray>:</dark_gray> <gray>{message}";
         /** Clan-Tag hinter dem Namen in Tab & über dem Kopf */
-        public String clanSuffix = " <dark_gray>[</dark_gray><yellow>#{tag}</yellow><dark_gray>]</dark_gray>";
+        /** {tag} = "#TAG" in Clan-Farbe */
+        public String clanSuffix = " <dark_gray>[</dark_gray>{tag}<dark_gray>]</dark_gray>";
     }
 
     public static class ResourcePack {
@@ -718,10 +727,46 @@ public class PluginConfig {
         public long refundRare = 250;
         public long refundEpic = 750;
         public long refundLegendary = 2500;
+        /** Chance (%), dass statt eines Cosmetics eine Spielmodus-Belohnung kommt */
+        public int gameRewardChance = 35;
+        /**
+         * Spielmodus-Belohnungen: Befehl wird auf dem Spielserver ausgeführt, sobald der Spieler ihn betritt
+         * ({player} = Name, {uuid}). game = Spiel-ID (Servername ohne Nummer, z. B. worldevolution, missilewars).
+         */
+        public List<GameReward> gameRewards = defaultGameRewards();
         public List<CrateType> types = new ArrayList<>(List.of(
                 new CrateType("normal", "<green><b>ɴᴏʀᴍᴀʟᴇ ᴋɪꜱᴛᴇ</b>", "CHEST", 1000, 70, 22, 7, 1),
                 new CrateType("epic", "<dark_purple><b>ᴇᴘɪꜱᴄʜᴇ ᴋɪꜱᴛᴇ</b>", "ENDER_CHEST", 5000, 30, 45, 20, 5),
                 new CrateType("legendary", "<gold><b>ʟᴇɢᴇɴᴅäʀᴇ ᴋɪꜱᴛᴇ</b>", "SHULKER_BOX", 15000, 0, 30, 50, 20)));
+    }
+
+    public static class GameReward {
+        public String id, game, name, icon, rarity, command;
+
+        public GameReward() {
+        }
+
+        public GameReward(String id, String game, String name, String icon, String rarity, String command) {
+            this.id = id;
+            this.game = game;
+            this.name = name;
+            this.icon = icon;
+            this.rarity = rarity;
+            this.command = command;
+        }
+    }
+
+    public static List<GameReward> defaultGameRewards() {
+        return new ArrayList<>(List.of(
+                new GameReward("we_money_s", "worldevolution", "<green>WorldEvolution: <white>5.000 Geld", "GOLD_NUGGET", "common", "eco give {player} 5000"),
+                new GameReward("we_money_l", "worldevolution", "<green>WorldEvolution: <white>25.000 Geld", "GOLD_INGOT", "rare", "eco give {player} 25000"),
+                new GameReward("we_crystals", "worldevolution", "<green>WorldEvolution: <light_purple>25 Kristalle", "AMETHYST_SHARD", "rare", "crystals give {player} 25"),
+                new GameReward("we_key_epic", "worldevolution", "<green>WorldEvolution: <dark_purple>Epic-Key", "TRIPWIRE_HOOK", "epic", "crate give {player} epic 1"),
+                new GameReward("we_key_mythic", "worldevolution", "<green>WorldEvolution: <gold>Mythic-Key", "TRIPWIRE_HOOK", "legendary", "crate give {player} mythic 1"),
+                new GameReward("we_money_xl", "worldevolution", "<green>WorldEvolution: <gold>100.000 Geld", "GOLD_BLOCK", "legendary", "eco give {player} 100000"),
+                new GameReward("mw_coins_s", "missilewars", "<red>MissileWars: <yellow>250 Coins", "TNT", "common", "mw givecoins {player} 250"),
+                new GameReward("mw_coins_m", "missilewars", "<red>MissileWars: <yellow>1.000 Coins", "TNT", "rare", "mw givecoins {player} 1000"),
+                new GameReward("mw_coins_l", "missilewars", "<red>MissileWars: <yellow>5.000 Coins", "TNT_MINECART", "epic", "mw givecoins {player} 5000")));
     }
 
     public static class CrateType {
@@ -988,6 +1033,8 @@ public class PluginConfig {
         m.put("suffix_setcookie", "setcookie");
         m.put("suffix_setgamenpc", "setgamenpc");
         m.put("suffix_mapsetup", "mapsetup");
+        m.put("suffix_friend_jump_bypass", "friend.jump.bypass");
+        m.put("suffix_clan_hexcolor", "clan.hexcolor");
         m.put("suffix_presents_admin", "presents.admin");
         m.put("suffix_cookies_give", "cookies.give");
         m.put("suffix_setduel", "setduel");
@@ -1129,7 +1176,8 @@ public class PluginConfig {
         m.put("parkour_top_header", "<gray>Bestenliste {course}<gray>:");
         m.put("parkour_top_empty", "<gray>Noch keine Zeiten.");
         m.put("parkour_help", "<gray>/parkour list <dark_gray>|</dark_gray> top [Kurs] <dark_gray>|</dark_gray> leave");
-        m.put("parkour_admin_help", "<gray>/parkour generate <id> [Sprünge] [leicht|mittel|schwer] <dark_gray>(baut automatisch ab deiner Position in Blickrichtung)</dark_gray> · undo <id> · create <id> [Name] · setstart|addcp|removecp|setfinish|delete <id> · setreward <id> <Coins> [Bestzeit-Coins] · setname <id> <Name>");
+        m.put("parkour_admin_help", "<gray>/parkour generate <id> [Sprünge] [leicht|mittel|schwer] <dark_gray>(baut automatisch ab deiner Position in Blickrichtung)</dark_gray> · undo <id> · create <id> [Name] · setstart|addcp|removecp|setfinish|delete <id> · setreward <id> <Coins> [Bestzeit-Coins] · setname <id> <Name> · setcorridor <id> <Blöcke> <dark_gray>(Anti-Abkürzung, 0 = aus)</dark_gray>");
+        m.put("parkour_offtrack", "<red>Abkürzung! <gray>Bleib auf der Strecke – zurück zum Checkpoint.");
         m.put("parkour_generated", "<green>Parkour <white>{course}</white> <green>gebaut: <white>{jumps}</white> <green>Sprünge, <white>{checkpoints}</white> <green>Checkpoints. <gray>Rückgängig: /parkour undo {course}");
         m.put("parkour_no_space", "<red>Hier ist nicht genug Platz für einen Parkour. <gray>Stell dich an eine freiere Stelle und schau in die gewünschte Richtung.");
         m.put("parkour_undone", "<gray>Parkour <white>{course}</white> <gray>entfernt (<white>{blocks}</white> <gray>Blöcke zurückgesetzt).");
@@ -1279,6 +1327,12 @@ public class PluginConfig {
         m.put("afk_now", "<gray>Du bist jetzt <yellow>AFK</yellow><gray> – Keks-Produktion und Spielzeit-XP sind pausiert.");
         m.put("afk_back", "<gray>Willkommen zurück! Keks-Produktion läuft wieder.");
         m.put("cookie_autoclicker", "<red>Autoklicker erkannt – der Riesen-Keks ist für dich 60 Sekunden gesperrt.");
+        m.put("clan_color_set", "<gray>Clan-Farbe geändert: <dark_gray>[</dark_gray>{tag}<dark_gray>]");
+        m.put("clan_color_invalid", "<red>Unbekannte Farbe. <gray>Möglich: <white>{colors}</white> <dark_gray>(</dark_gray><gray>Hex wie #00c6ff mit Premium-Rang<dark_gray>)");
+        m.put("clan_invites_disabled", "<white>{name}</white> <red>nimmt keine Clan-Einladungen an.");
+        m.put("friend_jump_disabled", "<white>{name}</white> <red>möchte nicht, dass man nachspringt.");
+        m.put("crate_game_win", "<gray>Gewinn für <white>{game}</white><gray>: {item} <dark_gray>(</dark_gray><gray>wird beim nächsten Betreten automatisch gutgeschrieben<dark_gray>)");
+        m.put("game_rewards_claimed", "{i_gem} <green>{count} Belohnung(en) aus der Lobby-Kiste gutgeschrieben!");
         m.put("present_found", "<red>🎁</red> <green>Geschenk gefunden! <white>{found}<gray>/<white>{total} <dark_gray>»</dark_gray> {reward}");
         m.put("present_already", "<gray>Dieses Geschenk hast du schon. <dark_gray>(</dark_gray><white>{found}<gray>/<white>{total}<dark_gray>)");
         m.put("present_all", "<gold><b>ALLE GESCHENKE GEFUNDEN!</b> <dark_gray>»</dark_gray> {reward}");

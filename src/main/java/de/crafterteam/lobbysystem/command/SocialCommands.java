@@ -142,6 +142,7 @@ public final class SocialCommands implements TabExecutor {
             case "info" -> cm.info(p, args.length >= 2 ? args[1] : null);
             case "list", "members" -> cm.info(p, null);
             case "chat" -> { if (need(p, args, 2, P, H)) cm.chat(p, rest(args, 1)); }
+            case "color", "farbe" -> { if (need(p, args, 2, P, H)) cm.color(p, args[1]); }
             default -> c().sendP(p, P, H);
         }
     }
@@ -155,7 +156,7 @@ public final class SocialCommands implements TabExecutor {
             return switch (name) {
                 case "friend" -> Cmds.filter(List.of("add", "remove", "accept", "deny", "list", "requests", "jump", "msg", "toggle"), args[0]);
                 case "party" -> Cmds.filter(List.of("invite", "accept", "deny", "leave", "kick", "promote", "disband", "list", "warp", "chat"), args[0]);
-                case "clan" -> Cmds.filter(List.of("create", "invite", "accept", "deny", "leave", "kick", "promote", "demote", "disband", "info", "list", "chat"), args[0]);
+                case "clan" -> Cmds.filter(List.of("create", "invite", "accept", "deny", "leave", "kick", "promote", "demote", "disband", "info", "list", "chat", "color"), args[0]);
                 default -> List.of();
             };
         }

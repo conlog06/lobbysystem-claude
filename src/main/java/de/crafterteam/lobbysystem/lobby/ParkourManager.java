@@ -62,7 +62,15 @@ public final class ParkourManager implements Listener, TabExecutor {
         public long rewardBest = 25;
         /** Automatisch gebaut (/parkour generate): Sturz von mehr als X Blöcken unter den letzten Checkpoint = zurück */
         public boolean generated;
+        /**
+         * Anti-Abkürzung: Wer während des Laufs auf einem Block steht, der weiter als X Blöcke von der Strecke
+         * (Linie Start → Checkpoints → Ziel) entfernt ist, muss zurück zum Checkpoint. 0 = aus.
+         * Bei generierten Strecken zählen nur die gebauten Blöcke.
+         */
+        public int corridor = 4;
         public transient double minY;
+        /** gebaute Blöcke ("x,y,z") – nur generierte Strecken */
+        public transient java.util.Set<String> blocks = java.util.Set.of();
     }
 
     private enum Kind { START, CHECKPOINT, FINISH }
@@ -152,8 +160,56 @@ public final class ParkourManager implements Listener, TabExecutor {
                 min = Math.min(min, c.finish.y);
             }
             c.minY = min == Double.MAX_VALUE ? -64 : min;
+            c.blocks = c.generated ? loadBlocks(e.getKey()) : java.util.Set.of();
         }
         respawnHolograms();
+    }
+
+    @SuppressWarnings("unchecked")
+    private java.util.Set<String> loadBlocks(String id) {
+        try {
+            Path f = undoFile(id);
+            if (!java.nio.file.Files.exists(f)) return java.util.Set.of();
+            Map<String, Object> data = de.crafterteam.lobbysystem.config.ConfigManager.GSON.fromJson(java.nio.file.Files.readString(f), Map.class);
+            Object b = data.get("blocks");
+            return b instanceof Map<?, ?> m ? new java.util.HashSet<>((java.util.Set<String>) m.keySet()) : java.util.Set.of();
+        } catch (Exception e) {
+            return java.util.Set.of();
+        }
+    }
+
+    /** Steht der Spieler abseits der Strecke? (nur wenn er auf festem Boden steht) */
+    private boolean offTrack(Player p, Course c) {
+        if (c.corridor <= 0 || !((org.bukkit.entity.Entity) p).isOnGround()) return false;
+        Location l = p.getLocation();
+        org.bukkit.block.Block below = l.clone().subtract(0, 0.1, 0).getBlock();
+        if (below.isPassable()) return false;
+        int bx = below.getX(), by = below.getY(), bz = below.getZ();
+        if (c.generated && !c.blocks.isEmpty()) {
+            // Startplattform (3×3) & alle gebauten Blöcke inkl. Nachbarn (Kanten-Landungen)
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                    if (c.blocks.contains((bx + dx) + "," + by + "," + (bz + dz))) return false;
+            return true;
+        }
+        List<SLoc> path = new ArrayList<>();
+        if (c.start != null) path.add(c.start);
+        path.addAll(c.checkpoints);
+        if (c.finish != null) path.add(c.finish);
+        if (path.size() < 2) return false;
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i + 1 < path.size(); i++) best = Math.min(best, segmentDistance(l, path.get(i), path.get(i + 1)));
+        return best > c.corridor + 1.5;
+    }
+
+    /** Abstand Punkt → Strecke (Höhe zählt halb, damit Sprünge nach oben/unten nicht stören). */
+    private static double segmentDistance(Location l, SLoc a, SLoc b) {
+        double ax = a.x, ay = a.y * 0.5, az = a.z, bx = b.x - ax, by = b.y * 0.5 - ay, bz = b.z - az;
+        double px = l.getX() - ax, py = l.getY() * 0.5 - ay, pz = l.getZ() - az;
+        double len = bx * bx + by * by + bz * bz;
+        double t = len <= 0 ? 0 : Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / len));
+        double dx = px - bx * t, dy = py - by * t, dz = pz - bz * t;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     private void respawnHolograms() {
@@ -222,6 +278,16 @@ public final class ParkourManager implements Listener, TabExecutor {
                 toCheckpoint(p, run);
                 return;
             }
+            if (p.isGliding() || p.isFlying() || p.isInsideVehicle()) {
+                send(p, "parkour_no_fly");
+                stop(p, false);
+                return;
+            }
+            if (offTrack(p, c)) {
+                send(p, "parkour_offtrack");
+                toCheckpoint(p, run);
+                return;
+            }
             if (run.time() > plugin.configs().cfg().parkour.maxMinutes * 60_000L) {
                 send(p, "parkour_timeout");
                 stop(p, true);
@@ -271,6 +337,10 @@ public final class ParkourManager implements Listener, TabExecutor {
         runs.put(p.getUniqueId(), new Run(id, respawn));
         p.setAllowFlight(false);
         p.setFlying(false);
+        // keine Sprung-/Speed-Vorteile
+        for (var type : new org.bukkit.potion.PotionEffectType[]{org.bukkit.potion.PotionEffectType.SPEED,
+                org.bukkit.potion.PotionEffectType.JUMP_BOOST, org.bukkit.potion.PotionEffectType.LEVITATION,
+                org.bukkit.potion.PotionEffectType.SLOW_FALLING}) p.removePotionEffect(type);
         if (old == null) {
             var inv = p.getInventory();
             inv.clear();
@@ -541,7 +611,7 @@ public final class ParkourManager implements Listener, TabExecutor {
                     plugin.configs().send(sender, "parkour_unknown", "course", id);
                 }
             }
-            case "create", "setstart", "addcp", "removecp", "setfinish", "delete", "setreward", "setname" -> {
+            case "create", "setstart", "addcp", "removecp", "setfinish", "delete", "setreward", "setname", "setcorridor" -> {
                 if (!admin) {
                     plugin.configs().send(sender, "no_permission");
                     return true;
@@ -583,6 +653,14 @@ public final class ParkourManager implements Listener, TabExecutor {
             }
             case "setfinish" -> c.finish = here;
             case "delete" -> courses.remove(id);
+            case "setcorridor" -> {
+                try {
+                    c.corridor = Math.max(0, Integer.parseInt(args[2]));
+                } catch (Exception e) {
+                    send(p, "parkour_admin_help");
+                    return;
+                }
+            }
             case "setreward" -> {
                 try {
                     c.reward = Long.parseLong(args[2]);
@@ -677,7 +755,7 @@ public final class ParkourManager implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
         List<String> subs = new ArrayList<>(List.of("list", "top", "leave", "tp"));
-        if (plugin.configs().has(sender, "parkour_admin")) subs.addAll(List.of("create", "setstart", "addcp", "removecp", "setfinish", "setreward", "setname", "delete", "generate", "undo"));
+        if (plugin.configs().has(sender, "parkour_admin")) subs.addAll(List.of("create", "setstart", "addcp", "removecp", "setfinish", "setreward", "setname", "setcorridor", "delete", "generate", "undo"));
         if (args.length == 1) return subs.stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (args[0].equalsIgnoreCase("generate")) {
             if (args.length == 2) return List.of("winter");

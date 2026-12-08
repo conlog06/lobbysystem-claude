@@ -40,9 +40,6 @@ public final class PlayerData {
     private volatile double cookies;
     /** Cookie-Clicker: Upgrades & Statistik ("cursor=3;grandma=1;baked=12345;sold=20;day=20261126") */
     private final Map<String, Long> cookieData = new ConcurrentHashMap<>();
-    private volatile boolean friendRequests = true;
-    private volatile boolean partyInvites = true;
-    private volatile boolean friendNotify = true;
 
     private volatile boolean dirty;
 
@@ -251,22 +248,35 @@ public final class PlayerData {
     public int streak() { return streak; }
     public void streak(int v) { streak = Math.max(0, v); dirty = true; }
 
-    public boolean friendRequests() { return friendRequests; }
-    public void friendRequests(boolean v) { friendRequests = v; dirty = true; }
-    public boolean partyInvites() { return partyInvites; }
-    public void partyInvites(boolean v) { partyInvites = v; dirty = true; }
-    public boolean friendNotify() { return friendNotify; }
-    public void friendNotify(boolean v) { friendNotify = v; dirty = true; }
+    /**
+     * Freund-Einstellungen (ls_players.friend_settings, geteilt mit dem BungeeSystem) – Standard: an.
+     * req = Anfragen · party = Party-Einladungen · notify = Online-Meldungen · msg = Nachrichten von allen (aus = nur Freunde)
+     * jump = Freunde dürfen nachspringen · server = Server für Freunde sichtbar · clan = Clan-Einladungen
+     */
+    public static final String[] FRIEND_KEYS = {"req", "party", "notify", "msg", "jump", "server", "clan"};
+    private final java.util.Map<String, Boolean> friendSettings = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public boolean friendSetting(String key) { return friendSettings.getOrDefault(key, true); }
+    public void friendSetting(String key, boolean v) { friendSettings.put(key, v); dirty = true; }
+
+    public boolean friendRequests() { return friendSetting("req"); }
+    public void friendRequests(boolean v) { friendSetting("req", v); }
+    public boolean partyInvites() { return friendSetting("party"); }
+    public void partyInvites(boolean v) { friendSetting("party", v); }
+    public boolean friendNotify() { return friendSetting("notify"); }
+    public void friendNotify(boolean v) { friendSetting("notify", v); }
 
     public String friendSettingsString() {
-        return "req=" + b(friendRequests) + ";party=" + b(partyInvites) + ";notify=" + b(friendNotify);
+        StringBuilder sb = new StringBuilder();
+        java.util.Set<String> keys = new java.util.LinkedHashSet<>(java.util.List.of(FRIEND_KEYS));
+        keys.addAll(friendSettings.keySet());   // unbekannte Schlüssel (neuere Proxy-Version) behalten
+        for (String k : keys) sb.append(sb.isEmpty() ? "" : ";").append(k).append('=').append(b(friendSetting(k)));
+        return sb.toString();
     }
 
     public void loadFriendSettings(String s) {
-        Map<String, String> m = parse(s);
-        friendRequests = !"0".equals(m.get("req"));
-        partyInvites = !"0".equals(m.get("party"));
-        friendNotify = !"0".equals(m.get("notify"));
+        friendSettings.clear();
+        parse(s).forEach((k, v) -> friendSettings.put(k, !"0".equals(v)));
     }
 
     public boolean dirty() { return dirty; }

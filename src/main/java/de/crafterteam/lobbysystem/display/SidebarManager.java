@@ -237,7 +237,7 @@ public final class SidebarManager {
         int[] friends = plugin.friends().count(player.getUniqueId());
         return ConfigManager.map(
                 "clan", clan == null ? "<gray>-" : "<white>" + Text.escape(clan.name()),
-                "clan_tag", clan == null ? "" : "<dark_gray>[</dark_gray><yellow>#" + clan.tag() + "</yellow><dark_gray>]</dark_gray>",
+                "clan_tag", clan == null ? "" : "<dark_gray>[</dark_gray>" + de.crafterteam.lobbysystem.social.ClanColors.colored("#" + clan.tag(), clan.color()) + "<dark_gray>]</dark_gray>",
                 "clan_members", clan == null ? "<gray>Kein Clan" : "<green>" + clan.members().size() + "<dark_gray>/</dark_gray><green>" + c().cfg().social.clanMax,
                 "friends_online", Integer.toString(friends[0]),
                 "friends_total", Integer.toString(friends[1]),
@@ -315,10 +315,11 @@ public final class SidebarManager {
             ConfigManager.Rank rank = rank(target);
             var clan = plugin.clans().cached(target.getUniqueId()).orElse(null);
             String clanTag = clan == null ? "" : clan.tag();
+            String clanColor = clan == null ? "" : clan.color();
             String rankKey = rank.name.replaceAll("[^A-Za-z0-9]", "");
             if (rankKey.length() > 6) rankKey = rankKey.substring(0, 6);
-            String teamName = String.format("%03d", Math.max(0, Math.min(999, rank.priority))) + rankKey + clanTag;
-            wanted.put(target, new String[]{teamName, prefix(rank), rank.color, clanTag});
+            String teamName = String.format("%03d", Math.max(0, Math.min(999, rank.priority))) + rankKey + clanTag + (clanColor.isEmpty() ? "" : Integer.toHexString(clanColor.hashCode() & 0xfff));
+            wanted.put(target, new String[]{teamName, prefix(rank), rank.color, clan == null ? "" : de.crafterteam.lobbysystem.social.ClanColors.colored("#" + clan.tag(), clan.color())});
         }
         for (Map.Entry<UUID, Scoreboard> e : boards.entrySet()) {
             Scoreboard board = e.getValue();

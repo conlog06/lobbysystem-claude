@@ -178,7 +178,7 @@ public final class ResourcePackManager implements Listener {
         // Rang-Badges (nur mit Pack – ohne Pack wird der normale Text-Prefix aus ranks.json genutzt)
         if (glyphs) {
             String[] keys = {"owner", "leitung", "admin", "dev", "mod", "sup", "builder", "content",
-                    "youtuber", "premiumplus", "premium", "vip", "spieler", "team", "elite", "legende", "kek", "srmod"};
+                    "youtuber", "premiumplus", "premium", "vip", "spieler", "team", "elite", "legende", "kek", "srmod", "mallaga"};
             for (int i = 0; i < keys.length; i++) {
                 m.put("r_" + keys[i], "<white>" + (char) (0xE100 + i) + "</white>");
             }

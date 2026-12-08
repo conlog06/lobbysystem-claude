@@ -56,6 +56,7 @@ public final class CombatManager implements Listener {
     private static final class Duel {
         final UUID a, b;
         final String arena;
+        String world;
         boolean started;
 
         Duel(UUID a, UUID b, String arena) {
@@ -109,6 +110,7 @@ public final class CombatManager implements Listener {
             return;
         }
         pvp.add(id);
+        ensurePvp(p.getWorld());
         plugin.cosmetics().clear(p);
         p.setAllowFlight(false);
         p.setFlying(false);
@@ -210,7 +212,10 @@ public final class CombatManager implements Listener {
             c().send(a, "duel_no_arena");
             return;
         }
+        ensurePvp(la.getWorld());
+        ensurePvp(lb.getWorld());
         Duel duel = new Duel(a.getUniqueId(), b.getUniqueId(), arena);
+        duel.world = la.getWorld().getName();
         for (Player p : new Player[]{a, b}) {
             pvp.remove(p.getUniqueId());
             leaving.remove(p.getUniqueId());
@@ -383,6 +388,56 @@ public final class CombatManager implements Listener {
         pvp.remove(p.getUniqueId());
         leaving.remove(p.getUniqueId());
         requests.remove(p.getUniqueId());
+    }
+
+    /**
+     * Lobby-Welten haben PvP meist aus (Gamerule/Server-Einstellung) – dann feuert gar kein Spieler-Schaden.
+     * Für PvP-Modus & Duelle einschalten; Schaden außerhalb davon blockt weiterhin der Lobby-Schutz.
+     */
+    @SuppressWarnings({"deprecation", "removal"})
+    private void ensurePvp(org.bukkit.World w) {
+        if (w == null) return;
+        try {
+            org.bukkit.GameRule<?> rule = org.bukkit.GameRule.getByName("pvp");
+            if (rule != null && rule.getType() == Boolean.class) {
+                @SuppressWarnings("unchecked") org.bukkit.GameRule<Boolean> b = (org.bukkit.GameRule<Boolean>) rule;
+                if (!Boolean.TRUE.equals(w.getGameRuleValue(b))) w.setGameRule(b, true);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (!w.getPVP()) w.setPVP(true);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Im Duell keine natürliche Regeneration (Duell-Welt ist friedlich) – Goldäpfel & Essen wirken weiter. */
+    @EventHandler(ignoreCancelled = true)
+    public void onRegain(org.bukkit.event.entity.EntityRegainHealthEvent event) {
+        if (!(event.getEntity() instanceof Player p) || !inDuel(p)) return;
+        var r = event.getRegainReason();
+        if (r == org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason.REGEN
+                || r == org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason.SATIATED) event.setCancelled(true);
+    }
+
+    /** Wer das Duell per Teleport verlässt (/spawn, /hub …), hat verloren. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent event) {
+        Player p = event.getPlayer();
+        Duel d = duels.get(p.getUniqueId());
+        if (d == null || d.world == null || event.getTo() == null) return;
+        if (event.getFrom().getWorld().getName().equals(d.world) && !event.getTo().getWorld().getName().equals(d.world)) {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (duels.get(p.getUniqueId()) == d) endDuel(d, d.other(p.getUniqueId()));
+            });
+        }
+    }
+
+    /** Keine Mobs in der Duell-Welt. */
+    @EventHandler(ignoreCancelled = true)
+    public void onSpawn(org.bukkit.event.entity.CreatureSpawnEvent event) {
+        if (event.getEntity().getWorld().getName().equalsIgnoreCase(c().cfg().duels.world)
+                && event.getSpawnReason() != org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CUSTOM) event.setCancelled(true);
     }
 
     // ---------------------------------------------------------------- Arenen

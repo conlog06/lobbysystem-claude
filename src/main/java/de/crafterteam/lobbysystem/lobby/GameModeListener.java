@@ -39,6 +39,46 @@ public final class GameModeListener implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) plugin.friends().announce(p, true);
         }, 40L);
+        // Gewinne aus Lobby-Kisten für diesen Spielmodus einlösen
+        Bukkit.getScheduler().runTaskLater(plugin, () -> claimGameRewards(p), 60L);
+    }
+
+    private void claimGameRewards(Player p) {
+        String game = plugin.servers().game();
+        if (!p.isOnline() || game == null || game.isBlank()) return;
+        java.util.UUID id = p.getUniqueId();
+        plugin.database().submit(con -> {
+            java.util.List<String[]> list = new java.util.ArrayList<>();
+            try (var ps = con.prepareStatement("select id, command from ls_game_commands where uuid = ? and game = ?")) {
+                ps.setString(1, id.toString());
+                ps.setString(2, game);
+                try (var rs = ps.executeQuery()) {
+                    while (rs.next()) list.add(new String[]{rs.getString(1), rs.getString(2)});
+                }
+            }
+            // erst löschen, dann ausführen → nie doppelt
+            java.util.List<String> claimed = new java.util.ArrayList<>();
+            for (String[] row : list) {
+                try (var ps = con.prepareStatement("delete from ls_game_commands where id = ?")) {
+                    ps.setString(1, row[0]);
+                    if (ps.executeUpdate() > 0) claimed.add(row[1]);
+                }
+            }
+            return claimed;
+        }).thenAccept(cmds -> {
+            if (cmds == null || cmds.isEmpty()) return;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                for (String cmd : cmds) {
+                    String c = cmd.replace("{player}", p.getName()).replace("{uuid}", id.toString());
+                    try {
+                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c.startsWith("/") ? c.substring(1) : c);
+                    } catch (Exception e) {
+                        plugin.getLogger().warning("Kisten-Belohnung fehlgeschlagen (" + c + "): " + e.getMessage());
+                    }
+                }
+                if (p.isOnline()) plugin.configs().send(p, "game_rewards_claimed", "count", Integer.toString(cmds.size()));
+            });
+        });
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

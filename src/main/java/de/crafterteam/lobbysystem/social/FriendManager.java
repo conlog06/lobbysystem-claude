@@ -248,7 +248,7 @@ public final class FriendManager {
     }
 
     public String where(Profile f) {
-        if (f.online()) return "<green>" + Text.escape(f.server());
+        if (f.online()) return f.setting("server") ? "<green>" + Text.escape(f.server()) : "<green>online";
         if (f.lastSeen() <= 0) return "<gray>offline";
         return "<gray>zuletzt " + DateTimeFormatter.ofPattern("dd.MM. HH:mm").withZone(ZoneId.of("Europe/Berlin"))
                 .format(Instant.ofEpochMilli(f.lastSeen()));
@@ -259,6 +259,10 @@ public final class FriendManager {
         withFriend(p, name, f -> {
             if (!f.online()) {
                 msg(p, "friend_not_online", "name", f.name());
+                return;
+            }
+            if (!f.setting("jump") && !c().has(p, "friend_jump_bypass")) {
+                msg(p, "friend_jump_disabled", "name", f.name());
                 return;
             }
             sync(() -> {

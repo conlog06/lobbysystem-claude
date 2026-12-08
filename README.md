@@ -19,6 +19,15 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.22
+
+- **Rang Mallaga** direkt unter Owner: Badge mit Verlauf Türkis → Blau, Permission `lobbysystem.rank.mallaga`, LuckPerms-Gruppe `mallaga` (Gewicht 950, erbt Leitung). Bestehende `ranks.json` wird automatisch ergänzt.
+- **Clan-Farbe** `/clan color <Farbe|#hex>` (Leader) oder per Klick im Clan-Menü – im Tab, Scoreboard und Chat. Hex mit `lobbysystem.clan.hexcolor`.
+- **Mehr Freund-Einstellungen** (Freunde-Menü → Einstellungen): Nachrichten von allen, Nachspringen erlauben, Server anzeigen, Clan-Einladungen.
+- **Parkour Anti-Abkürzung:** Wer abseits der Strecke auf festem Boden steht, muss zurück zum Checkpoint (generierte Strecken: nur gebaute Blöcke zählen, sonst Korridor um die Linie Start → Checkpoints → Ziel, `/parkour setcorridor <id> <Blöcke>`). Fliegen, Elytra, Reiten und Sprung-/Speed-Effekte beenden bzw. entfernen.
+- **Duelle repariert:** PvP wird in Duell-Welt & Lobby automatisch erlaubt (Lobby-Welten haben PvP oft aus → vorher kein Schaden), keine natürliche Regeneration im Duell (friedliche Welt), Teleport aus dem Duell = verloren, keine Mobs in der Duell-Welt.
+- **Kisten mit Spielmodus-Belohnungen:** 35 % Chance auf Gewinne für WorldEvolution (Geld, Kristalle, Epic-/Mythic-Keys) oder MissileWars (Coins). Wird beim nächsten Betreten des Spielmodus automatisch gutgeschrieben (Tabelle `ls_game_commands`, LobbySystem im Modus `game` dort nötig). Einstellbar unter `crates.gameRewards`.
+
 ## Neu in 2.21 – Cookies-Spielmodus
 
 - **Navigator:** Cookies-Eintrag (Slot 31, eigenes Keks-Icon im Pack) → bester wartender Cookies-Server (`Cookies*`).

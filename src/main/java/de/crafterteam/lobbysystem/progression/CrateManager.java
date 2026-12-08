@@ -32,7 +32,42 @@ public final class CrateManager {
     }
 
     /** Ergebnis einer Öffnung */
-    public record Drop(Cosmetic cosmetic, Rarity rarity, boolean duplicate, long refund) {
+    public record Drop(Cosmetic cosmetic, Rarity rarity, boolean duplicate, long refund, PluginConfig.GameReward game) {
+        public String name() {
+            return game != null ? game.name : cosmetic.name();
+        }
+    }
+
+    /** Ein Feld der Animation: Cosmetic oder Spielmodus-Belohnung */
+    public record Prize(Cosmetic cosmetic, PluginConfig.GameReward game, Rarity rarity) {
+    }
+
+    public static Rarity rarityOf(PluginConfig.GameReward g) {
+        try {
+            return Rarity.valueOf(g.rarity.toUpperCase(java.util.Locale.ROOT));
+        } catch (Exception e) {
+            return Rarity.COMMON;
+        }
+    }
+
+    /** Zufällige Spielmodus-Belohnung in (oder nahe) der Seltenheit */
+    public PluginConfig.GameReward randomGame(Rarity rarity) {
+        List<PluginConfig.GameReward> all = cfg().gameRewards == null ? List.of() : cfg().gameRewards;
+        if (all.isEmpty()) return null;
+        List<PluginConfig.GameReward> same = all.stream().filter(g -> rarityOf(g) == rarity).toList();
+        List<PluginConfig.GameReward> list = same.isEmpty() ? all : same;
+        return list.get(ThreadLocalRandom.current().nextInt(list.size()));
+    }
+
+    /** Feld für die Walze (Animation) */
+    public Prize randomPrize(Map<Rarity, List<Cosmetic>> pool, PluginConfig.CrateType t) {
+        Rarity r = rollRarity(t);
+        if (ThreadLocalRandom.current().nextInt(100) < cfg().gameRewardChance) {
+            PluginConfig.GameReward g = randomGame(r);
+            if (g != null) return new Prize(null, g, rarityOf(g));
+        }
+        Cosmetic c = random(pool, r);
+        return new Prize(c, null, c == null ? r : rarity(c));
     }
 
     private final LobbySystem plugin;
@@ -100,6 +135,16 @@ public final class CrateManager {
         if (d.extra(key) <= 0) return null;
         Map<Rarity, List<Cosmetic>> pool = pool();
         Rarity rarity = rollRarity(t);
+        // Spielmodus-Belohnung?
+        if (ThreadLocalRandom.current().nextInt(100) < cfg().gameRewardChance) {
+            PluginConfig.GameReward g = randomGame(rarity);
+            if (g != null) {
+                d.addExtra(key, -1);
+                plugin.data().save(d);
+                queueGameCommand(p.getUniqueId(), g.game, g.command);
+                return new Drop(null, rarityOf(g), false, 0, g);
+            }
+        }
         Cosmetic c = random(pool, rarity);
         if (c == null) return null;
         rarity = rarity(c);
@@ -118,7 +163,22 @@ public final class CrateManager {
             d.addOwned(c.fullId());
         }
         plugin.data().save(d);
-        return new Drop(c, rarity, dup, refund);
+        return new Drop(c, rarity, dup, refund, null);
+    }
+
+    /** Befehl für einen Spielserver vormerken (wird beim nächsten Join dort ausgeführt). */
+    public void queueGameCommand(java.util.UUID uuid, String game, String command) {
+        plugin.database().submit(con -> {
+            try (var ps = con.prepareStatement("insert into ls_game_commands (id, uuid, game, command, created) values (?, ?, ?, ?, ?)")) {
+                ps.setString(1, java.util.UUID.randomUUID().toString());
+                ps.setString(2, uuid.toString());
+                ps.setString(3, game.toLowerCase(java.util.Locale.ROOT));
+                ps.setString(4, command);
+                ps.setLong(5, System.currentTimeMillis());
+                ps.executeUpdate();
+            }
+            return null;
+        });
     }
 
     /** Schlüssel für Coins kaufen. */

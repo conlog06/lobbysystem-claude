@@ -89,7 +89,7 @@ public final class SocialMenu extends Menu {
         tab(1, Tab.FRIENDS, new ItemBuilder(Material.PLAYER_HEAD).skull(player), "<dark_aqua>Freunde <gray>(" + friends.size() + ")");
         tab(3, Tab.REQUESTS, new ItemBuilder(Material.WRITABLE_BOOK).amount(Math.max(1, requests.size())), "<aqua>Anfragen <gray>(" + requests.size() + ")");
         tab(5, Tab.PARTY, new ItemBuilder(Material.CAKE), "<light_purple>Party" + (party == null ? "" : " <gray>(" + party.members().size() + ")"));
-        tab(7, Tab.CLAN, new ItemBuilder(Material.SHIELD), "<gold>Clan" + (clan == null ? "" : " <dark_gray>[<yellow>" + clan.tag() + "<dark_gray>]"));
+        tab(7, Tab.CLAN, new ItemBuilder(Material.SHIELD), "<gold>Clan" + (clan == null ? "" : " <dark_gray>[" + clan.coloredTag() + "<dark_gray>]"));
         tab(49, Tab.SETTINGS, new ItemBuilder(Material.COMPARATOR), "<aqua>Einstellungen");
     }
 
@@ -204,7 +204,7 @@ public final class SocialMenu extends Menu {
             return;
         }
         int myRole = clan.role(player.getUniqueId());
-        set(4, new ItemBuilder(Material.YELLOW_BANNER).name("<gold>" + Text.escape(clan.name()) + " <dark_gray>[<yellow>" + clan.tag() + "<dark_gray>]")
+        set(4, new ItemBuilder(Material.YELLOW_BANNER).name("<gold>" + Text.escape(clan.name()) + " <dark_gray>[" + clan.coloredTag() + "<dark_gray>]")
                 .lore("<dark_gray>↪</dark_gray> <gray>Mitglieder: <white>" + clan.members().size() + "<dark_gray>/</dark_gray><white>" + plugin.configs().cfg().social.clanMax,
                         "<dark_gray>↪</dark_gray> <gray>Deine Rolle: <gold>" + ClanManager.roleName(myRole)).build());
         paged(clan.members(), m -> head(m).lore(
@@ -224,6 +224,18 @@ public final class SocialMenu extends Menu {
         }
         set(47, new ItemBuilder(Material.OAK_SIGN).name("<dark_gray>»</dark_gray> <yellow>Clan-Chat").lore("<dark_gray>↪</dark_gray> <white>/clan chat <Nachricht>").build(), e -> suggest("/clan chat "));
         if (myRole == ClanManager.LEADER) {
+            String next = de.crafterteam.lobbysystem.social.ClanColors.next(clan.color());
+            set(48, new ItemBuilder(Material.MAGENTA_DYE).name("<dark_gray>»</dark_gray> <light_purple>Clan-Farbe")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Aktuell: " + clan.coloredTag(),
+                            "<dark_gray>↪</dark_gray> <gray>Nächste: " + de.crafterteam.lobbysystem.social.ClanColors.colored(
+                                    de.crafterteam.lobbysystem.social.ClanColors.name(next), next),
+                            "", "<dark_gray>»</dark_gray> <gray>Klicke zum Wechseln · <white>/clan color <Farbe|#hex>").build(), e -> {
+                plugin.clans().color(player, de.crafterteam.lobbysystem.social.ClanColors.name(next));
+                click();
+                org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> reopen(Tab.CLAN), 10L);
+            });
+        }
+        if (myRole == ClanManager.LEADER) {
             set(51, new ItemBuilder(Material.BARRIER).name("<dark_gray>»</dark_gray> <red>Clan auflösen").lore("<dark_gray>↪</dark_gray> <red>Shift+Klick zum Bestätigen").build(), e -> {
                 if (!e.getClick().isShiftClick()) return;
                 player.closeInventory();
@@ -238,15 +250,24 @@ public final class SocialMenu extends Menu {
 
     private void settings() {
         PlayerData d = plugin.data().get(player);
-        toggle(20, Material.WRITABLE_BOOK, "Freundschaftsanfragen", d::friendRequests, d::friendRequests);
-        toggle(22, Material.CAKE, "Party-Einladungen", d::partyInvites, d::partyInvites);
-        toggle(24, Material.BELL, "Online-Benachrichtigungen", d::friendNotify, d::friendNotify);
+        Object[][] list = {
+                {19, Material.WRITABLE_BOOK, "Freundschaftsanfragen", "req", "Andere dürfen dir Anfragen schicken"},
+                {20, Material.CAKE, "Party-Einladungen", "party", "Auch von Nicht-Freunden"},
+                {21, Material.BELL, "Online-Benachrichtigungen", "notify", "Meldung, wenn Freunde online kommen"},
+                {22, Material.PAPER, "Nachrichten von allen", "msg", "Aus = nur Freunde dürfen dir /msg schreiben"},
+                {23, Material.ENDER_PEARL, "Nachspringen erlauben", "jump", "Freunde dürfen dir auf deinen Server folgen"},
+                {24, Material.COMPASS, "Server anzeigen", "server", "Freunde sehen, auf welchem Server du bist"},
+                {25, Material.WHITE_BANNER, "Clan-Einladungen", "clan", "Clans dürfen dich einladen"}};
+        for (Object[] o : list) {
+            String key = (String) o[3];
+            toggle((int) o[0], (Material) o[1], (String) o[2], () -> d.friendSetting(key), v -> d.friendSetting(key, v), (String) o[4]);
+        }
     }
 
-    private void toggle(int slot, Material mat, String name, BooleanSupplier get, Consumer<Boolean> setter) {
+    private void toggle(int slot, Material mat, String name, BooleanSupplier get, Consumer<Boolean> setter, String info) {
         boolean on = get.getAsBoolean();
         set(slot, new ItemBuilder(mat).name("<dark_gray>-●</dark_gray> <aqua>" + name)
-                .lore("<dark_gray>↪</dark_gray> " + (on ? "<green>Aktiviert" : "<red>Deaktiviert"), "", "<dark_gray>»</dark_gray> <gray>Klicke zum Umschalten")
+                .lore("<dark_gray>↪</dark_gray> " + (on ? "<green>Aktiviert" : "<red>Deaktiviert"), "<dark_gray>" + info, "", "<dark_gray>»</dark_gray> <gray>Klicke zum Umschalten")
                 .glow(on).build(), e -> {
             setter.accept(!get.getAsBoolean());
             plugin.data().save(plugin.data().get(player));

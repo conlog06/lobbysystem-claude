@@ -69,6 +69,7 @@ public final class LobbyPlaceholders extends PlaceholderExpansion {
             case "cookies" -> d == null ? "0" : de.crafterteam.lobbysystem.progression.CookieManager.format(d.cookies());
             case "rank" -> player == null ? "" : plugin.sidebar().rank(player).name;
             case "clan_tag" -> clan == null ? "" : clan.tag();
+            case "clan_color" -> clan == null ? "" : clan.color();
             case "clan_name" -> clan == null ? "" : clan.name();
             case "clan_members" -> clan == null ? "0" : Integer.toString(clan.members().size());
             case "friends_online" -> Integer.toString(friends[0]);

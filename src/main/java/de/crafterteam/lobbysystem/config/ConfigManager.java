@@ -168,6 +168,30 @@ public final class ConfigManager {
             config.migrations.add("ranks_shop_2_9");
             changed = true;
         }
+        if (!config.migrations.contains("clan_color_2_22")) {
+            if (" <dark_gray>[</dark_gray><yellow>#{tag}</yellow><dark_gray>]</dark_gray>".equals(config.social.clanSuffix))
+                config.social.clanSuffix = " <dark_gray>[</dark_gray>{tag}<dark_gray>]</dark_gray>";
+            config.migrations.add("clan_color_2_22");
+            changed = true;
+        }
+        if (!config.migrations.contains("mallaga_2_22")) {
+            // Mallaga-Rang direkt unter Owner einsortieren (alle darunter rutschen eins nach unten)
+            if (ranks.stream().noneMatch(r -> "lobbysystem.rank.mallaga".equalsIgnoreCase(r.permission) || "mallaga".equalsIgnoreCase(r.name))) {
+                int owner = ranks.stream().filter(r -> "lobbysystem.rank.owner".equalsIgnoreCase(r.permission) || "owner".equalsIgnoreCase(r.name))
+                        .mapToInt(r -> r.priority).findFirst().orElse(0);
+                for (Rank r : ranks) if (r.priority > owner && r.priority < 99) r.priority++;
+                Rank m = Rank.mallagaRank();
+                m.priority = owner + 1;
+                ranks.add(m);
+                ranks.sort((a, b) -> Integer.compare(a.priority, b.priority));
+                write("ranks.json", GSON.toJson(ranks));
+                plugin.getLogger().info("ranks.json: Rang Mallaga unter Owner ergänzt.");
+            }
+            for (String cmd : PluginConfig.mallagaSetupCommands())
+                if (!config.rankShop.setupCommands.contains(cmd)) config.rankShop.setupCommands.add(cmd);
+            config.migrations.add("mallaga_2_22");
+            changed = true;
+        }
         if (!config.migrations.contains("cookies_mode_2_21")) {
             // Cookies-Spielmodus: Navigator, NPC, Profil-Stats
             if (config.navigatorItems.stream().noneMatch(l -> l.toLowerCase().contains("cookies"))) {
@@ -458,21 +482,30 @@ public final class ConfigManager {
         static List<Rank> staffRanks() {
             List<Rank> l = new ArrayList<>();
             l.add(new Rank("Owner", "lobbysystem.rank.owner", 0, "<gradient:#ff416c:#ff4b2b>ᴏᴡɴᴇʀ</gradient> <dark_gray>•</dark_gray> ", "dark_red", "<gradient:#ff416c:#ff4b2b>Owner</gradient>"));
-            l.add(new Rank("Leitung", "lobbysystem.rank.leitung", 1, "<dark_red>ʟᴇɪᴛᴜɴɢ <dark_gray>•</dark_gray> ", "dark_red", "<dark_red>Leitung"));
-            l.add(new Rank("Admin", "lobbysystem.rank.admin", 2, "<red>ᴀᴅᴍɪɴ <dark_gray>•</dark_gray> ", "red", "<red>Admin"));
-            l.add(new Rank("Developer", "lobbysystem.rank.dev", 3, "<aqua>ᴅᴇᴠ <dark_gray>•</dark_gray> ", "aqua", "<aqua>Developer"));
-            l.add(new Rank("SrModerator", "lobbysystem.rank.srmod", 4, "<dark_green>ꜱʀ-ᴍᴏᴅ <dark_gray>•</dark_gray> ", "dark_green", "<dark_green>Sr. Moderator"));
-            l.add(new Rank("Moderator", "lobbysystem.rank.mod", 5, "<dark_green>ᴍᴏᴅ <dark_gray>•</dark_gray> ", "dark_green", "<dark_green>Moderator"));
-            l.add(new Rank("Supporter", "lobbysystem.rank.sup", 6, "<green>ꜱᴜᴘ <dark_gray>•</dark_gray> ", "green", "<green>Supporter"));
-            l.add(new Rank("Builder", "lobbysystem.rank.builder", 7, "<yellow>ʙᴜɪʟᴅᴇʀ <dark_gray>•</dark_gray> ", "yellow", "<yellow>Builder"));
-            l.add(new Rank("Content", "lobbysystem.rank.content", 8, "<dark_purple>ᴄᴏɴᴛᴇɴᴛ <dark_gray>•</dark_gray> ", "dark_purple", "<dark_purple>Content"));
-            l.add(new Rank("YouTuber", "lobbysystem.rank.youtuber", 9, "<red>ʏᴏᴜᴛᴜʙᴇʀ <dark_gray>•</dark_gray> ", "red", "<red>YouTuber"));
+            l.add(mallagaRank());
+            l.add(new Rank("Leitung", "lobbysystem.rank.leitung", 2, "<dark_red>ʟᴇɪᴛᴜɴɢ <dark_gray>•</dark_gray> ", "dark_red", "<dark_red>Leitung"));
+            l.add(new Rank("Admin", "lobbysystem.rank.admin", 3, "<red>ᴀᴅᴍɪɴ <dark_gray>•</dark_gray> ", "red", "<red>Admin"));
+            l.add(new Rank("Developer", "lobbysystem.rank.dev", 4, "<aqua>ᴅᴇᴠ <dark_gray>•</dark_gray> ", "aqua", "<aqua>Developer"));
+            l.add(new Rank("SrModerator", "lobbysystem.rank.srmod", 5, "<dark_green>ꜱʀ-ᴍᴏᴅ <dark_gray>•</dark_gray> ", "dark_green", "<dark_green>Sr. Moderator"));
+            l.add(new Rank("Moderator", "lobbysystem.rank.mod", 6, "<dark_green>ᴍᴏᴅ <dark_gray>•</dark_gray> ", "dark_green", "<dark_green>Moderator"));
+            l.add(new Rank("Supporter", "lobbysystem.rank.sup", 7, "<green>ꜱᴜᴘ <dark_gray>•</dark_gray> ", "green", "<green>Supporter"));
+            l.add(new Rank("Builder", "lobbysystem.rank.builder", 8, "<yellow>ʙᴜɪʟᴅᴇʀ <dark_gray>•</dark_gray> ", "yellow", "<yellow>Builder"));
+            l.add(new Rank("Content", "lobbysystem.rank.content", 9, "<dark_purple>ᴄᴏɴᴛᴇɴᴛ <dark_gray>•</dark_gray> ", "dark_purple", "<dark_purple>Content"));
+            l.add(new Rank("YouTuber", "lobbysystem.rank.youtuber", 10, "<red>ʏᴏᴜᴛᴜʙᴇʀ <dark_gray>•</dark_gray> ", "red", "<red>YouTuber"));
             return l;
+        }
+
+        /** Mallaga – direkt unter Owner, Badge mit Verlauf Türkis → Blau */
+        static Rank mallagaRank() {
+            Rank r = new Rank("Mallaga", "lobbysystem.rank.mallaga", 1, "<gradient:#00c6ff:#0072ff><b>ᴍᴀʟʟᴀɢᴀ</b></gradient> <dark_gray>•</dark_gray> ",
+                    "aqua", "<gradient:#00c6ff:#0072ff>Mallaga</gradient>");
+            r.badge = "mallaga";
+            return r;
         }
 
         /** Der Kek-Rang – freischaltbar im Cookie Clicker */
         static Rank kekRank() {
-            Rank r = new Rank("Kek", KEK_PERMISSION, 10, "<gradient:#c79081:#ffd27f><b>ᴋᴇᴋ</b></gradient> <dark_gray>•</dark_gray> ", "gold",
+            Rank r = new Rank("Kek", KEK_PERMISSION, 11, "<gradient:#c79081:#ffd27f><b>ᴋᴇᴋ</b></gradient> <dark_gray>•</dark_gray> ", "gold",
                     "<gradient:#c79081:#ffd27f><b>Kek</b></gradient>");
             r.badge = "kek";
             return r;
@@ -486,11 +519,11 @@ public final class ConfigManager {
 
         static List<Rank> shopRanks() {
             List<Rank> l = new ArrayList<>();
-            l.add(new Rank("Legende", "lobbysystem.rank.legende", 11, "<gradient:#f9d423:#ff4e50>ʟᴇɢᴇɴᴅᴇ</gradient> <dark_gray>•</dark_gray> ", "gold", "<gradient:#f9d423:#ff4e50>Legende</gradient>"));
-            l.add(new Rank("Elite", "lobbysystem.rank.elite", 12, "<light_purple>ᴇʟɪᴛᴇ <dark_gray>•</dark_gray> ", "light_purple", "<light_purple>Elite"));
-            l.add(new Rank("Premium+", "lobbysystem.rank.premiumplus", 13, "<gold>ᴘʀᴇᴍɪᴜᴍ+ <dark_gray>•</dark_gray> ", "gold", "<gold>Premium+"));
-            l.add(new Rank("Premium", "lobbysystem.rank.premium", 14, "<gold>ᴘʀᴇᴍɪᴜᴍ <dark_gray>•</dark_gray> ", "gold", "<gold>Premium"));
-            l.add(new Rank("VIP", "lobbysystem.rank.vip", 15, "<green>ᴠɪᴘ <dark_gray>•</dark_gray> ", "green", "<green>VIP"));
+            l.add(new Rank("Legende", "lobbysystem.rank.legende", 12, "<gradient:#f9d423:#ff4e50>ʟᴇɢᴇɴᴅᴇ</gradient> <dark_gray>•</dark_gray> ", "gold", "<gradient:#f9d423:#ff4e50>Legende</gradient>"));
+            l.add(new Rank("Elite", "lobbysystem.rank.elite", 13, "<light_purple>ᴇʟɪᴛᴇ <dark_gray>•</dark_gray> ", "light_purple", "<light_purple>Elite"));
+            l.add(new Rank("Premium+", "lobbysystem.rank.premiumplus", 14, "<gold>ᴘʀᴇᴍɪᴜᴍ+ <dark_gray>•</dark_gray> ", "gold", "<gold>Premium+"));
+            l.add(new Rank("Premium", "lobbysystem.rank.premium", 15, "<gold>ᴘʀᴇᴍɪᴜᴍ <dark_gray>•</dark_gray> ", "gold", "<gold>Premium"));
+            l.add(new Rank("VIP", "lobbysystem.rank.vip", 16, "<green>ᴠɪᴘ <dark_gray>•</dark_gray> ", "green", "<green>VIP"));
             return l;
         }
 

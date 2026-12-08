@@ -35,9 +35,14 @@ public final class ClanManager {
     private final LobbySystem plugin;
     private final Map<UUID, Clan> cache = new ConcurrentHashMap<>();
 
-    public record Clan(String id, String name, String tag, UUID owner, Map<UUID, Integer> roles, List<Profile> members) {
+    public record Clan(String id, String name, String tag, UUID owner, Map<UUID, Integer> roles, List<Profile> members, String color) {
         public int role(UUID uuid) {
             return roles.getOrDefault(uuid, -1);
+        }
+
+        /** Tag in Clan-Farbe (MiniMessage) */
+        public String coloredTag() {
+            return ClanColors.colored(tag, color);
         }
     }
 
@@ -122,10 +127,10 @@ public final class ClanManager {
     }
 
     static Clan load(Connection con, String column, String value) throws SQLException {
-        String id, name, tag;
+        String id, name, tag, color;
         UUID owner;
         String where = column.equals("id") ? "id = ?" : "lower(" + column + ") = lower(?)";
-        try (PreparedStatement ps = con.prepareStatement("select id, name, tag, owner from ls_clans where " + where)) {
+        try (PreparedStatement ps = con.prepareStatement("select id, name, tag, owner, color from ls_clans where " + where)) {
             ps.setString(1, value);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return null;
@@ -133,6 +138,7 @@ public final class ClanManager {
                 name = rs.getString("name");
                 tag = rs.getString("tag");
                 owner = UUID.fromString(rs.getString("owner"));
+                color = ClanColors.safe(rs.getString("color"));
             }
         }
         Map<UUID, Integer> roles = new LinkedHashMap<>();
@@ -146,7 +152,7 @@ public final class ClanManager {
         List<Profile> members = new ArrayList<>();
         for (UUID u : roles.keySet()) if (profiles.containsKey(u)) members.add(profiles.get(u));
         members.sort(Comparator.comparing((Profile pr) -> -roles.get(pr.uuid())).thenComparing(pr -> !pr.online()));
-        return new Clan(id, name, tag, owner, roles, members);
+        return new Clan(id, name, tag, owner, roles, members, color);
     }
 
     private void broadcast(Clan clan, Component message) {
@@ -197,6 +203,23 @@ public final class ClanManager {
         });
     }
 
+    /** /clan color <Farbe> – nur Leader. Hex-Farben mit lobbysystem.clan.hexcolor. */
+    public void color(Player p, String input) {
+        if (plugin.proxy().forward(p, "clan", "clan", "color " + input)) return;
+        String color = ClanColors.parse(input, c().has(p, "clan_hexcolor"));
+        if (color == null) {
+            msg(p, "clan_color_invalid", "colors", String.join(", ", ClanColors.COLORS.keySet()));
+            return;
+        }
+        withClan(p, LEADER, clan -> db(con -> {
+            exec(con, "update ls_clans set color = ? where id = ?", color, clan.id());
+            return null;
+        }).thenRun(() -> {
+            msg(p, "clan_color_set", "tag", ClanColors.colored(clan.tag(), color));
+            for (UUID u : clan.roles().keySet()) refresh(u);
+        }));
+    }
+
     public void invite(Player p, String name) {
         if (plugin.proxy().forward(p, "clan", "clan", "invite " + name)) return;
         withClan(p, MODERATOR, clan -> plugin.data().lookup(name).thenAccept(opt -> {
@@ -205,6 +228,10 @@ public final class ClanManager {
                 return;
             }
             Profile t = opt.get();
+            if (!t.setting("clan")) {
+                msg(p, "clan_invites_disabled", "name", t.name());
+                return;
+            }
             db(con -> {
                 if (clan.members().size() >= s().clanMax) {
                     msg(p, "clan_full", "max", Integer.toString(s().clanMax));
