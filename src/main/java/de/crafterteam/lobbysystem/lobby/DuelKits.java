@@ -78,6 +78,35 @@ public final class DuelKits implements Listener {
 
     public DuelKits(LobbySystem plugin) {
         this.plugin = plugin;
+        // Hinweis in der Actionbar, solange man in der Kit-Schmiede ist
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (UUID id : editing.keySet()) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && p.getOpenInventory().getTopInventory().getType() == InventoryType.CRAFTING)
+                    p.sendActionBar(Text.parse("<yellow>F</yellow> <gray>/ <gold>Truhe</gold> <gray>= Items <dark_gray>·</dark_gray> "
+                            + "<light_purple>Endertruhe</light_purple> <gray>= Verzaubern <dark_gray>·</dark_gray> <green>/duel kit save"));
+            }
+        }, 40L, 40L);
+    }
+
+    /** Deutsche Namen der Verzauberungen */
+    private static final Map<String, String> ENCH_NAMES = Map.ofEntries(
+            Map.entry("sharpness", "Schärfe"), Map.entry("smite", "Bann"), Map.entry("bane_of_arthropods", "Nemesis der Gliederfüßer"),
+            Map.entry("knockback", "Rückstoß"), Map.entry("fire_aspect", "Verbrennung"), Map.entry("sweeping_edge", "Schwungkraft"),
+            Map.entry("protection", "Schutz"), Map.entry("projectile_protection", "Schusssicher"), Map.entry("fire_protection", "Feuerschutz"),
+            Map.entry("blast_protection", "Explosionsschutz"), Map.entry("feather_falling", "Federfall"), Map.entry("thorns", "Dornen"),
+            Map.entry("unbreaking", "Haltbarkeit"), Map.entry("power", "Stärke"), Map.entry("punch", "Schlag"), Map.entry("flame", "Flamme"),
+            Map.entry("infinity", "Unendlichkeit"), Map.entry("quick_charge", "Schnellladen"), Map.entry("piercing", "Durchschuss"),
+            Map.entry("multishot", "Mehrfachschuss"), Map.entry("impaling", "Harpune"), Map.entry("loyalty", "Treue"),
+            Map.entry("channeling", "Entladung"), Map.entry("riptide", "Sog"), Map.entry("density", "Dichte"), Map.entry("breach", "Bresche"),
+            Map.entry("wind_burst", "Windstoß"), Map.entry("swift_sneak", "Huschen"), Map.entry("depth_strider", "Wasserläufer"),
+            Map.entry("lunge", "Ausfall"), Map.entry("mending", "Reparatur"));
+
+    private static String enchName(String key) {
+        String n = ENCH_NAMES.get(key);
+        if (n != null) return n;
+        n = key.replace('_', ' ');
+        return Character.toUpperCase(n.charAt(0)) + n.substring(1);
     }
 
     private PluginConfig.Duels cfg() {
@@ -499,9 +528,21 @@ public final class DuelKits implements Listener {
                 lore.add("<dark_gray>»</dark_gray> <yellow>Linksklick: Bearbeiten");
                 lore.add("<dark_gray>»</dark_gray> <gold>Shift-Linksklick: Umbenennen");
                 lore.add("<dark_gray>»</dark_gray> <red>Shift-Rechtsklick: Löschen");
+                lore.add("<dark_gray>»</dark_gray> <gray>Taste Q: In freien Platz kopieren");
                 set(at, new ItemBuilder(icon(s.items())).name("<white>" + Text.escape(s.name()) + " <dark_gray>#" + slot).lore(lore)
                         .glow(slot == act).hideFlags().build(), e -> {
                     click();
+                    if (e.getClick() == org.bukkit.event.inventory.ClickType.DROP || e.getClick() == org.bukkit.event.inventory.ClickType.CONTROL_DROP) {
+                        int free = -1;
+                        for (int i = 1; i <= maxSlots(player); i++) if (!slots(player.getUniqueId()).containsKey(i)) { free = i; break; }
+                        if (free < 0) {
+                            deny();
+                            return;
+                        }
+                        store(player.getUniqueId(), free, new Saved(s.name() + " (Kopie)", s.items().clone()));
+                        refresh();
+                        return;
+                    }
                     if (e.getClick().isShiftClick() && e.getClick().isRightClick()) {
                         delete(player.getUniqueId(), slot);
                         plugin.configs().send(player, "duel_kit_deleted", "name", Text.escape(s.name()));
@@ -655,7 +696,7 @@ public final class DuelKits implements Listener {
 
         static Category of(Material m) {
             String n = m.name();
-            if (n.endsWith("_SWORD") || n.endsWith("_AXE") || m == Material.TRIDENT || m == Material.MACE) return WEAPONS;
+            if (n.endsWith("_SWORD") || n.endsWith("_AXE") || n.endsWith("_SPEAR") || m == Material.TRIDENT || m == Material.MACE) return WEAPONS;
             if (n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS") || m == Material.SHIELD) return ARMOR;
             if (m == Material.BOW || m == Material.CROSSBOW || n.contains("ARROW") || m == Material.SNOWBALL || m == Material.EGG
                     || m == Material.FISHING_ROD || m == Material.WIND_CHARGE) return RANGED;
@@ -670,6 +711,7 @@ public final class DuelKits implements Listener {
         String n = m.name();
         if (n.startsWith("WOODEN") || n.startsWith("LEATHER")) return 0;
         if (n.startsWith("STONE") || n.startsWith("CHAINMAIL")) return 1;
+        if (n.startsWith("COPPER")) return 2;
         if (n.startsWith("GOLDEN") && !n.contains("APPLE") && !n.contains("CARROT")) return 2;
         if (n.startsWith("IRON")) return 3;
         if (n.startsWith("DIAMOND")) return 4;
@@ -751,6 +793,11 @@ public final class DuelKits implements Listener {
                 click();
                 new PresetMenu(player).open();
             });
+            set(49, new ItemBuilder(Material.COMPARATOR).name("<aqua>Inventar sortieren")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Rüstung anziehen, Waffen nach vorne").build(), e -> {
+                click();
+                sort(player);
+            });
             set(50, new ItemBuilder(Material.CHEST).name("<aqua>Meine Kits").build(), e -> {
                 click();
                 new SlotsMenu(player).open();
@@ -830,6 +877,7 @@ public final class DuelKits implements Listener {
 
     private final class EnchantMenu extends Menu {
         private final int invSlot;
+        private int page;
 
         EnchantMenu(Player player, int invSlot) {
             super(DuelKits.this.plugin, player);
@@ -845,31 +893,74 @@ public final class DuelKits implements Listener {
                 return;
             }
             set(4, new ItemBuilder(it.clone()).build());
-            int row = 1;
+            List<Enchantment> list = new ArrayList<>();
             for (String key : ed().maxEnchant.keySet()) {
                 Enchantment e = ench(key);
-                if (e == null || maxLevel(e) <= 0 || !e.canEnchantItem(new ItemStack(it.getType()))) continue;
-                if (row > 4) break;
+                if (e != null && maxLevel(e) > 0 && e.canEnchantItem(new ItemStack(it.getType()))) list.add(e);
+            }
+            int pages = Math.max(1, (list.size() + 3) / 4);
+            page = Math.max(0, Math.min(page, pages - 1));
+            for (int i = 0; i < 4; i++) {
+                int idx = page * 4 + i;
+                if (idx >= list.size()) break;
+                Enchantment e = list.get(idx);
+                int row = i + 1;
                 int cur = it.getEnchantmentLevel(e);
-                String name = key.replace('_', ' ');
-                name = Character.toUpperCase(name.charAt(0)) + name.substring(1);
-                set(row * 9 + 1, new ItemBuilder(Material.ENCHANTED_BOOK).name("<light_purple>" + name)
-                        .lore("<dark_gray>↪</dark_gray> <gray>Aktuell: " + (cur > 0 ? "<white>" + cur : "<dark_gray>—"),
-                                "<dark_gray>↪</dark_gray> <gray>Maximal: <white>" + maxLevel(e)).build());
-                for (int lvl = 1; lvl <= Math.min(5, maxLevel(e)); lvl++) {
+                String name = enchName(e.getKey().getKey());
+                List<String> conflicts = new ArrayList<>();
+                for (Enchantment other : it.getEnchantments().keySet())
+                    if (!other.equals(e) && other.conflictsWith(e)) conflicts.add(enchName(other.getKey().getKey()));
+                List<String> lore = new ArrayList<>();
+                lore.add("<dark_gray>↪</dark_gray> <gray>Aktuell: " + (cur > 0 ? "<white>" + roman(cur) : "<dark_gray>—"));
+                lore.add("<dark_gray>↪</dark_gray> <gray>Maximal: <white>" + roman(maxLevel(e)));
+                if (!conflicts.isEmpty()) lore.add("<dark_gray>↪</dark_gray> <red>Ersetzt: " + String.join(", ", conflicts));
+                set(row * 9 + 1, new ItemBuilder(Material.ENCHANTED_BOOK).name("<light_purple>" + name).lore(lore).build());
+                for (int lvl = 1; lvl <= Math.min(6, maxLevel(e)); lvl++) {
                     int l = lvl;
                     boolean on = cur == lvl;
                     set(row * 9 + 1 + lvl, new ItemBuilder(on ? Material.LIME_STAINED_GLASS_PANE : Material.PURPLE_STAINED_GLASS_PANE)
-                            .name((on ? "<green>✔ " : "<light_purple>") + name + " " + roman(lvl)).build(), ev -> {
-                        apply(e, l);
-                    });
+                            .name((on ? "<green>✔ " : "<light_purple>") + name + " " + roman(lvl)).build(), ev -> apply(e, l));
                 }
-                set(row * 9 + 8, new ItemBuilder(Material.RED_STAINED_GLASS_PANE).name("<red>Entfernen").build(), ev -> apply(e, 0));
-                row++;
+                set(row * 9 + 8, new ItemBuilder(Material.RED_STAINED_GLASS_PANE).name("<red>" + name + " entfernen").build(), ev -> apply(e, 0));
             }
-            set(49, new ItemBuilder(Material.ARROW).name("<gray>Anderes Item").build(), e -> {
+            if (list.isEmpty()) set(22, new ItemBuilder(Material.BARRIER).name("<red>Keine Verzauberungen für dieses Item").build());
+            if (page > 0) set(45, new ItemBuilder(Material.ARROW).name("<yellow>« Vorherige Seite").build(), e -> {
+                click();
+                page--;
+                refresh();
+            });
+            if (page < pages - 1) set(53, new ItemBuilder(Material.ARROW).name("<yellow>Nächste Seite »").build(), e -> {
+                click();
+                page++;
+                refresh();
+            });
+            set(48, new ItemBuilder(Material.EXPERIENCE_BOTTLE).name("<gold>Alles auf Maximum")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Jede passende Verzauberung auf die höchste Stufe", "<dark_gray>↪</dark_gray> <gray>(bei Konflikten gewinnt die erste)").build(), e -> {
+                for (Enchantment en : list) {
+                    ItemStack cur = player.getInventory().getItem(invSlot);
+                    if (cur == null) break;
+                    boolean conflict = cur.getEnchantments().keySet().stream().anyMatch(o -> !o.equals(en) && o.conflictsWith(en));
+                    if (!conflict) {
+                        ItemStack copy = cur.clone();
+                        copy.addUnsafeEnchantment(en, maxLevel(en));
+                        player.getInventory().setItem(invSlot, copy);
+                    }
+                }
+                player.playSound(player.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.6f, 1.2f);
+                refresh();
+            });
+            set(49, new ItemBuilder(Material.BOOK).name("<gray>Anderes Item").build(), e -> {
                 click();
                 new EnchantPickMenu(player).open();
+            });
+            set(50, new ItemBuilder(Material.GRINDSTONE).name("<red>Alle Verzauberungen entfernen").build(), e -> {
+                ItemStack cur = player.getInventory().getItem(invSlot);
+                if (cur == null) return;
+                ItemStack copy = cur.clone();
+                for (Enchantment en : new ArrayList<>(copy.getEnchantments().keySet())) copy.removeEnchantment(en);
+                player.getInventory().setItem(invSlot, copy);
+                player.playSound(player.getLocation(), Sound.BLOCK_GRINDSTONE_USE, 0.6f, 1.2f);
+                refresh();
             });
             fill(Material.GRAY_STAINED_GLASS_PANE);
         }
@@ -897,6 +988,7 @@ public final class DuelKits implements Listener {
             case 3 -> "III";
             case 4 -> "IV";
             case 5 -> "V";
+            case 6 -> "VI";
             default -> Integer.toString(n);
         };
     }
@@ -907,8 +999,18 @@ public final class DuelKits implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         Player p = event.getPlayer();
         if (!editing(p)) return;
+        if (event.getHand() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) {
+            event.setCancelled(true);
+            return;
+        }
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null) {
             Material t = event.getClickedBlock().getType();
+            if (t == Material.CHEST || t == Material.ENDER_CHEST) {
+                event.setCancelled(true);
+                if (t == Material.CHEST) openItems(p);
+                else openEnchant(p);
+                return;
+            }
             if (t == Material.ANVIL || t == Material.CHIPPED_ANVIL || t == Material.DAMAGED_ANVIL || t == Material.ENCHANTING_TABLE) {
                 event.setUseInteractedBlock(org.bukkit.event.Event.Result.ALLOW);
                 return;
@@ -916,8 +1018,47 @@ public final class DuelKits implements Listener {
         }
         if (event.getAction() == Action.RIGHT_CLICK_AIR || event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             event.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
-            if (p.isSneaking()) openItems(p);
+            if (p.isSneaking() || p.getInventory().getItemInMainHand().getType().isAir()) {
+                event.setCancelled(true);
+                Bukkit.getScheduler().runTask(plugin, () -> openItems(p));
+            }
         }
+    }
+
+    /** Taste F (Hände tauschen) öffnet ebenfalls die Item-Auswahl */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent event) {
+        if (!editing(event.getPlayer())) return;
+        event.setCancelled(true);
+        openItems(event.getPlayer());
+    }
+
+    /** Inventar sortieren: Rüstung anziehen, dann Waffen → Fernkampf → Essen → Tränke → Rest */
+    public void sort(Player p) {
+        PlayerInventory inv = p.getInventory();
+        List<ItemStack> items = new ArrayList<>();
+        for (int i = 0; i < 36; i++) {
+            ItemStack it = inv.getItem(i);
+            if (it != null && !it.getType().isAir()) items.add(it);
+            inv.setItem(i, null);
+        }
+        List<ItemStack> rest = new ArrayList<>();
+        for (ItemStack it : items) {
+            String n = it.getType().name();
+            if (n.endsWith("_HELMET") && inv.getHelmet() == null) inv.setHelmet(it);
+            else if (n.endsWith("_CHESTPLATE") && inv.getChestplate() == null) inv.setChestplate(it);
+            else if (n.endsWith("_LEGGINGS") && inv.getLeggings() == null) inv.setLeggings(it);
+            else if (n.endsWith("_BOOTS") && inv.getBoots() == null) inv.setBoots(it);
+            else if (it.getType() == Material.SHIELD && inv.getItemInOffHand().getType().isAir()) inv.setItemInOffHand(it);
+            else rest.add(it);
+        }
+        rest.sort((a, b) -> {
+            int c = Integer.compare(Category.of(a.getType()).ordinal(), Category.of(b.getType()).ordinal());
+            if (c == 0) c = Integer.compare(tier(b.getType()), tier(a.getType()));
+            return c != 0 ? c : a.getType().name().compareTo(b.getType().name());
+        });
+        for (ItemStack it : rest) inv.addItem(it);
+        p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_GENERIC, 0.6f, 1.2f);
     }
 
     @EventHandler(ignoreCancelled = true)

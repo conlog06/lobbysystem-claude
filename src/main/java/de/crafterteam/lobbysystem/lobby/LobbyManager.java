@@ -81,6 +81,7 @@ public final class LobbyManager {
         PlayerData data = plugin.data().get(player);
         if (data.firstJoin()) {
             data.firstJoin(false);
+            if (plugin.tutorial() != null) plugin.tutorial().firstJoin(player);
             if (j.firstJoinCoins > 0) plugin.coins().change(player.getUniqueId(), j.firstJoinCoins, "first_join");
             if (j.firstJoinBroadcast != null && !j.firstJoinBroadcast.isBlank()) {
                 String name = player.getName();
@@ -108,6 +109,7 @@ public final class LobbyManager {
         if (!plugin.lobbyMode()) return;
         if (isBuilding(player)) return;
         if (plugin.combat() != null && plugin.combat().kits().editing(player)) return;
+        if (plugin.tutorial() != null && plugin.tutorial().active(player)) return;
         if (plugin.combat() != null && plugin.combat().inDuel(player)) return; // Duell-Kit nicht überschreiben
         PlayerData data = plugin.data().get(player);
         PlayerInventory inv = player.getInventory();
@@ -119,10 +121,14 @@ public final class LobbyManager {
                 "lose", Integer.toString(data.lose()),
                 "coins", Text.formatNumber(data.coins()),
                 "pvp_state", plugin.combat() != null && plugin.combat().inPvp(player) ? "<green>ᴀɴ" : "<red>ᴀᴜꜱ");
+        boolean inPvp = plugin.combat() != null && plugin.combat().inPvp(player);
         for (Map.Entry<String, PluginConfig.HotbarItem> e : c().cfg().hotbar.entrySet()) {
             PluginConfig.HotbarItem h = e.getValue();
-            if (!h.enabled || h.slot < 0 || h.slot > 8) continue;
             String id = e.getKey();
+            // PvP-Schwert nur, solange PvP an ist (Einschalten über Minispiele) – dann immer, auch wenn in der Hotbar deaktiviert
+            boolean forced = id.equals("pvp") && inPvp;
+            if ((!h.enabled && !forced) || h.slot < 0 || h.slot > 8) continue;
+            if (id.equals("pvp") && !inPvp && c().cfg().hotbarPvpOnlyActive) continue;
             if (id.equals("silentlobby") && !c().has(player, "silentlobby")) continue;
             if (id.equals("gadget")) {
                 ItemStack gadget = plugin.cosmetics().gadgetItem(player);
@@ -130,6 +136,7 @@ public final class LobbyManager {
                     inv.setItem(h.slot, gadget);
                     continue;
                 }
+                if (c().cfg().hotbarHideEmptyGadget) continue;   // kein Gadget gewählt → Slot frei lassen
             }
             ItemBuilder b = new ItemBuilder(ItemBuilder.material(h.material, Material.STONE))
                     .name(h.name, ph).lore(h.lore, ph).tag(id).hideFlags().icon(player, h.icon);

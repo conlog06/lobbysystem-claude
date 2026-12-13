@@ -86,7 +86,10 @@ public final class DuelArenaGenerator {
                 World w = world();
                 if (w != null) {
                     w.getChunkAt(FORGE_X >> 4, FORGE_Z >> 4).load(true);
-                    if (w.getBlockAt(FORGE_X, Y, FORGE_Z).getType().isAir()) buildForge();
+                    w.getChunkAt((FORGE_X - 1) >> 4, (FORGE_Z - 4) >> 4).load(true);
+                    // fehlender Boden oder ältere Version ohne Item-Truhe → neu bauen
+                    if (w.getBlockAt(FORGE_X, Y, FORGE_Z).getType().isAir()
+                            || w.getBlockAt(FORGE_X - 1, Y + 1, FORGE_Z - 4).getType() != Material.CHEST) buildForge();
                 }
             }
         }
@@ -141,6 +144,9 @@ public final class DuelArenaGenerator {
         int sz = cz - 4;
         w.getBlockAt(cx - 3, Y + 1, sz).setType(Material.ANVIL, false);
         w.getBlockAt(cx + 3, Y + 1, sz).setType(Material.ENCHANTING_TABLE, false);
+        // Item-Truhe & Verzauberungs-Endertruhe zwischen Amboss und Zaubertisch
+        setFacing(w.getBlockAt(cx - 1, Y + 1, sz), Material.CHEST);
+        setFacing(w.getBlockAt(cx + 1, Y + 1, sz), Material.ENDER_CHEST);
         // Bücherregale hinter dem Zaubertisch (Abstand 1 Block → volle Stärke)
         for (int x = 1; x <= 5; x++) {
             for (int y = 1; y <= 2; y++) w.getBlockAt(cx + x, Y + y, sz - 2).setType(Material.BOOKSHELF, false);
@@ -169,15 +175,25 @@ public final class DuelArenaGenerator {
         for (var e : w.getNearbyEntities(new Location(w, cx, Y + 3, sz), 12, 6, 12)) {
             if (e.getPersistentDataContainer().has(FORGE_TAG)) e.remove();
         }
-        spawnLabel(w, new Location(w, cx + 0.5, Y + 3.3, sz + 0.5),
-                "<gradient:#f7971e:#ffd200><b>ᴋɪᴛ-ꜱᴄʜᴍɪᴇᴅᴇ</b></gradient><newline><gray>Amboss & Zaubertisch benutzen<newline><gray>Sneak + Rechtsklick: <yellow>Items & Verzaubern");
+        spawnLabel(w, new Location(w, cx + 0.5, Y + 3.6, sz + 0.5),
+                "<gradient:#f7971e:#ffd200><b>ᴋɪᴛ-ꜱᴄʜᴍɪᴇᴅᴇ</b></gradient><newline><gray>Truhe oder <yellow>F</yellow><gray>: Items holen<newline><gray>Endertruhe: Verzaubern <dark_gray>·</dark_gray> <green>/duel kit save");
         spawnLabel(w, new Location(w, cx - 2.5, Y + 2.4, sz + 0.5), "<white>Amboss");
+        spawnLabel(w, new Location(w, cx - 0.5, Y + 2.2, sz + 0.5), "<gold>Items <gray>(F)");
+        spawnLabel(w, new Location(w, cx + 1.5, Y + 2.2, sz + 0.5), "<light_purple>Verzaubern");
         spawnLabel(w, new Location(w, cx + 3.5, Y + 2.4, sz + 0.5), "<light_purple>Zaubertisch");
 
         Location center = new Location(w, cx + 0.5, Y + 1, cz + 2.5, 180f, 0f);
         plugin.configs().locations().kitEditor = SLoc.of(center);
         plugin.configs().saveLocations();
         return center;
+    }
+
+    private static void setFacing(Block b, Material m) {
+        b.setType(m, false);
+        if (b.getBlockData() instanceof org.bukkit.block.data.Directional d) {
+            d.setFacing(BlockFace.SOUTH);
+            b.setBlockData(d, false);
+        }
     }
 
     private void spawnLabel(World w, Location l, String text) {

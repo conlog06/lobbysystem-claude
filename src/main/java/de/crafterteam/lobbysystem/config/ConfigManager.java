@@ -168,6 +168,21 @@ public final class ConfigManager {
             config.migrations.add("ranks_shop_2_9");
             changed = true;
         }
+        if (!config.migrations.contains("kit_items_2_26")) {
+            java.util.Set<String> have = new java.util.HashSet<>();
+            for (String s : config.duels.editor.allowedItems) have.add(s.split(":")[0].toUpperCase(java.util.Locale.ROOT));
+            for (String s : PluginConfig.defaultAllowedItems())
+                if (have.add(s.split(":")[0].toUpperCase(java.util.Locale.ROOT))) config.duels.editor.allowedItems.add(s);
+            var me = config.duels.editor.maxEnchant;
+            me.putIfAbsent("density", 3);
+            me.putIfAbsent("breach", 2);
+            me.putIfAbsent("wind_burst", 1);
+            me.putIfAbsent("channeling", 1);
+            me.putIfAbsent("swift_sneak", 2);
+            me.putIfAbsent("lunge", 2);
+            config.migrations.add("kit_items_2_26");
+            changed = true;
+        }
         if (!config.migrations.contains("kit_items_2_24")) {
             // neue Items (Netherite, Dreizack, Tränke, Enderperlen …) zur Erlaubt-Liste hinzufügen, eigene Einträge bleiben
             java.util.Set<String> have = new java.util.HashSet<>();
@@ -292,6 +307,25 @@ public final class ConfigManager {
             }
             config.migrations.add("hotbar_cleanup_2_7");
             plugin.getLogger().info("Hotbar aufgeräumt (Silent-Lobby, Lobby-Switcher & Lotterie jetzt in den Menüs).");
+            changed = true;
+        }
+        if (!config.migrations.contains("hotbar_2_26")) {
+            // Hotbar luftiger: 0 Navigator · 1 Minispiele · 4 Gadget/PvP-Schwert · 6 Freunde · 7 Extras · 8 Profil
+            // Sichtbarkeit → Profil-Menü, PvP an/aus → Minispiele-Menü
+            String[][] layout = {{"navigator", "0"}, {"minigames", "1"}, {"gadget", "4"}, {"pvp", "4"}, {"friends", "6"}, {"extras", "7"}, {"profile", "8"}};
+            for (String[] l : layout) {
+                PluginConfig.HotbarItem h = config.hotbar.get(l[0]);
+                if (h != null) h.slot = Integer.parseInt(l[1]);
+            }
+            PluginConfig.HotbarItem vis = config.hotbar.get("visibility");
+            if (vis != null) vis.enabled = false;
+            PluginConfig.HotbarItem fr = config.hotbar.get("friends");
+            if (fr != null && "PLAYER_HEAD".equals(fr.material)) {
+                fr.material = "TOTEM_OF_UNDYING";
+                fr.icon = "friends";
+            }
+            config.migrations.add("hotbar_2_26");
+            plugin.getLogger().info("Hotbar neu sortiert (Sichtbarkeit jetzt im Profil, PvP im Minispiele-Menü).");
             changed = true;
         }
         if (changed) write("config.json", GSON.toJson(config));

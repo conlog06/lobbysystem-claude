@@ -139,6 +139,9 @@ commands:
   emote:
     description: Emotes abspielen
     aliases: [emotes]
+  tutorial:
+    description: Lobby-Tour
+    aliases: [hilfe, tour]
   profil:
     description: Profil eines Spielers ansehen
     aliases: [profile]

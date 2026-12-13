@@ -58,10 +58,34 @@ public final class AutoUpdater {
 
     public void start() {
         if (!cfg().enabled) return;
+        if (cfg().renameJars) renameJars();
         long period = Math.max(10, cfg().checkMinutes) * 60L * 20L;
         Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> check(null), 20L * 60, period);
         // jede Minute: leer + Update wartet → Neustart
         Bukkit.getScheduler().runTaskTimer(plugin, this::restartIfEmpty, 20L * 90, 20L * 60);
+    }
+
+    /**
+     * JAR-Dateien nach der installierten Version benennen (z. B. LobbySystem-2.25.0.jar → LobbySystem-2.26.0.jar,
+     * nachdem Paper das Update aus plugins/update eingespielt hat). Unter Linux kann eine geladene JAR umbenannt werden.
+     */
+    private void renameJars() {
+        for (PluginConfig.UpdateSource src : cfg().plugins) {
+            Plugin target = Bukkit.getPluginManager().getPlugin(src.plugin);
+            if (target == null) continue;
+            File jar = jarOf(target);
+            if (jar == null) continue;
+            String want = src.assetPrefix + target.getPluginMeta().getVersion() + ".jar";
+            if (jar.getName().equals(want) || !jar.getName().startsWith(src.assetPrefix)) continue;
+            Path dest = jar.toPath().resolveSibling(want);
+            if (Files.exists(dest)) continue;
+            try {
+                Files.move(jar.toPath(), dest);
+                plugin.getLogger().info("Umbenannt: " + jar.getName() + " → " + want);
+            } catch (IOException e) {
+                plugin.getLogger().fine("Konnte " + jar.getName() + " nicht umbenennen: " + e.getMessage());
+            }
+        }
     }
 
     // ---------------------------------------------------------------- Prüfen & Laden
@@ -91,6 +115,9 @@ public final class AutoUpdater {
         String current = target.getPluginMeta().getVersion();
         File jar = jarOf(target);
         if (jar == null) return;
+        // nach dem Umbenennen beim Start zeigt die CodeSource noch auf den alten Namen
+        File renamed = new File(jar.getParentFile(), src.assetPrefix + current + ".jar");
+        if (!jar.exists() && renamed.exists()) jar = renamed;
 
         HttpRequest.Builder req = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/" + src.repo + "/releases?per_page=15"))
                 .timeout(Duration.ofSeconds(20)).header("Accept", "application/vnd.github+json").header("User-Agent", "LobbySystem-Updater");

@@ -42,6 +42,10 @@ public class PluginConfig {
 
     // ════════════════════════ 4. HOTBAR & NAVIGATOR ════════════════════════
     public Map<String, HotbarItem> hotbar = defaultHotbar();
+    /** Gadget-Slot leer lassen, wenn kein Gadget gewählt ist (statt Barriere) */
+    public boolean hotbarHideEmptyGadget = true;
+    /** PvP-Schwert nur zeigen, während PvP an ist (Einschalten im Minispiele-Menü) */
+    public boolean hotbarPvpOnlyActive = true;
     public String navigatorTitle = "<dark_gray>↪</dark_gray> <gradient:#00d2ff:#3a7bd5>ɴᴀᴠɪɢᴀᴛᴏʀ</gradient>";
     public int navigatorRows = 6;
     /** Slot;MATERIAL;Ziel;Name;Lore  — Ziel: warp:Name | connect:Server | connect-best:MissileWars | spawn | command:befehl */
@@ -69,6 +73,7 @@ public class PluginConfig {
     public Duels duels = new Duels();
     public Emotes emotes = new Emotes();
     public Updater updater = new Updater();
+    public TutorialCfg tutorial = new TutorialCfg();
     public BoardGames boardGames = new BoardGames();
     public Season season = new Season();
     public Crates crates = new Crates();
@@ -711,12 +716,21 @@ public class PluginConfig {
         public Map<String, Integer> maxEnchant = defaultMaxEnchant();
     }
 
+    public static class TutorialCfg {
+        public boolean enabled = true;
+        public boolean autoStartFirstJoin = true;
+        public int secondsPerStep = 7;
+        public int rewardCoins = 250;
+    }
+
     /** Automatische Plugin-Updates von GitHub (plugins/update → beim nächsten Start installiert) */
     public static class Updater {
         public boolean enabled = true;
         public int checkMinutes = 30;
         /** Server startet von selbst neu, sobald ein Update wartet und niemand online ist (start.sh mit Schleife nötig) */
         public boolean restartWhenEmpty = true;
+        /** JARs nach dem Update auf den neuen Versionsnamen umbenennen (LobbySystem-2.26.0.jar) */
+        public boolean renameJars = true;
         /** nur für private Repos nötig */
         public String githubToken = "";
         public List<UpdateSource> plugins = new ArrayList<>(List.of(
@@ -767,7 +781,8 @@ public class PluginConfig {
         return new ArrayList<>(List.of(
                 // Waffen
                 "WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "GOLDEN_SWORD", "DIAMOND_SWORD", "NETHERITE_SWORD",
-                "STONE_AXE", "IRON_AXE", "GOLDEN_AXE", "DIAMOND_AXE", "NETHERITE_AXE", "TRIDENT",
+                "STONE_AXE", "IRON_AXE", "GOLDEN_AXE", "DIAMOND_AXE", "NETHERITE_AXE", "TRIDENT", "MACE",
+                "COPPER_SWORD", "COPPER_AXE", "WOODEN_SPEAR", "STONE_SPEAR", "COPPER_SPEAR", "IRON_SPEAR", "GOLDEN_SPEAR", "DIAMOND_SPEAR", "NETHERITE_SPEAR",
                 // Rüstung
                 "LEATHER_HELMET", "LEATHER_CHESTPLATE", "LEATHER_LEGGINGS", "LEATHER_BOOTS",
                 "CHAINMAIL_HELMET", "CHAINMAIL_CHESTPLATE", "CHAINMAIL_LEGGINGS", "CHAINMAIL_BOOTS",
@@ -775,18 +790,24 @@ public class PluginConfig {
                 "IRON_HELMET", "IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS",
                 "DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS", "DIAMOND_BOOTS",
                 "NETHERITE_HELMET", "NETHERITE_CHESTPLATE", "NETHERITE_LEGGINGS", "NETHERITE_BOOTS",
+                "COPPER_HELMET", "COPPER_CHESTPLATE", "COPPER_LEGGINGS", "COPPER_BOOTS",
                 "TURTLE_HELMET", "SHIELD",
                 // Fernkampf
                 "BOW", "CROSSBOW", "ARROW:64", "SPECTRAL_ARROW:32", "SNOWBALL:16", "EGG:16", "FISHING_ROD", "WIND_CHARGE:8",
+                "TIPPED_ARROW#POISON:16", "TIPPED_ARROW#SLOWNESS:16", "TIPPED_ARROW#WEAKNESS:16", "TIPPED_ARROW#HARMING:8",
                 // Essen & Heilung
                 "GOLDEN_APPLE:6", "COOKED_BEEF:64", "COOKED_PORKCHOP:64", "GOLDEN_CARROT:64", "BREAD:64", "BAKED_POTATO:64",
-                "COOKIE:64", "PUMPKIN_PIE:32", "MUSHROOM_STEW:4",
+                "COOKIE:64", "PUMPKIN_PIE:32", "MUSHROOM_STEW:4", "ENCHANTED_GOLDEN_APPLE:1", "CHORUS_FRUIT:16",
+                "HONEY_BOTTLE:4", "COOKED_MUTTON:64", "COOKED_SALMON:64", "SWEET_BERRIES:64", "MILK_BUCKET:1",
                 // Tränke
                 "SPLASH_POTION#HEALING:4", "SPLASH_POTION#STRONG_HEALING:2", "SPLASH_POTION#REGENERATION:2",
                 "SPLASH_POTION#POISON:2", "SPLASH_POTION#SLOWNESS:2", "SPLASH_POTION#WEAKNESS:2",
+                "SPLASH_POTION#HARMING:2", "SPLASH_POTION#SWIFTNESS:2", "SPLASH_POTION#STRENGTH:1",
+                "LINGERING_POTION#HEALING:2", "LINGERING_POTION#POISON:1", "LINGERING_POTION#SLOWNESS:1",
                 "POTION#STRENGTH:1", "POTION#SWIFTNESS:2", "POTION#FIRE_RESISTANCE:1", "POTION#LEAPING:1", "POTION#REGENERATION:2",
+                "POTION#TURTLE_MASTER:1", "POTION#SLOW_FALLING:1", "POTION#INVISIBILITY:1", "POTION#STRONG_STRENGTH:1",
                 // Sonstiges
-                "ENDER_PEARL:4"));
+                "ENDER_PEARL:4", "TOTEM_OF_UNDYING:1"));
     }
 
     private static Map<String, Integer> defaultMaxEnchant() {
@@ -812,6 +833,12 @@ public class PluginConfig {
         m.put("multishot", 1);
         m.put("impaling", 2);
         m.put("loyalty", 2);
+        m.put("density", 3);
+        m.put("breach", 2);
+        m.put("wind_burst", 1);
+        m.put("channeling", 1);
+        m.put("swift_sneak", 2);
+        m.put("lunge", 2);
         return m;
     }
 
@@ -1251,7 +1278,7 @@ public class PluginConfig {
         Map<String, HotbarItem> m = new LinkedHashMap<>();
         m.put("navigator", icon("navigator", new HotbarItem(0, "COMPASS", "<dark_gray>-●</dark_gray> <gold><b>ᴛᴇʟᴇᴘᴏʀᴛᴇʀ</b>",
                 "<dark_gray>»</dark_gray> <gray>Teleportiere dich zu den Spielmodi")));
-        m.put("visibility", icon("visibility", new HotbarItem(1, "BLAZE_ROD", "<dark_gray>-●</dark_gray> <aqua><b>ꜱᴘɪᴇʟᴇʀꜱɪᴄʜᴛʙᴀʀᴋᴇɪᴛ</b>",
+        m.put("visibility", icon("visibility", new HotbarItem(2, "BLAZE_ROD", "<dark_gray>-●</dark_gray> <aqua><b>ꜱᴘɪᴇʟᴇʀꜱɪᴄʜᴛʙᴀʀᴋᴇɪᴛ</b>",
                 "<dark_gray>»</dark_gray> <gray>Aktuell: {visibility}")));
         m.put("silentlobby", disabled(new HotbarItem(2, "TNT", "<dark_gray>-●</dark_gray> <red><b>ꜱɪʟᴇɴᴛ ʟᴏʙʙʏ</b>",
                 "<dark_gray>»</dark_gray> <gray>Status: {silent}")));
@@ -1259,17 +1286,17 @@ public class PluginConfig {
                 "<dark_gray>»</dark_gray> <gray>Wähle eines über die <light_purple>Extras</light_purple>"));
         m.put("lobbyswitcher", icon("switcher", disabled(new HotbarItem(5, "END_CRYSTAL", "<dark_gray>-●</dark_gray> <aqua><b>ʟᴏʙʙʏ-ꜱᴡɪᴛᴄʜᴇʀ</b>",
                 "<dark_gray>»</dark_gray> <gray>Wechsle die Lobby"))));
-        m.put("friends", new HotbarItem(7, "PLAYER_HEAD", "<dark_gray>-●</dark_gray> <dark_aqua><b>ꜰʀᴇᴜɴᴅᴇ</b>",
-                "<dark_gray>»</dark_gray> <gray>Freunde, Party & Clan"));
+        m.put("friends", icon("friends", new HotbarItem(6, "TOTEM_OF_UNDYING", "<dark_gray>-●</dark_gray> <dark_aqua><b>ꜰʀᴇᴜɴᴅᴇ</b>",
+                "<dark_gray>»</dark_gray> <gray>Freunde, Party & Clan")));
         m.put("lottery", icon("lottery", disabled(new HotbarItem(6, "NAME_TAG", "<dark_gray>-●</dark_gray> <yellow><b>ʟᴏᴛᴛᴇʀɪᴇ</b>",
                 "<dark_gray>»</dark_gray> <gray>Du hast <yellow>{lose}</yellow> <gray>Lose"))));
-        m.put("extras", icon("cosmetics", new HotbarItem(6, "NETHER_STAR", "<dark_gray>-●</dark_gray> <light_purple><b>ᴇxᴛʀᴀꜱ</b>",
+        m.put("extras", icon("cosmetics", new HotbarItem(7, "NETHER_STAR", "<dark_gray>-●</dark_gray> <light_purple><b>ᴇxᴛʀᴀꜱ</b>",
                 "<dark_gray>»</dark_gray> <gray>Wähle ein Extra aus.")));
         m.put("profile", new HotbarItem(8, "PLAYER_HEAD", "<dark_gray>-●</dark_gray> <green><b>ᴘʀᴏꜰɪʟ</b>",
                 "<dark_gray>»</dark_gray> <gray>Deine Statistiken & Einstellungen"));
-        m.put("minigames", new HotbarItem(2, "FIREWORK_STAR", "<dark_gray>-●</dark_gray> <gold><b>ᴍɪɴɪꜱᴘɪᴇʟᴇ & ᴇᴠᴇɴᴛꜱ</b>",
+        m.put("minigames", new HotbarItem(1, "FIREWORK_STAR", "<dark_gray>-●</dark_gray> <gold><b>ᴍɪɴɪꜱᴘɪᴇʟᴇ & ᴇᴠᴇɴᴛꜱ</b>",
                 "<dark_gray>»</dark_gray> <gray>Duelle, Saison-Pass, Kisten, Booster"));
-        m.put("pvp", new HotbarItem(3, "IRON_SWORD", "<dark_gray>-●</dark_gray> <red><b>ᴘᴠᴘ</b> <gray>{pvp_state}",
+        m.put("pvp", new HotbarItem(4, "IRON_SWORD", "<dark_gray>-●</dark_gray> <red><b>ᴘᴠᴘ</b> <gray>{pvp_state}",
                 "<dark_gray>»</dark_gray> <gray>Rechtsklick: PvP an/aus", "<dark_gray>»</dark_gray> <gray>Kein Itemverlust"));
         return m;
     }
@@ -1450,6 +1477,8 @@ public class PluginConfig {
                 + "<gold><click:run_command:'/duel kit reset'><hover:show_text:'Standard-Kit laden'>[Zurücksetzen]</hover></click> "
                 + "<red><click:run_command:'/duel kit leave'><hover:show_text:'Ohne Speichern verlassen'>[Verlassen]</hover></click>");
         m.put("update_downloaded", "<green>Update geladen: <white>{plugin}</white> <gray>{old} → <yellow>{version}</yellow><gray>. Wird beim nächsten Neustart installiert.");
+        m.put("tutorial_done", "<green>Tutorial geschafft! <gold>+{coins} Coins</gold> <gray>– viel Spaß!");
+        m.put("tutorial_unavailable", "<red>Das Tutorial ist hier noch nicht eingerichtet.");
         m.put("emote_premium", "<red>Dieses Emote gibt es ab <gold>Premium</gold><red>. <gray>(/rankshop)");
         m.put("emote_cooldown", "<red>Warte noch <white>{seconds}s</white><red>, bevor du wieder ein Emote machst.");
         m.put("emote_unknown", "<red>Unbekanntes Emote. <gray>/emote für die Liste");

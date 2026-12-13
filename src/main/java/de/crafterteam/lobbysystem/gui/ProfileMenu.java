@@ -90,6 +90,21 @@ public final class ProfileMenu extends Menu {
                 new RankShopMenu(plugin, player).open();
             });
         }
+        // Sichtbarkeit (früher eigenes Hotbar-Item) & Tutorial
+        set(2, new ItemBuilder(Material.ENDER_EYE).name("<dark_gray>»</dark_gray> <aqua>Spieler-Sichtbarkeit")
+                .lore("<dark_gray>↪</dark_gray> <gray>Aktuell: " + plugin.lobby().visibilityLabel(d.visibility()), "",
+                        "<dark_gray>»</dark_gray> <yellow>Klicke zum Ändern").icon(player, "visibility").build(), e -> {
+            click();
+            new VisibilityMenu(plugin, player).open();
+        });
+        if (plugin.tutorial() != null) {
+            set(6, new ItemBuilder(Material.KNOWLEDGE_BOOK).name("<dark_gray>»</dark_gray> <green>Tutorial")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Kurze Tour durch die Lobby", "",
+                            "<dark_gray>»</dark_gray> <yellow>Klicke zum Starten <dark_gray>(/tutorial)").build(), e -> {
+                player.closeInventory();
+                plugin.tutorial().start(player);
+            });
+        }
         // Lotterie & Lobby-Switcher (vorher eigene Hotbar-Items)
         set(29, new ItemBuilder(Material.NAME_TAG).name("<dark_gray>»</dark_gray> <yellow>Lotterie")
                 .lore("<dark_gray>↪</dark_gray> <gray>Du hast <yellow>" + d.lose() + "</yellow> <gray>Lose", "",

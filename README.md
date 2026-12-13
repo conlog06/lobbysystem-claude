@@ -19,6 +19,15 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.26
+- **Hotbar aufgeräumt**: 0 Navigator · 1 Minispiele · 4 Gadget (nur wenn gewählt) · 6 Freunde · 7 Extras · 8 Profil. Sichtbarkeit jetzt im Profil, PvP an/aus im Minispiele-Menü (das Schwert erscheint nur, solange PvP an ist).
+- **Tutorial** (`/tutorial`, auch im Profil): Kamerafahrt durch die Lobby mit Erklärungen, startet beim ersten Join automatisch, Sneak = weiter, einmalig 250 Coins.
+- **Kit-Schmiede**: Item-Truhe & Verzauberungs-Endertruhe, Taste **F** öffnet die Items, Hinweise in der Actionbar. Sneak + Rechtsklick funktioniert jetzt zuverlässig (auch mit leerer Hand).
+- **Mehr Items**: Streitkolben, Speere, Kupfer-Ausrüstung, Pfeile mit Effekt, Verweiltränke, Schildkrötenmeister, Totem, Verzauberter Goldapfel u. v. m.
+- **Mehr Verzauberungen**: Dichte, Bresche, Windstoß, Entladung, Huschen, Ausfall – Verzauberungs-GUI mit Seiten, deutschen Namen, „Alles auf Maximum“ und „Alle entfernen“.
+- Kits kopieren (Taste Q in „Meine Kits“), Inventar-Sortieren-Button.
+- **Auto-Update benennt die JARs um** – im Plugin-Ordner steht immer die aktuelle Version (`updater.renameJars`).
+
 ## Neu in 2.25
 - **Kit-Schmiede wird automatisch gebaut**: eigene Plattform in der Duell-Welt (Amboss, Zaubertisch mit Bücherregalen, Esse, Laternen, Barriere-Rand). Passiert beim Start, wenn noch keine Kit-Schmiede gesetzt ist, und bei `/lobbysystem mapsetup`. Eigener Ort weiterhin mit `/setduel kitzone`.
 - **Automatische Updates** (`updater` in der config.json): prüft alle 30 Minuten GitHub für LobbySystem, BungeeSystemAddon, WorldEvolution, Cookies, MissileWars und Zombies – nur Plugins, die auf dem Server installiert sind. Neue Versionen landen in `plugins/update/` und werden beim nächsten Start installiert. Mit `restartWhenEmpty: true` startet der Server von selbst neu, sobald er leer ist (start.sh mit Neustart-Schleife nötig). `/lobbysystem update` prüft sofort (Permission `lobbysystem.update`).
