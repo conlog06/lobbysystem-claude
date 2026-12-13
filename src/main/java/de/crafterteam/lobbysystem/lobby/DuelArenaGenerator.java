@@ -98,6 +98,21 @@ public final class DuelArenaGenerator {
             build(w, cx, cz);
             plugin.getLogger().info("Duell-Arena " + arena + " war leer – neu gebaut.");
         }
+        // Spawnpunkte immer auf die gebaute Arena setzen (falls einer z. B. per /setduel in die Lobby verschoben wurde)
+        List<SLoc> spawns = new ArrayList<>();
+        spawns.add(SLoc.of(new Location(w, cx - 12 + 0.5, Y + 1, cz + 0.5, -90f, 0f)));
+        spawns.add(SLoc.of(new Location(w, cx + 12 + 0.5, Y + 1, cz + 0.5, 90f, 0f)));
+        List<SLoc> old = plugin.configs().locations().duelArenas.get(arena);
+        if (old == null || old.size() < 2 || !same(old.get(0), spawns.get(0)) || !same(old.get(1), spawns.get(1))) {
+            plugin.configs().locations().duelArenas.put(arena, spawns);
+            plugin.configs().saveLocations();
+            plugin.getLogger().info("Duell-Arena " + arena + ": Spawnpunkte korrigiert.");
+        }
+    }
+
+    private static boolean same(SLoc a, SLoc b) {
+        Location x = a == null ? null : a.toLocation(), y = b.toLocation();
+        return x != null && y != null && x.getWorld() == y.getWorld() && x.distanceSquared(y) < 1;
     }
 
     /** Baut weitere Arenen und trägt sie ein. @return Anzahl gebauter Arenen */

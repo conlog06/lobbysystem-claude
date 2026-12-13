@@ -224,16 +224,25 @@ public final class CombatManager implements Listener {
         for (Duel d : duels.values()) busy.add(d.arena);
         for (Map.Entry<String, List<SLoc>> e : c().locations().duelArenas.entrySet()) {
             if (busy.contains(e.getKey()) || e.getValue().size() < 2 || e.getValue().get(0) == null || e.getValue().get(1) == null) continue;
+            if (!e.getKey().startsWith("auto")) {
+                // eigene Arenen: beide Spawns müssen in derselben Welt liegen
+                Location x = e.getValue().get(0).toLocation(), y = e.getValue().get(1).toLocation();
+                if (x == null || y == null || x.getWorld() != y.getWorld()) {
+                    plugin.getLogger().warning("Duell-Arena " + e.getKey() + " übersprungen: Spawn 1 und 2 liegen in verschiedenen Welten (/setduel "
+                            + e.getKey() + " 1|2 neu setzen).");
+                    continue;
+                }
+            }
             return e.getKey();
         }
         return null;
     }
 
     private void start(Player a, Player b, String arena, String kit) {
-        List<SLoc> spawns = c().locations().duelArenas.get(arena);
         if (plugin.duelArenas() != null) plugin.duelArenas().repair(arena);
+        List<SLoc> spawns = c().locations().duelArenas.get(arena);
         Location la = spawns.get(0).toLocation(), lb = spawns.get(1).toLocation();
-        if (la == null || lb == null) {
+        if (la == null || lb == null || la.getWorld() != lb.getWorld()) {
             c().send(a, "duel_no_arena");
             return;
         }
