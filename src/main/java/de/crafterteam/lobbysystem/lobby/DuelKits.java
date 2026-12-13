@@ -534,7 +534,7 @@ public final class DuelKits implements Listener {
                     click();
                     if (e.getClick() == org.bukkit.event.inventory.ClickType.DROP || e.getClick() == org.bukkit.event.inventory.ClickType.CONTROL_DROP) {
                         int free = -1;
-                        for (int i = 1; i <= maxSlots(player); i++) if (!slots(player.getUniqueId()).containsKey(i)) { free = i; break; }
+                        for (int k = 1; k <= maxSlots(player); k++) if (!slots(player.getUniqueId()).containsKey(k)) { free = k; break; }
                         if (free < 0) {
                             deny();
                             return;
