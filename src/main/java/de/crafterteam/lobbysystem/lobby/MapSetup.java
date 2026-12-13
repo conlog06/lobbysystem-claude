@@ -117,6 +117,13 @@ public final class MapSetup {
                 if (jumps > 0) done.add("Himmels-Parkour (" + jumps + " Sprünge, Start über der Marktstraße)");
             }
         }
+        // Kit-Schmiede für eigene Duell-Kits (eigene Plattform in der Duell-Welt – die Lobby-Map hat keinen freien, ebenen Platz)
+        if (plugin.duelArenas() != null && plugin.configs().cfg().duels.enabled && plugin.configs().cfg().duels.editor.enabled) {
+            var forge = plugin.configs().locations().kitEditor;
+            if (forge == null || plugin.configs().cfg().duels.world.equalsIgnoreCase(forge.world)) {
+                if (plugin.duelArenas().buildForge() != null) done.add("Kit-Schmiede (Duell-Welt, /duel kit)");
+            } else done.add("Kit-Schmiede existiert schon (eigener Ort)");
+        }
         // Geschenkesuche
         if (plugin.presents() != null && plugin.presents().spots().isEmpty()) {
             int n = 0;

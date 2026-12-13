@@ -19,6 +19,10 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.25
+- **Kit-Schmiede wird automatisch gebaut**: eigene Plattform in der Duell-Welt (Amboss, Zaubertisch mit Bücherregalen, Esse, Laternen, Barriere-Rand). Passiert beim Start, wenn noch keine Kit-Schmiede gesetzt ist, und bei `/lobbysystem mapsetup`. Eigener Ort weiterhin mit `/setduel kitzone`.
+- **Automatische Updates** (`updater` in der config.json): prüft alle 30 Minuten GitHub für LobbySystem, BungeeSystemAddon, WorldEvolution, Cookies, MissileWars und Zombies – nur Plugins, die auf dem Server installiert sind. Neue Versionen landen in `plugins/update/` und werden beim nächsten Start installiert. Mit `restartWhenEmpty: true` startet der Server von selbst neu, sobald er leer ist (start.sh mit Neustart-Schleife nötig). `/lobbysystem update` prüft sofort (Permission `lobbysystem.update`).
+
 ## Neu in 2.24
 - **Emotes** (`/emote`, auch im Minispiele-Menü): Winken, Herz, GG, Lachen, Klatschen, Wütend, Weinen, Jubeln, Müde – Premium: Tanzen, Flexen, Regenbogen, Donner, Verliebt, König. Sprechblase folgt dem Spieler, Cooldown in `emotes.cooldownSeconds`.
 - **Spieler-Profil**: Rechtsklick auf einen Spieler oder `/profil <Name>` – Rang, Clan, Level, Spielzeit, Kekse, Spielmodus-Stats + Buttons für Freund, Party, Duell, TicTacToe, 4 Gewinnt.

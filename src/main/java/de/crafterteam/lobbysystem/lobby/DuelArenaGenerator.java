@@ -71,11 +71,123 @@ public final class DuelArenaGenerator {
         var arenas = plugin.configs().locations().duelArenas;
         boolean usesWorld = arenas.values().stream().flatMap(List::stream)
                 .anyMatch(s -> s != null && cfg().world.equalsIgnoreCase(s.world));
+        SLoc forge = plugin.configs().locations().kitEditor;
+        if (forge != null && cfg().world.equalsIgnoreCase(forge.world)) usesWorld = true;
         if (usesWorld) world();
         if (arenas.isEmpty() && cfg().autoGenerate) {
             int n = generate(Math.max(1, cfg().autoArenas));
             plugin.getLogger().info("Duelle: " + n + " Arenen automatisch in der Welt '" + cfg().world + "' gebaut.");
         }
+        // Kit-Schmiede automatisch bauen, wenn noch keine gesetzt ist – bzw. neu bauen, falls der Boden fehlt
+        if (cfg().editor.enabled && cfg().autoGenerate) {
+            if (forge == null) {
+                if (buildForge() != null) plugin.getLogger().info("Duelle: Kit-Schmiede automatisch in der Welt '" + cfg().world + "' gebaut.");
+            } else if (cfg().world.equalsIgnoreCase(forge.world)) {
+                World w = world();
+                if (w != null) {
+                    w.getChunkAt(FORGE_X >> 4, FORGE_Z >> 4).load(true);
+                    if (w.getBlockAt(FORGE_X, Y, FORGE_Z).getType().isAir()) buildForge();
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- Kit-Schmiede
+
+    private static final int FORGE_X = 0, FORGE_Z = -150, FR = 9;
+    private static final org.bukkit.NamespacedKey FORGE_TAG = new org.bukkit.NamespacedKey("lobbysystem", "forge_label");
+
+    /**
+     * Baut die Kit-Schmiede in der Duell-Welt (19×19-Plattform mit Amboss, Zaubertisch, Bücherregalen, Esse & Laternen)
+     * und trägt sie als Kit-Schmiede-Zone ein. @return Mittelpunkt oder null
+     */
+    public Location buildForge() {
+        World w = world();
+        if (w == null) return null;
+        int cx = FORGE_X, cz = FORGE_Z;
+        for (int x = (cx - FR - 2) >> 4; x <= (cx + FR + 2) >> 4; x++)
+            for (int z = (cz - FR - 2) >> 4; z <= (cz + FR + 2) >> 4; z++) w.getChunkAt(x, z).load(true);
+        // aufräumen
+        for (int x = -FR - 1; x <= FR + 1; x++)
+            for (int z = -FR - 1; z <= FR + 1; z++)
+                for (int y = Y; y <= Y + 7; y++) w.getBlockAt(cx + x, y, cz + z).setType(Material.AIR, false);
+        // Boden: Muster aus Tiefenschiefer, Rand aus gemeißelten Steinziegeln, darunter Stein
+        for (int x = -FR; x <= FR; x++) {
+            for (int z = -FR; z <= FR; z++) {
+                int ax = Math.abs(x), az = Math.abs(z);
+                Material m;
+                if (ax == FR || az == FR) m = Material.CHISELED_STONE_BRICKS;
+                else if (ax <= 1 && az <= 1) m = Material.CHISELED_POLISHED_BLACKSTONE;
+                else if ((ax + az) % 4 == 0) m = Material.POLISHED_BLACKSTONE_BRICKS;
+                else if ((x + z & 1) == 0) m = Material.POLISHED_DEEPSLATE;
+                else m = Material.DEEPSLATE_TILES;
+                w.getBlockAt(cx + x, Y, cz + z).setType(m, false);
+                w.getBlockAt(cx + x, Y - 1, cz + z).setType(Material.STONE_BRICKS, false);
+                // Mauer + unsichtbare Barriere, damit niemand runterfällt
+                if (ax == FR || az == FR) {
+                    boolean corner = ax == FR && az == FR;
+                    w.getBlockAt(cx + x, Y + 1, cz + z).setType(corner ? Material.POLISHED_BLACKSTONE_BRICKS : Material.POLISHED_BLACKSTONE_BRICK_WALL, true);
+                    if (corner) {
+                        w.getBlockAt(cx + x, Y + 2, cz + z).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
+                        w.getBlockAt(cx + x, Y + 3, cz + z).setType(Material.LANTERN, false);
+                    } else {
+                        w.getBlockAt(cx + x, Y + 2, cz + z).setType(Material.BARRIER, false);
+                        w.getBlockAt(cx + x, Y + 3, cz + z).setType(Material.BARRIER, false);
+                    }
+                }
+            }
+        }
+        // Stationen im Norden (Spieler steht in der Mitte und schaut nach Norden)
+        int sz = cz - 4;
+        w.getBlockAt(cx - 3, Y + 1, sz).setType(Material.ANVIL, false);
+        w.getBlockAt(cx + 3, Y + 1, sz).setType(Material.ENCHANTING_TABLE, false);
+        // Bücherregale hinter dem Zaubertisch (Abstand 1 Block → volle Stärke)
+        for (int x = 1; x <= 5; x++) {
+            for (int y = 1; y <= 2; y++) w.getBlockAt(cx + x, Y + y, sz - 2).setType(Material.BOOKSHELF, false);
+        }
+        for (int y = 1; y <= 2; y++) {
+            w.getBlockAt(cx + 5, Y + y, sz - 1).setType(Material.BOOKSHELF, false);
+            w.getBlockAt(cx + 5, Y + y, sz).setType(Material.BOOKSHELF, false);
+            w.getBlockAt(cx + 1, Y + y, sz - 1).setType(Material.BOOKSHELF, false);
+        }
+        // Esse hinter dem Amboss: Lava-Kessel, Schmiede-Deko, Ketten mit Laternen
+        w.getBlockAt(cx - 3, Y + 1, sz - 2).setType(Material.LAVA_CAULDRON, false);
+        w.getBlockAt(cx - 4, Y + 1, sz - 2).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
+        w.getBlockAt(cx - 2, Y + 1, sz - 2).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
+        for (int x = -4; x <= -2; x++) w.getBlockAt(cx + x, Y + 2, sz - 2).setType(Material.POLISHED_BLACKSTONE_BRICK_SLAB, false);
+        w.getBlockAt(cx - 5, Y + 1, sz - 1).setType(Material.CHIPPED_ANVIL, false);
+        // Laternen-Säulen links & rechts
+        for (int s : new int[]{-1, 1}) {
+            for (int z : new int[]{cz - 6, cz + 5}) {
+                int x = cx + s * 7;
+                w.getBlockAt(x, Y + 1, z).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
+                w.getBlockAt(x, Y + 2, z).setType(Material.POLISHED_BLACKSTONE_BRICK_WALL, true);
+                w.getBlockAt(x, Y + 3, z).setType(Material.SOUL_LANTERN, false);
+            }
+        }
+        // Schild-Text über den Stationen
+        for (var e : w.getNearbyEntities(new Location(w, cx, Y + 3, sz), 12, 6, 12)) {
+            if (e.getPersistentDataContainer().has(FORGE_TAG)) e.remove();
+        }
+        spawnLabel(w, new Location(w, cx + 0.5, Y + 3.3, sz + 0.5),
+                "<gradient:#f7971e:#ffd200><b>ᴋɪᴛ-ꜱᴄʜᴍɪᴇᴅᴇ</b></gradient><newline><gray>Amboss & Zaubertisch benutzen<newline><gray>Sneak + Rechtsklick: <yellow>Items & Verzaubern");
+        spawnLabel(w, new Location(w, cx - 2.5, Y + 2.4, sz + 0.5), "<white>Amboss");
+        spawnLabel(w, new Location(w, cx + 3.5, Y + 2.4, sz + 0.5), "<light_purple>Zaubertisch");
+
+        Location center = new Location(w, cx + 0.5, Y + 1, cz + 2.5, 180f, 0f);
+        plugin.configs().locations().kitEditor = SLoc.of(center);
+        plugin.configs().saveLocations();
+        return center;
+    }
+
+    private void spawnLabel(World w, Location l, String text) {
+        w.spawn(l, org.bukkit.entity.TextDisplay.class, t -> {
+            t.text(de.crafterteam.lobbysystem.util.Text.parse(text));
+            t.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+            t.setPersistent(true);
+            t.setShadowed(true);
+            t.getPersistentDataContainer().set(FORGE_TAG, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+        });
     }
 
     /**

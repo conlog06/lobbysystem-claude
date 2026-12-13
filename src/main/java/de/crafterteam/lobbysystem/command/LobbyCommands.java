@@ -709,6 +709,16 @@ public final class LobbyCommands implements TabExecutor {
             c().send(sender, "setupranks_done", "count", Integer.toString(n));
             return;
         }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("update")) {
+            if (!sender.hasPermission("lobbysystem.update")) {
+                c().send(sender, "no_permission");
+                return;
+            }
+            if (plugin.updater() == null) return;
+            sender.sendMessage(Text.parse(c().cfg().prefix + "<gray>Suche nach Updates…"));
+            plugin.updater().check(sender);
+            return;
+        }
         if (args.length >= 1 && args[0].equalsIgnoreCase("mapsetup")) {
             if (!check(sender, "mapsetup")) return;
             Player p = player(sender);
@@ -768,7 +778,7 @@ public final class LobbyCommands implements TabExecutor {
                 if (args.length == 4) return Cmds.filter(Bukkit.getWorlds().stream().map(World::getName).toList(), args[3]);
             }
             case "lobbysystem" -> {
-                if (args.length == 1) return Cmds.filter(List.of("reload", "info", "mapsetup", "setupranks"), args[0]);
+                if (args.length == 1) return Cmds.filter(List.of("reload", "info", "mapsetup", "setupranks", "update"), args[0]);
             }
             case "cookie" -> {
                 if (args.length == 1) return Cmds.filter(List.of("info"), args[0]);

@@ -68,6 +68,7 @@ public class PluginConfig {
     public Pvp pvp = new Pvp();
     public Duels duels = new Duels();
     public Emotes emotes = new Emotes();
+    public Updater updater = new Updater();
     public BoardGames boardGames = new BoardGames();
     public Season season = new Season();
     public Crates crates = new Crates();
@@ -710,6 +711,36 @@ public class PluginConfig {
         public Map<String, Integer> maxEnchant = defaultMaxEnchant();
     }
 
+    /** Automatische Plugin-Updates von GitHub (plugins/update → beim nächsten Start installiert) */
+    public static class Updater {
+        public boolean enabled = true;
+        public int checkMinutes = 30;
+        /** Server startet von selbst neu, sobald ein Update wartet und niemand online ist (start.sh mit Schleife nötig) */
+        public boolean restartWhenEmpty = true;
+        /** nur für private Repos nötig */
+        public String githubToken = "";
+        public List<UpdateSource> plugins = new ArrayList<>(List.of(
+                new UpdateSource("LobbySystem", "conlog06/lobbysystem-claude", "LobbySystem-"),
+                new UpdateSource("BungeeSystemAddon", "conlog06/bungeesystem-crafterteam", "BungeeSystemAddon-"),
+                new UpdateSource("WorldEvolution", "conlog06/worldevolution", "WorldEvolution-"),
+                new UpdateSource("Cookies", "conlog06/cookies-ct", "Cookies-"),
+                new UpdateSource("MissileWars", "conlog06/missile-wars", "MissileWars-"),
+                new UpdateSource("Zombies", "conlog06/zombies-ct", "Zombies-")));
+    }
+
+    public static class UpdateSource {
+        public String plugin, repo, assetPrefix;
+
+        public UpdateSource() {
+        }
+
+        UpdateSource(String plugin, String repo, String assetPrefix) {
+            this.plugin = plugin;
+            this.repo = repo;
+            this.assetPrefix = assetPrefix;
+        }
+    }
+
     public static class Emotes {
         public boolean enabled = true;
         public int cooldownSeconds = 5;
@@ -1158,6 +1189,7 @@ public class PluginConfig {
         m.put("suffix_setcookie", "setcookie");
         m.put("suffix_setgamenpc", "setgamenpc");
         m.put("suffix_mapsetup", "mapsetup");
+        m.put("suffix_update", "update");
         m.put("suffix_friend_jump_bypass", "friend.jump.bypass");
         m.put("suffix_clan_hexcolor", "clan.hexcolor");
         m.put("suffix_presents_admin", "presents.admin");
@@ -1417,6 +1449,7 @@ public class PluginConfig {
                 + "<green><click:run_command:'/duel kit save'><hover:show_text:'Kit speichern'>[Speichern]</hover></click> "
                 + "<gold><click:run_command:'/duel kit reset'><hover:show_text:'Standard-Kit laden'>[Zurücksetzen]</hover></click> "
                 + "<red><click:run_command:'/duel kit leave'><hover:show_text:'Ohne Speichern verlassen'>[Verlassen]</hover></click>");
+        m.put("update_downloaded", "<green>Update geladen: <white>{plugin}</white> <gray>{old} → <yellow>{version}</yellow><gray>. Wird beim nächsten Neustart installiert.");
         m.put("emote_premium", "<red>Dieses Emote gibt es ab <gold>Premium</gold><red>. <gray>(/rankshop)");
         m.put("emote_cooldown", "<red>Warte noch <white>{seconds}s</white><red>, bevor du wieder ein Emote machst.");
         m.put("emote_unknown", "<red>Unbekanntes Emote. <gray>/emote für die Liste");

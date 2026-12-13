@@ -71,6 +71,7 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.progression.BoosterManager boosters;
     private de.crafterteam.lobbysystem.lobby.CombatManager combat;
     private de.crafterteam.lobbysystem.lobby.EmoteManager emotes;
+    private de.crafterteam.lobbysystem.update.AutoUpdater updater;
     private de.crafterteam.lobbysystem.lobby.DuelArenaGenerator duelArenas;
     private de.crafterteam.lobbysystem.lobby.AfkTracker afk;
     private de.crafterteam.lobbysystem.lobby.BoardGameInvites boardGames;
@@ -198,6 +199,9 @@ public final class LobbySystem extends JavaPlugin {
             register("lobbycoins", commands);
             getLogger().info("Modus: GAME – LobbySystem läuft als Brücke (Spielmodus: " + servers.game() + ").");
         }
+
+        updater = new de.crafterteam.lobbysystem.update.AutoUpdater(this);
+        updater.start();
 
         // ---- API für andere Plugins
         getServer().getServicesManager().register(CoinAPI.class, coins, this, ServicePriority.Normal);
@@ -540,6 +544,10 @@ public final class LobbySystem extends JavaPlugin {
 
     public de.crafterteam.lobbysystem.lobby.AfkTracker afk() {
         return afk;
+    }
+
+    public de.crafterteam.lobbysystem.update.AutoUpdater updater() {
+        return updater;
     }
 
     public de.crafterteam.lobbysystem.lobby.EmoteManager emotes() {
