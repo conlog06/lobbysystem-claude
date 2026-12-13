@@ -136,6 +136,12 @@ commands:
     description: Infos & Reload
     usage: /lobbysystem <reload|info>
     aliases: [ls]
+  emote:
+    description: Emotes abspielen
+    aliases: [emotes]
+  profil:
+    description: Profil eines Spielers ansehen
+    aliases: [profile]
   parkour:
     description: Lobby-Parkour (Bestzeiten, Bestenliste, Einrichtung)
     usage: /parkour <list|top|leave|create|setstart|addcp|setfinish|delete>

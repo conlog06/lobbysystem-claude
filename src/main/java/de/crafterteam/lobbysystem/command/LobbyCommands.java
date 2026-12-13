@@ -434,6 +434,8 @@ public final class LobbyCommands implements TabExecutor {
                 case "save", "speichern" -> kits.save(p);
                 case "reset" -> kits.reset(p);
                 case "leave", "verlassen" -> kits.leave(p, true);
+                case "enchant", "verzaubern" -> kits.openEnchant(p);
+                case "list", "kits" -> kits.openSlots(p);
                 default -> kits.openItems(p);
             }
             return;

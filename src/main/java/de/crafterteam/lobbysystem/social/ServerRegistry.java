@@ -56,8 +56,23 @@ public final class ServerRegistry {
         int max = Bukkit.getMaxPlayers();
         String name = name();
         String st = state, gm = game;
+        java.util.List<String> here = new java.util.ArrayList<>();
+        for (org.bukkit.entity.Player p : Bukkit.getOnlinePlayers()) here.add(p.getUniqueId().toString());
         plugin.database().submit(con -> {
             long now = System.currentTimeMillis();
+            // Online-Status selbst heilen: Wer hier spielt, aber (z. B. nach schnellem Reconnect) als offline eingetragen ist
+            if (!here.isEmpty()) {
+                try (PreparedStatement ps = con.prepareStatement("update ls_players set online_server = ?, last_seen = ? where uuid = ? and online_server <> ?")) {
+                    for (String id : here) {
+                        ps.setString(1, name);
+                        ps.setLong(2, now);
+                        ps.setString(3, id);
+                        ps.setString(4, name);
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+            }
             try (PreparedStatement ps = con.prepareStatement("update ls_servers set online = ?, max_players = ?, updated = ?, state = ?, game = ? where name = ?")) {
                 ps.setInt(1, online);
                 ps.setInt(2, max);

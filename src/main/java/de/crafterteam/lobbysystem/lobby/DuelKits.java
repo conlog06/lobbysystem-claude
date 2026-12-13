@@ -5,6 +5,9 @@ import de.crafterteam.lobbysystem.config.PluginConfig;
 import de.crafterteam.lobbysystem.gui.Menu;
 import de.crafterteam.lobbysystem.util.ItemBuilder;
 import de.crafterteam.lobbysystem.util.SLoc;
+import de.crafterteam.lobbysystem.util.Text;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -33,32 +36,45 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.potion.PotionType;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Duell-Kits: feste Kits aus der Config + ein eigenes Kit pro Spieler.
- * Das eigene Kit wird in der <b>Kit-Schmiede</b> (Zone auf der Lobby-Map, /setduel kitzone) gebaut:
- * Items aus einer erlaubten Liste holen, am Amboss & Zaubertisch verbessern (nur erlaubte Verzauberungen bis zur Maximalstufe).
+ * Duell-Kits: feste Kits aus der Config + mehrere eigene Kits pro Spieler (Anzahl je nach Rang).
+ * Eigene Kits werden in der <b>Kit-Schmiede</b> (Zone auf der Lobby-Map, /setduel kitzone) gebaut:
+ * Items aus Kategorien holen, per GUI oder am Zaubertisch/Amboss verzaubern (nur erlaubte Verzauberungen bis zur Maximalstufe),
+ * Kits benennen, Vorlagen laden, ein Kit als „aktiv“ markieren.
  */
 public final class DuelKits implements Listener {
 
     public static final String CUSTOM = "custom";
 
+    /** gespeichertes eigenes Kit */
+    public record Saved(String name, ItemStack[] items) {
+    }
+
+    private record Edit(Location back, int slot) {
+    }
+
     private final LobbySystem plugin;
-    private final Map<UUID, ItemStack[]> custom = new ConcurrentHashMap<>();
-    /** Spieler in der Kit-Schmiede → Ort, an den sie zurück sollen */
-    private final Map<UUID, Location> editing = new ConcurrentHashMap<>();
+    /** Spieler → Slot → Kit */
+    private final Map<UUID, Map<Integer, Saved>> custom = new ConcurrentHashMap<>();
+    private final Map<UUID, Edit> editing = new ConcurrentHashMap<>();
+    /** wartet auf Kit-Namen im Chat → Slot */
+    private final Map<UUID, Integer> renaming = new ConcurrentHashMap<>();
 
     public DuelKits(LobbySystem plugin) {
         this.plugin = plugin;
@@ -95,16 +111,43 @@ public final class DuelKits implements Listener {
         return kits().isEmpty() ? CUSTOM : kits().getFirst().id;
     }
 
+    /** Anzahl eigener Kits je nach Rang (höchster Wert zählt) */
+    public int maxSlots(Player p) {
+        int max = 1;
+        for (var e : ed().slots.entrySet()) {
+            if (e.getKey().isEmpty() || EmoteManager.atLeast(plugin, p, e.getKey())) max = Math.max(max, e.getValue());
+        }
+        return Math.min(max, 9);
+    }
+
+    private int active(Player p) {
+        int a = (int) plugin.data().get(p).extra("duelkit.active");
+        return a <= 0 ? 1 : a;
+    }
+
+    private void active(Player p, int slot) {
+        plugin.data().get(p).extra("duelkit.active", slot);
+    }
+
     // ---------------------------------------------------------------- Items aus Text
 
     private static Enchantment ench(String name) {
         return Registry.ENCHANTMENT.get(NamespacedKey.minecraft(name.toLowerCase(Locale.ROOT).trim()));
     }
 
-    /** "MATERIAL[:Anzahl][:ench=Stufe,ench=Stufe]" */
+    private static PotionType potion(String name) {
+        try {
+            return PotionType.valueOf(name.toUpperCase(Locale.ROOT).trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** "MATERIAL[#trank][:Anzahl][:ench=Stufe,ench=Stufe]" */
     public static ItemStack parse(String spec) {
         String[] parts = spec.split(":");
-        Material m = ItemBuilder.material(parts[0].trim(), null);
+        String[] mp = parts[0].split("#");
+        Material m = ItemBuilder.material(mp[0].trim(), null);
         if (m == null) return null;
         int amount = 1;
         if (parts.length > 1 && !parts[1].isBlank()) {
@@ -114,25 +157,46 @@ public final class DuelKits implements Listener {
             }
         }
         ItemStack it = new ItemStack(m, Math.max(1, Math.min(m.getMaxStackSize(), amount)));
+        if (mp.length > 1 && it.getItemMeta() instanceof PotionMeta pm) {
+            PotionType t = potion(mp[1]);
+            if (t != null) {
+                pm.setBasePotionType(t);
+                it.setItemMeta(pm);
+            }
+        }
         if (parts.length > 2) {
             for (String e : parts[2].split(",")) {
                 String[] kv = e.split("=");
                 Enchantment en = ench(kv[0]);
                 if (en == null) continue;
-                int lvl = kv.length > 1 ? Integer.parseInt(kv[1].trim()) : 1;
+                int lvl = 1;
+                try {
+                    if (kv.length > 1) lvl = Integer.parseInt(kv[1].trim());
+                } catch (NumberFormatException ignored) {
+                }
                 it.addUnsafeEnchantment(en, Math.max(1, lvl));
             }
         }
         return it;
     }
 
-    /** Erlaubte Items → Material → Max-Anzahl */
-    private Map<Material, Integer> allowed() {
-        Map<Material, Integer> m = new HashMap<>();
+    /** Schlüssel eines Items für die Erlaubt-Liste: MATERIAL oder MATERIAL#trank */
+    private static String key(ItemStack it) {
+        String k = it.getType().name();
+        if (it.getItemMeta() instanceof PotionMeta pm && pm.getBasePotionType() != null)
+            k += "#" + pm.getBasePotionType().name();
+        return k;
+    }
+
+    /** Erlaubte Items: Schlüssel → Max-Anzahl (Reihenfolge wie in der Config) */
+    private Map<String, Integer> allowed() {
+        Map<String, Integer> m = new LinkedHashMap<>();
         for (String s : ed().allowedItems) {
             String[] p = s.split(":");
-            Material mat = ItemBuilder.material(p[0].trim(), null);
+            String[] mp = p[0].trim().split("#");
+            Material mat = ItemBuilder.material(mp[0], null);
             if (mat == null) continue;
+            String k = mat.name() + (mp.length > 1 && potion(mp[1]) != null ? "#" + potion(mp[1]).name() : "");
             int max = mat.getMaxStackSize();
             if (p.length > 1) {
                 try {
@@ -140,29 +204,40 @@ public final class DuelKits implements Listener {
                 } catch (NumberFormatException ignored) {
                 }
             }
-            m.merge(mat, max, Math::max);
+            m.merge(k, max, Math::max);
         }
         return m;
     }
 
-    private int maxLevel(Enchantment e) {
+    private static ItemStack fromKey(String key, int amount) {
+        String[] mp = key.split("#");
+        return parse(mp[0] + (mp.length > 1 ? "#" + mp[1] : "") + ":" + amount);
+    }
+
+    public int maxLevel(Enchantment e) {
         Integer v = ed().maxEnchant.get(e.getKey().getKey());
         return v == null ? 0 : v;
     }
 
     /** Nur erlaubte Items/Mengen/Verzauberungen. null = Item fliegt raus. */
-    private ItemStack sanitize(ItemStack it, Map<Material, Integer> allowed, Map<Material, Integer> counted) {
+    private ItemStack sanitize(ItemStack it, Map<String, Integer> allowed, Map<String, Integer> counted) {
         if (it == null || it.getType().isAir()) return null;
-        Integer max = allowed.get(it.getType());
+        String k = key(it);
+        Integer max = allowed.get(k);
         if (max == null) return null;
-        int used = counted.getOrDefault(it.getType(), 0);
+        int used = counted.getOrDefault(k, 0);
         int amount = Math.min(it.getAmount(), max - used);
         if (amount <= 0) return null;
-        counted.put(it.getType(), used + amount);
-        ItemStack out = new ItemStack(it.getType(), amount);
+        counted.put(k, used + amount);
+        ItemStack out = fromKey(k, amount);
+        if (out == null) return null;
+        List<Enchantment> added = new ArrayList<>();
         for (var e : it.getEnchantments().entrySet()) {
             int lvl = Math.min(e.getValue(), maxLevel(e.getKey()));
-            if (lvl > 0 && e.getKey().canEnchantItem(out)) out.addUnsafeEnchantment(e.getKey(), lvl);
+            if (lvl <= 0 || !e.getKey().canEnchantItem(out)) continue;
+            if (added.stream().anyMatch(a -> a.conflictsWith(e.getKey()))) continue;
+            out.addUnsafeEnchantment(e.getKey(), lvl);
+            added.add(e.getKey());
         }
         ItemMeta srcMeta = it.getItemMeta();
         if (srcMeta != null && srcMeta.hasDisplayName()) {
@@ -174,7 +249,7 @@ public final class DuelKits implements Listener {
     }
 
     private ItemStack[] sanitizeAll(ItemStack[] contents) {
-        Map<Material, Integer> allowed = allowed(), counted = new HashMap<>();
+        Map<String, Integer> allowed = allowed(), counted = new java.util.HashMap<>();
         ItemStack[] out = new ItemStack[contents.length];
         for (int i = 0; i < contents.length; i++) out[i] = sanitize(contents[i], allowed, counted);
         return out;
@@ -182,18 +257,9 @@ public final class DuelKits implements Listener {
 
     // ---------------------------------------------------------------- Kit geben
 
-    public void give(Player p, String kitId) {
+    private void givePreset(Player p, String kitId) {
         PlayerInventory inv = p.getInventory();
         inv.clear();
-        if (CUSTOM.equals(kitId)) {
-            ItemStack[] own = custom.get(p.getUniqueId());
-            if (own != null) {
-                inv.setContents(sanitizeAll(own));
-                return;
-            }
-            kitId = defaultKit();
-            plugin.configs().send(p, "duel_kit_no_custom");
-        }
         PluginConfig.DuelKit k = kit(kitId);
         List<String> items = k != null ? k.items : cfg().kit;
         for (String entry : items) {
@@ -209,46 +275,131 @@ public final class DuelKits implements Listener {
         }
     }
 
+    /** Duell-Kit geben: „custom“ = aktives eigenes Kit des Spielers. */
+    public void give(Player p, String kitId) {
+        if (CUSTOM.equals(kitId)) {
+            Saved s = slots(p.getUniqueId()).get(active(p));
+            if (s == null) s = slots(p.getUniqueId()).values().stream().findFirst().orElse(null);
+            if (s != null) {
+                p.getInventory().clear();
+                p.getInventory().setContents(sanitizeAll(s.items()));
+                return;
+            }
+            plugin.configs().send(p, "duel_kit_no_custom");
+            kitId = defaultKit();
+        }
+        givePreset(p, kitId);
+    }
+
     // ---------------------------------------------------------------- Speichern / Laden
+
+    public Map<Integer, Saved> slots(UUID uuid) {
+        return custom.getOrDefault(uuid, Map.of());
+    }
 
     public CompletableFuture<Void> load(UUID uuid) {
         if (custom.containsKey(uuid)) return CompletableFuture.completedFuture(null);
         return plugin.database().submit(con -> {
-            try (PreparedStatement ps = con.prepareStatement("select data from ls_duel_kits where uuid = ?")) {
+            Map<Integer, Saved> map = new TreeMap<>();
+            try (PreparedStatement ps = con.prepareStatement("select slot, name, data from ls_duel_kit_slots where uuid = ?")) {
                 ps.setString(1, uuid.toString());
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
+                    while (rs.next()) {
                         try {
-                            custom.put(uuid, ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(rs.getString(1))));
+                            map.put(rs.getInt(1), new Saved(rs.getString(2), ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(rs.getString(3)))));
                         } catch (Exception ignored) {
                         }
                     }
                 }
             }
+            // altes Einzel-Kit (2.23) → Slot 1
+            if (map.isEmpty()) {
+                try (PreparedStatement ps = con.prepareStatement("select data from ls_duel_kits where uuid = ?")) {
+                    ps.setString(1, uuid.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) map.put(1, new Saved("Kit 1", ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(rs.getString(1)))));
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            custom.put(uuid, new ConcurrentHashMap<>(map));
             return null;
         }).thenApply(v -> null);
     }
 
-    private void store(UUID uuid, ItemStack[] contents) {
-        custom.put(uuid, contents);
-        String data = Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(contents));
+    private void store(UUID uuid, int slot, Saved kit) {
+        custom.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>()).put(slot, kit);
+        String data = Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(kit.items()));
         plugin.database().submit(con -> {
-            try (PreparedStatement del = con.prepareStatement("delete from ls_duel_kits where uuid = ?")) {
+            try (PreparedStatement del = con.prepareStatement("delete from ls_duel_kit_slots where uuid = ? and slot = ?")) {
                 del.setString(1, uuid.toString());
+                del.setInt(2, slot);
                 del.executeUpdate();
             }
-            try (PreparedStatement ins = con.prepareStatement("insert into ls_duel_kits (uuid, data, updated) values (?, ?, ?)")) {
+            try (PreparedStatement ins = con.prepareStatement("insert into ls_duel_kit_slots (uuid, slot, name, data, updated) values (?, ?, ?, ?, ?)")) {
                 ins.setString(1, uuid.toString());
-                ins.setString(2, data);
-                ins.setLong(3, System.currentTimeMillis());
+                ins.setInt(2, slot);
+                ins.setString(3, kit.name());
+                ins.setString(4, data);
+                ins.setLong(5, System.currentTimeMillis());
                 ins.executeUpdate();
             }
             return null;
         });
     }
 
-    public void forget(UUID uuid) {
-        custom.remove(uuid);
+    private void delete(UUID uuid, int slot) {
+        Map<Integer, Saved> m = custom.get(uuid);
+        if (m != null) m.remove(slot);
+        plugin.database().submit(con -> {
+            try (PreparedStatement del = con.prepareStatement("delete from ls_duel_kit_slots where uuid = ? and slot = ?")) {
+                del.setString(1, uuid.toString());
+                del.setInt(2, slot);
+                del.executeUpdate();
+            }
+            try (PreparedStatement del = con.prepareStatement("delete from ls_duel_kits where uuid = ?")) {
+                del.setString(1, uuid.toString());
+                del.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    // ---------------------------------------------------------------- Anzeige-Helfer
+
+    private static String pretty(String spec) {
+        String[] p = spec.split(":");
+        String n = p[0].toLowerCase(Locale.ROOT).replace('_', ' ').replace("#", " – ");
+        StringBuilder sb = new StringBuilder(n);
+        if (p.length > 1 && !p[1].isBlank() && !p[1].equals("1")) sb.insert(0, p[1] + "× ");
+        if (p.length > 2) sb.append(" <dark_purple>(").append(p[2].replace("_", " ").replace(",", ", ")).append(")");
+        return sb.toString();
+    }
+
+    private static List<String> describe(ItemStack[] items) {
+        List<String> out = new ArrayList<>();
+        int n = 0;
+        for (ItemStack it : items) {
+            if (it == null || it.getType().isAir()) continue;
+            if (++n > 10) {
+                out.add("<dark_gray>  …");
+                break;
+            }
+            String name = it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+            StringBuilder ench = new StringBuilder();
+            for (var e : it.getEnchantments().entrySet())
+                ench.append(ench.isEmpty() ? " <dark_purple>(" : ", ").append(e.getKey().getKey().getKey().replace('_', ' ')).append(" ").append(e.getValue());
+            if (!ench.isEmpty()) ench.append(")");
+            out.add("<dark_gray>• <gray>" + (it.getAmount() > 1 ? it.getAmount() + "× " : "") + name + ench);
+        }
+        if (out.isEmpty()) out.add("<dark_gray>• leer");
+        return out;
+    }
+
+    private static Material icon(ItemStack[] items) {
+        for (ItemStack it : items) if (it != null && it.getType().name().endsWith("_SWORD")) return it.getType();
+        for (ItemStack it : items) if (it != null && !it.getType().isAir()) return it.getType();
+        return Material.CHEST;
     }
 
     // ---------------------------------------------------------------- Kit-Auswahl beim Herausfordern
@@ -270,9 +421,8 @@ public final class DuelKits implements Listener {
 
         @Override
         protected void build() {
-            List<PluginConfig.DuelKit> list = kits();
             int slot = 10;
-            for (PluginConfig.DuelKit k : list) {
+            for (PluginConfig.DuelKit k : kits()) {
                 if (slot > 15) break;
                 List<String> lore = new ArrayList<>();
                 for (String s : k.items) lore.add("<dark_gray>• <gray>" + pretty(s));
@@ -284,28 +434,112 @@ public final class DuelKits implements Listener {
                     plugin.combat().request(player, target, k.id);
                 });
             }
-            boolean has = custom.containsKey(player.getUniqueId());
-            set(16, new ItemBuilder(Material.ANVIL).name(kitName(CUSTOM))
-                    .lore(has ? "<dark_gray>↪</dark_gray> <green>Dein Kit ist gespeichert" : "<dark_gray>↪</dark_gray> <red>Noch kein eigenes Kit",
-                            "<dark_gray>↪</dark_gray> <gray>Jeder kämpft mit seinem eigenen Kit",
-                            "", "<dark_gray>»</dark_gray> <yellow>Linksklick: Herausfordern",
-                            "<dark_gray>»</dark_gray> <aqua>Rechtsklick: Kit bearbeiten (Kit-Schmiede)").glow(has).build(), e -> {
+            Saved act = slots(player.getUniqueId()).get(active(player));
+            List<String> lore = new ArrayList<>();
+            if (act != null) {
+                lore.add("<dark_gray>↪</dark_gray> <gray>Dein aktives Kit: <white>" + Text.escape(act.name()));
+                lore.addAll(describe(act.items()));
+            } else lore.add("<dark_gray>↪</dark_gray> <red>Noch kein eigenes Kit");
+            lore.add("<dark_gray>↪</dark_gray> <gray>Jeder kämpft mit seinem aktiven Kit");
+            lore.add("");
+            lore.add("<dark_gray>»</dark_gray> <yellow>Linksklick: Herausfordern");
+            lore.add("<dark_gray>»</dark_gray> <aqua>Rechtsklick: Meine Kits");
+            set(16, new ItemBuilder(Material.ANVIL).name(kitName(CUSTOM)).lore(lore).glow(act != null).build(), e -> {
                 click();
-                player.closeInventory();
-                if (e.getClick().isRightClick()) enter(player);
-                else plugin.combat().request(player, target, CUSTOM);
+                if (e.getClick().isRightClick()) new SlotsMenu(player).open();
+                else {
+                    player.closeInventory();
+                    plugin.combat().request(player, target, CUSTOM);
+                }
             });
             fill(Material.GRAY_STAINED_GLASS_PANE);
         }
     }
 
-    private static String pretty(String spec) {
-        String[] p = spec.split(":");
-        String n = p[0].toLowerCase(Locale.ROOT).replace('_', ' ');
-        StringBuilder sb = new StringBuilder(n);
-        if (p.length > 1 && !p[1].isBlank() && !p[1].equals("1")) sb.insert(0, p[1] + "× ");
-        if (p.length > 2) sb.append(" <dark_purple>(").append(p[2].replace("_", " ").replace(",", ", ")).append(")");
-        return sb.toString();
+    // ---------------------------------------------------------------- Meine Kits (Slots)
+
+    public void openSlots(Player p) {
+        load(p.getUniqueId()).whenComplete((v, e) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline()) new SlotsMenu(p).open();
+        }));
+    }
+
+    private final class SlotsMenu extends Menu {
+        SlotsMenu(Player player) {
+            super(DuelKits.this.plugin, player);
+            create(4, "<dark_gray>»</dark_gray> <gold>ᴍᴇɪɴᴇ ᴋɪᴛꜱ</gold>");
+        }
+
+        @Override
+        protected void build() {
+            int max = maxSlots(player);
+            int act = active(player);
+            Map<Integer, Saved> mine = slots(player.getUniqueId());
+            int[] pos = {10, 11, 12, 13, 14, 15, 16, 21, 23};
+            for (int i = 1; i <= 9; i++) {
+                int slot = i;
+                int at = pos[i - 1];
+                if (i > max) {
+                    set(at, new ItemBuilder(Material.GRAY_DYE).name("<dark_gray>Kit-Platz " + i + " <red>🔒")
+                            .lore("<dark_gray>↪</dark_gray> <gray>Mehr Kit-Plätze mit höherem Rang", "<dark_gray>↪</dark_gray> <gray>(Premium, Premium+, Elite …)").build());
+                    continue;
+                }
+                Saved s = mine.get(i);
+                if (s == null) {
+                    set(at, new ItemBuilder(Material.LIME_STAINED_GLASS_PANE).name("<green>Kit-Platz " + i + " <gray>(leer)")
+                            .lore("", "<dark_gray>»</dark_gray> <yellow>Klicke zum Erstellen").build(), e -> {
+                        click();
+                        enter(player, slot);
+                    });
+                    continue;
+                }
+                List<String> lore = new ArrayList<>(describe(s.items()));
+                lore.add("");
+                lore.add(slot == act ? "<dark_gray>↪</dark_gray> <green>✔ Aktiv (wird im Duell benutzt)" : "<dark_gray>»</dark_gray> <aqua>Rechtsklick: Als aktiv wählen");
+                lore.add("<dark_gray>»</dark_gray> <yellow>Linksklick: Bearbeiten");
+                lore.add("<dark_gray>»</dark_gray> <gold>Shift-Linksklick: Umbenennen");
+                lore.add("<dark_gray>»</dark_gray> <red>Shift-Rechtsklick: Löschen");
+                set(at, new ItemBuilder(icon(s.items())).name("<white>" + Text.escape(s.name()) + " <dark_gray>#" + slot).lore(lore)
+                        .glow(slot == act).hideFlags().build(), e -> {
+                    click();
+                    if (e.getClick().isShiftClick() && e.getClick().isRightClick()) {
+                        delete(player.getUniqueId(), slot);
+                        plugin.configs().send(player, "duel_kit_deleted", "name", Text.escape(s.name()));
+                        refresh();
+                    } else if (e.getClick().isShiftClick()) {
+                        player.closeInventory();
+                        renaming.put(player.getUniqueId(), slot);
+                        plugin.configs().send(player, "duel_kit_rename");
+                    } else if (e.getClick().isRightClick()) {
+                        active(player, slot);
+                        plugin.configs().send(player, "duel_kit_active", "name", Text.escape(s.name()));
+                        refresh();
+                    } else enter(player, slot);
+                });
+            }
+            set(31, new ItemBuilder(Material.BOOK).name("<gray>Info")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Kit-Plätze: <white>" + max,
+                            "<dark_gray>↪</dark_gray> <gray>Beim Herausfordern „Eigenes Kit“ wählen –",
+                            "<dark_gray>↪</dark_gray> <gray>jeder kämpft mit seinem <green>aktiven</green> <gray>Kit.").build());
+            fill(Material.GRAY_STAINED_GLASS_PANE);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onChat(AsyncChatEvent event) {
+        Player p = event.getPlayer();
+        Integer slot = renaming.remove(p.getUniqueId());
+        if (slot == null) return;
+        event.setCancelled(true);
+        String name = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+        if (name.length() > 24) name = name.substring(0, 24);
+        String fin = name.replaceAll("[<>]", "");
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Saved s = slots(p.getUniqueId()).get(slot);
+            if (s == null || fin.isBlank()) return;
+            store(p.getUniqueId(), slot, new Saved(fin, s.items()));
+            plugin.configs().send(p, "duel_kit_renamed", "name", Text.escape(fin));
+        });
     }
 
     // ---------------------------------------------------------------- Kit-Schmiede
@@ -332,8 +566,14 @@ public final class DuelKits implements Listener {
         if (b.getType().isAir() || b.isPassable()) b.setType(m);
     }
 
+    /** /duel kit – Kit-Übersicht */
     public void enter(Player p) {
+        openSlots(p);
+    }
+
+    public void enter(Player p, int slot) {
         if (!ed().enabled) return;
+        if (slot > maxSlots(p)) return;
         Location z = zone();
         if (z == null) {
             plugin.configs().send(p, "duel_kitzone_missing");
@@ -341,42 +581,47 @@ public final class DuelKits implements Listener {
         }
         if (plugin.combat().fighting(p) || plugin.lobby().isBuilding(p)) return;
         load(p.getUniqueId()).whenComplete((v, e) -> Bukkit.getScheduler().runTask(plugin, () -> {
-            if (!p.isOnline() || editing(p)) return;
-            if (plugin.parkour() != null) plugin.parkour().stop(p, false);
-            editing.put(p.getUniqueId(), p.getLocation());
+            if (!p.isOnline()) return;
+            Edit cur = editing.get(p.getUniqueId());
+            Location back = cur != null ? cur.back() : p.getLocation();
+            if (cur == null && plugin.parkour() != null) plugin.parkour().stop(p, false);
+            editing.put(p.getUniqueId(), new Edit(back, slot));
             plugin.cosmetics().clear(p);
             p.closeInventory();
             p.getInventory().clear();
-            ItemStack[] own = custom.get(p.getUniqueId());
-            if (own != null) p.getInventory().setContents(sanitizeAll(own));
-            else give(p, defaultKit());
+            Saved own = slots(p.getUniqueId()).get(slot);
+            if (own != null) p.getInventory().setContents(sanitizeAll(own.items()));
+            else givePreset(p, defaultKit());
             p.setGameMode(GameMode.ADVENTURE);
             p.setAllowFlight(false);
             p.setFlying(false);
             p.setLevel(Math.max(1, ed().xpLevels));
-            p.teleportAsync(z);
-            plugin.configs().send(p, "duel_kit_editor");
+            if (cur == null) p.teleportAsync(z);
+            plugin.configs().send(p, "duel_kit_editor", "slot", Integer.toString(slot));
         }));
     }
 
     public void save(Player p) {
-        if (!editing(p)) return;
+        Edit ed = editing.get(p.getUniqueId());
+        if (ed == null) return;
         ItemStack[] contents = sanitizeAll(p.getInventory().getContents());
-        p.getInventory().setContents(contents); // Spieler sieht, was wirklich gespeichert wurde
-        store(p.getUniqueId(), contents);
+        p.getInventory().setContents(contents);
+        Saved old = slots(p.getUniqueId()).get(ed.slot());
+        store(p.getUniqueId(), ed.slot(), new Saved(old != null ? old.name() : "Kit " + ed.slot(), contents));
+        if (slots(p.getUniqueId()).size() == 1 || old == null && active(p) > maxSlots(p)) active(p, ed.slot());
         plugin.configs().send(p, "duel_kit_saved");
         p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_USE, 0.6f, 1.4f);
     }
 
     public void reset(Player p) {
         if (!editing(p)) return;
-        give(p, defaultKit());
+        givePreset(p, defaultKit());
         plugin.configs().send(p, "duel_kit_reset");
     }
 
     public void leave(Player p, boolean teleport) {
-        Location back = editing.remove(p.getUniqueId());
-        if (back == null) return;
+        Edit e = editing.remove(p.getUniqueId());
+        if (e == null) return;
         p.closeInventory();
         p.getInventory().clear();
         p.setLevel(0);
@@ -387,26 +632,104 @@ public final class DuelKits implements Listener {
     }
 
     public void openItems(Player p) {
-        if (editing(p)) new ItemsMenu(p).open();
+        if (editing(p)) new ItemsMenu(p, Category.WEAPONS).open();
+    }
+
+    public void openEnchant(Player p) {
+        if (editing(p)) new EnchantPickMenu(p).open();
+    }
+
+    // ---------------------------------------------------------------- Item-Auswahl mit Kategorien
+
+    enum Category {
+        WEAPONS("Waffen", Material.IRON_SWORD), ARMOR("Rüstung", Material.IRON_CHESTPLATE), RANGED("Fernkampf", Material.BOW),
+        FOOD("Essen & Heilung", Material.GOLDEN_APPLE), POTIONS("Tränke", Material.SPLASH_POTION), OTHER("Sonstiges", Material.ENDER_PEARL);
+
+        final String title;
+        final Material icon;
+
+        Category(String title, Material icon) {
+            this.title = title;
+            this.icon = icon;
+        }
+
+        static Category of(Material m) {
+            String n = m.name();
+            if (n.endsWith("_SWORD") || n.endsWith("_AXE") || m == Material.TRIDENT || m == Material.MACE) return WEAPONS;
+            if (n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS") || m == Material.SHIELD) return ARMOR;
+            if (m == Material.BOW || m == Material.CROSSBOW || n.contains("ARROW") || m == Material.SNOWBALL || m == Material.EGG
+                    || m == Material.FISHING_ROD || m == Material.WIND_CHARGE) return RANGED;
+            if (n.contains("POTION")) return POTIONS;
+            if (m.isEdible()) return FOOD;
+            return OTHER;
+        }
+    }
+
+    /** Sortierung innerhalb einer Kategorie: Material-Stufe (Holz → Netherite), dann Name */
+    private static int tier(Material m) {
+        String n = m.name();
+        if (n.startsWith("WOODEN") || n.startsWith("LEATHER")) return 0;
+        if (n.startsWith("STONE") || n.startsWith("CHAINMAIL")) return 1;
+        if (n.startsWith("GOLDEN") && !n.contains("APPLE") && !n.contains("CARROT")) return 2;
+        if (n.startsWith("IRON")) return 3;
+        if (n.startsWith("DIAMOND")) return 4;
+        if (n.startsWith("NETHERITE")) return 5;
+        return 6;
+    }
+
+    private static int slotOrder(Material m) {
+        String n = m.name();
+        if (n.endsWith("_HELMET")) return 0;
+        if (n.endsWith("_CHESTPLATE")) return 1;
+        if (n.endsWith("_LEGGINGS")) return 2;
+        if (n.endsWith("_BOOTS")) return 3;
+        return 4;
     }
 
     private final class ItemsMenu extends Menu {
-        ItemsMenu(Player player) {
+        private Category cat;
+
+        ItemsMenu(Player player, Category cat) {
             super(DuelKits.this.plugin, player);
+            this.cat = cat;
             create(6, "<dark_gray>»</dark_gray> <gold>ᴋɪᴛ-ꜱᴄʜᴍɪᴇᴅᴇ</gold> <dark_gray>·</dark_gray> <gray>Items");
         }
 
         @Override
         protected void build() {
-            int slot = 0;
+            // Kategorie-Reiter
+            int t = 1;
+            for (Category c : Category.values()) {
+                Category cc = c;
+                set(t++, new ItemBuilder(c.icon).name((c == cat ? "<green>▶ " : "<gray>") + c.title).glow(c == cat).hideFlags().build(), e -> {
+                    click();
+                    cat = cc;
+                    refresh();
+                });
+            }
+            List<Map.Entry<String, Integer>> list = new ArrayList<>();
             for (var e : allowed().entrySet()) {
+                Material m = Material.matchMaterial(e.getKey().split("#")[0]);
+                if (m != null && Category.of(m) == cat) list.add(e);
+            }
+            list.sort((a, b) -> {
+                Material ma = Material.matchMaterial(a.getKey().split("#")[0]), mb = Material.matchMaterial(b.getKey().split("#")[0]);
+                int c = Integer.compare(tier(ma), tier(mb));
+                if (c == 0) c = Integer.compare(slotOrder(ma), slotOrder(mb));
+                return c != 0 ? c : a.getKey().compareTo(b.getKey());
+            });
+            int slot = 18;
+            for (var e : list) {
                 if (slot >= 45) break;
-                Material m = e.getKey();
+                String k = e.getKey();
                 int max = e.getValue();
-                set(slot++, new ItemBuilder(m).lore("<dark_gray>↪</dark_gray> <gray>Max. im Kit: <white>" + max,
-                        "", "<dark_gray>»</dark_gray> <yellow>Klick: 1 · Shift-Klick: Stapel").build(), ev -> {
-                    int amount = ev.getClick().isShiftClick() ? Math.min(max, m.getMaxStackSize()) : 1;
-                    var left = player.getInventory().addItem(new ItemStack(m, amount));
+                ItemStack shown = fromKey(k, 1);
+                if (shown == null) continue;
+                set(slot++, new ItemBuilder(shown).lore("<dark_gray>↪</dark_gray> <gray>Max. im Kit: <white>" + max,
+                        "", "<dark_gray>»</dark_gray> <yellow>Klick: 1 · Shift-Klick: Maximum").build(), ev -> {
+                    int amount = ev.getClick().isShiftClick() ? Math.min(max, shown.getMaxStackSize()) : 1;
+                    ItemStack give = fromKey(k, amount);
+                    var left = player.getInventory().addItem(give);
                     if (left.isEmpty()) click();
                     else deny();
                 });
@@ -415,13 +738,22 @@ public final class DuelKits implements Listener {
                 player.closeInventory();
                 save(player);
             });
+            set(46, new ItemBuilder(Material.ENCHANTED_BOOK).name("<light_purple>Verzaubern").lore("<dark_gray>↪</dark_gray> <gray>Item wählen & Verzauberung anklicken").build(), e -> {
+                click();
+                new EnchantPickMenu(player).open();
+            });
             set(47, new ItemBuilder(Material.HOPPER).name("<yellow>Inventar leeren").build(), e -> {
                 click();
                 player.getInventory().clear();
             });
-            set(49, new ItemBuilder(Material.IRON_SWORD).name("<gold>Standard-Kit laden").hideFlags().build(), e -> {
+            set(48, new ItemBuilder(Material.IRON_SWORD).name("<gold>Vorlage laden")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Ein festes Kit als Startpunkt").hideFlags().build(), e -> {
                 click();
-                reset(player);
+                new PresetMenu(player).open();
+            });
+            set(50, new ItemBuilder(Material.CHEST).name("<aqua>Meine Kits").build(), e -> {
+                click();
+                new SlotsMenu(player).open();
             });
             set(53, new ItemBuilder(Material.BARRIER).name("<red>Kit-Schmiede verlassen").lore("<dark_gray>(ohne Speichern)").build(), e -> {
                 player.closeInventory();
@@ -429,6 +761,144 @@ public final class DuelKits implements Listener {
             });
             fill(Material.GRAY_STAINED_GLASS_PANE);
         }
+    }
+
+    private final class PresetMenu extends Menu {
+        PresetMenu(Player player) {
+            super(DuelKits.this.plugin, player);
+            create(3, "<dark_gray>»</dark_gray> <gold>Vorlage laden");
+        }
+
+        @Override
+        protected void build() {
+            int slot = 10;
+            for (PluginConfig.DuelKit k : kits()) {
+                if (slot > 16) break;
+                List<String> lore = new ArrayList<>();
+                for (String s : k.items) lore.add("<dark_gray>• <gray>" + pretty(s));
+                lore.add("");
+                lore.add("<dark_gray>»</dark_gray> <yellow>Klicke zum Laden (ersetzt dein Inventar)");
+                set(slot++, new ItemBuilder(ItemBuilder.material(k.icon, Material.IRON_SWORD)).name(k.name).lore(lore).hideFlags().build(), e -> {
+                    click();
+                    givePreset(player, k.id);
+                    player.getInventory().setContents(sanitizeAll(player.getInventory().getContents()));
+                    player.closeInventory();
+                });
+            }
+            fill(Material.GRAY_STAINED_GLASS_PANE);
+        }
+    }
+
+    // ---------------------------------------------------------------- Verzaubern per GUI
+
+    private final class EnchantPickMenu extends Menu {
+        EnchantPickMenu(Player player) {
+            super(DuelKits.this.plugin, player);
+            create(6, "<dark_gray>»</dark_gray> <light_purple>Verzaubern</light_purple> <dark_gray>·</dark_gray> <gray>Item wählen");
+        }
+
+        @Override
+        protected void build() {
+            ItemStack[] inv = player.getInventory().getContents();
+            int at = 0;
+            for (int i = 0; i < inv.length && at < 45; i++) {
+                ItemStack it = inv[i];
+                if (it == null || it.getType().isAir()) continue;
+                boolean any = false;
+                for (String key : ed().maxEnchant.keySet()) {
+                    Enchantment e = ench(key);
+                    if (e != null && maxLevel(e) > 0 && e.canEnchantItem(new ItemStack(it.getType()))) {
+                        any = true;
+                        break;
+                    }
+                }
+                if (!any) continue;
+                int invSlot = i;
+                set(at++, new ItemBuilder(it.clone()).lore("", "<dark_gray>»</dark_gray> <light_purple>Klicke zum Verzaubern").build(), e -> {
+                    click();
+                    new EnchantMenu(player, invSlot).open();
+                });
+            }
+            if (at == 0) set(22, new ItemBuilder(Material.BARRIER).name("<red>Keine verzauberbaren Items im Kit").build());
+            set(49, new ItemBuilder(Material.ARROW).name("<gray>Zurück zu den Items").build(), e -> {
+                click();
+                openItems(player);
+            });
+            fill(Material.GRAY_STAINED_GLASS_PANE);
+        }
+    }
+
+    private final class EnchantMenu extends Menu {
+        private final int invSlot;
+
+        EnchantMenu(Player player, int invSlot) {
+            super(DuelKits.this.plugin, player);
+            this.invSlot = invSlot;
+            create(6, "<dark_gray>»</dark_gray> <light_purple>Verzaubern");
+        }
+
+        @Override
+        protected void build() {
+            ItemStack it = player.getInventory().getItem(invSlot);
+            if (it == null || it.getType().isAir()) {
+                new EnchantPickMenu(player).open();
+                return;
+            }
+            set(4, new ItemBuilder(it.clone()).build());
+            int row = 1;
+            for (String key : ed().maxEnchant.keySet()) {
+                Enchantment e = ench(key);
+                if (e == null || maxLevel(e) <= 0 || !e.canEnchantItem(new ItemStack(it.getType()))) continue;
+                if (row > 4) break;
+                int cur = it.getEnchantmentLevel(e);
+                String name = key.replace('_', ' ');
+                name = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+                set(row * 9 + 1, new ItemBuilder(Material.ENCHANTED_BOOK).name("<light_purple>" + name)
+                        .lore("<dark_gray>↪</dark_gray> <gray>Aktuell: " + (cur > 0 ? "<white>" + cur : "<dark_gray>—"),
+                                "<dark_gray>↪</dark_gray> <gray>Maximal: <white>" + maxLevel(e)).build());
+                for (int lvl = 1; lvl <= Math.min(5, maxLevel(e)); lvl++) {
+                    int l = lvl;
+                    boolean on = cur == lvl;
+                    set(row * 9 + 1 + lvl, new ItemBuilder(on ? Material.LIME_STAINED_GLASS_PANE : Material.PURPLE_STAINED_GLASS_PANE)
+                            .name((on ? "<green>✔ " : "<light_purple>") + name + " " + roman(lvl)).build(), ev -> {
+                        apply(e, l);
+                    });
+                }
+                set(row * 9 + 8, new ItemBuilder(Material.RED_STAINED_GLASS_PANE).name("<red>Entfernen").build(), ev -> apply(e, 0));
+                row++;
+            }
+            set(49, new ItemBuilder(Material.ARROW).name("<gray>Anderes Item").build(), e -> {
+                click();
+                new EnchantPickMenu(player).open();
+            });
+            fill(Material.GRAY_STAINED_GLASS_PANE);
+        }
+
+        private void apply(Enchantment e, int level) {
+            ItemStack it = player.getInventory().getItem(invSlot);
+            if (it == null || it.getType().isAir()) return;
+            ItemStack copy = it.clone();
+            copy.removeEnchantment(e);
+            if (level > 0) {
+                for (Enchantment other : new ArrayList<>(copy.getEnchantments().keySet()))
+                    if (other.conflictsWith(e)) copy.removeEnchantment(other);   // z. B. Schärfe ↔ Bann
+                copy.addUnsafeEnchantment(e, Math.min(level, maxLevel(e)));
+            }
+            player.getInventory().setItem(invSlot, copy);
+            player.playSound(player.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.6f, 1.2f);
+            refresh();
+        }
+    }
+
+    private static String roman(int n) {
+        return switch (n) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            case 4 -> "IV";
+            case 5 -> "V";
+            default -> Integer.toString(n);
+        };
     }
 
     // ---------------------------------------------------------------- Regeln in der Schmiede
@@ -444,7 +914,6 @@ public final class DuelKits implements Listener {
                 return;
             }
         }
-        // Essen/Bögen etc. nicht benutzen, nur bauen
         if (event.getAction() == Action.RIGHT_CLICK_AIR || event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             event.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
             if (p.isSneaking()) openItems(p);
@@ -453,7 +922,7 @@ public final class DuelKits implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
-        if (editing(event.getPlayer())) event.getItemDrop().remove(); // Wegwerfen = löschen
+        if (editing(event.getPlayer())) event.getItemDrop().remove();
     }
 
     @EventHandler
@@ -469,7 +938,7 @@ public final class DuelKits implements Listener {
         for (int i = 0; i < offers.length; i++) {
             if (i < fitting.size()) {
                 Enchantment e = fitting.get(i);
-                int lvl = Math.min(maxLevel(e), item.getEnchantmentLevel(e) + 1 + i / 3);
+                int lvl = Math.min(maxLevel(e), item.getEnchantmentLevel(e) + 1);
                 offers[i] = new EnchantmentOffer(e, lvl, i + 1);
             } else offers[i] = null;
         }
@@ -479,9 +948,8 @@ public final class DuelKits implements Listener {
     public void onEnchant(EnchantItemEvent event) {
         Player p = event.getEnchanter();
         if (!editing(p)) return;
-        // Nur die angezeigte Verzauberung, gedeckelt
         Enchantment hint = event.getEnchantmentHint();
-        int lvl = Math.min(maxLevel(hint), Math.max(1, event.getLevelHint()));
+        int lvl = hint == null ? 0 : Math.min(maxLevel(hint), Math.max(1, event.getLevelHint()));
         event.getEnchantsToAdd().clear();
         if (hint != null && lvl > 0) event.getEnchantsToAdd().put(hint, lvl);
         else event.setCancelled(true);
@@ -493,9 +961,7 @@ public final class DuelKits implements Listener {
         if (!(event.getView().getPlayer() instanceof Player p) || !editing(p)) return;
         ItemStack result = event.getResult();
         if (result == null || result.getType().isAir()) return;
-        Map<Material, Integer> allowed = allowed();
-        ItemStack clean = sanitize(result, allowed, new HashMap<>());
-        event.setResult(clean);
+        event.setResult(sanitize(result, allowed(), new java.util.HashMap<>()));
         try {
             event.getView().setRepairCost(1);
         } catch (Throwable ignored) {
@@ -531,5 +997,6 @@ public final class DuelKits implements Listener {
         Player p = event.getPlayer();
         if (editing(p)) leave(p, false);
         custom.remove(p.getUniqueId());
+        renaming.remove(p.getUniqueId());
     }
 }

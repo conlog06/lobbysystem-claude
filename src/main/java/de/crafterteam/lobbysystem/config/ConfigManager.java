@@ -168,6 +168,17 @@ public final class ConfigManager {
             config.migrations.add("ranks_shop_2_9");
             changed = true;
         }
+        if (!config.migrations.contains("kit_items_2_24")) {
+            // neue Items (Netherite, Dreizack, Tränke, Enderperlen …) zur Erlaubt-Liste hinzufügen, eigene Einträge bleiben
+            java.util.Set<String> have = new java.util.HashSet<>();
+            for (String s : config.duels.editor.allowedItems) have.add(s.split(":")[0].toUpperCase(java.util.Locale.ROOT));
+            for (String s : PluginConfig.defaultAllowedItems())
+                if (have.add(s.split(":")[0].toUpperCase(java.util.Locale.ROOT))) config.duels.editor.allowedItems.add(s);
+            config.duels.editor.maxEnchant.putIfAbsent("impaling", 2);
+            config.duels.editor.maxEnchant.putIfAbsent("loyalty", 2);
+            config.migrations.add("kit_items_2_24");
+            changed = true;
+        }
         if (!config.migrations.contains("sit_2_23")) {
             if (config.sit.yOffset == 0.3) config.sit.yOffset = 0.55;
             config.migrations.add("sit_2_23");

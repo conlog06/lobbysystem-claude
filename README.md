@@ -19,6 +19,13 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.24
+- **Emotes** (`/emote`, auch im Minispiele-Menü): Winken, Herz, GG, Lachen, Klatschen, Wütend, Weinen, Jubeln, Müde – Premium: Tanzen, Flexen, Regenbogen, Donner, Verliebt, König. Sprechblase folgt dem Spieler, Cooldown in `emotes.cooldownSeconds`.
+- **Spieler-Profil**: Rechtsklick auf einen Spieler oder `/profil <Name>` – Rang, Clan, Level, Spielzeit, Kekse, Spielmodus-Stats + Buttons für Freund, Party, Duell, TicTacToe, 4 Gewinnt.
+- **Mehrere eigene Kits**: Standard 2, Premium 3, Premium+ 4, Elite 5, Legende 6 (`duels.editor.slots`). Kits benennen, aktiv setzen, löschen, Vorlage laden (`/duel kit`).
+- **Kit-Schmiede**: Item-GUI mit Kategorien (Waffen, Rüstung, Fernkampf, Essen, Tränke, Sonstiges), sortiert, viele neue Items (Netherite, Dreizack, Enderperlen, Wurfladung, Tränke `SPLASH_POTION#HEALING`). Verzaubern per GUI (`/duel kit enchant`), Konflikte (Schärfe/Bann) werden automatisch gelöst.
+- Online-Status heilt sich selbst (Freunde wurden nach schnellem Reconnect als offline angezeigt).
+
 ## Neu in 2.23
 
 - **Duell-Kits:** `/duel <Spieler>` öffnet die Kit-Auswahl (Klassisch, Diamant, Bogenschütze, UHC, Axt & Schild – in `duels.kits` frei definierbar) oder **Eigenes Kit**.

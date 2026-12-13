@@ -29,6 +29,12 @@ public final class ItemBuilder {
         this.meta = item.getItemMeta();
     }
 
+    /** Auf Basis eines vorhandenen Items (Verzauberungen, Tränke bleiben erhalten). */
+    public ItemBuilder(ItemStack base) {
+        this.item = base == null ? new ItemStack(Material.STONE) : base.clone();
+        this.meta = item.getItemMeta();
+    }
+
     public static Material material(String name, Material fallback) {
         if (name == null) return fallback;
         Material m = Material.matchMaterial(name.trim().toUpperCase());

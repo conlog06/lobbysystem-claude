@@ -152,12 +152,12 @@ public final class ProfileMenu extends Menu {
         fill(Material.GRAY_STAINED_GLASS_PANE);
     }
 
-    private static String badge(de.crafterteam.lobbysystem.config.ConfigManager.Rank rank) {
+    static String badge(de.crafterteam.lobbysystem.config.ConfigManager.Rank rank) {
         String icon = Text.icon("r_" + de.crafterteam.lobbysystem.display.SidebarManager.badgeKey(rank));
         return icon == null ? "" : icon + " ";
     }
 
-    private static String title(String game) {
+    static String title(String game) {
         String t = TITLES.get(game);
         if (t != null) return t;
         return switch (game) {
@@ -171,7 +171,7 @@ public final class ProfileMenu extends Menu {
     /** wird beim Bauen aus integrations.games befüllt */
     private static java.util.Map<String, String> TITLES = java.util.Map.of();
 
-    private static Material icon(String game) {
+    static Material icon(String game) {
         return switch (game) {
             case "missilewars" -> Material.TNT;
             case "bedwars" -> Material.RED_BED;

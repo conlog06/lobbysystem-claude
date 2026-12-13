@@ -67,6 +67,7 @@ public class PluginConfig {
     public GameNpcs gameNpcs = new GameNpcs();
     public Pvp pvp = new Pvp();
     public Duels duels = new Duels();
+    public Emotes emotes = new Emotes();
     public BoardGames boardGames = new BoardGames();
     public Season season = new Season();
     public Crates crates = new Crates();
@@ -701,17 +702,60 @@ public class PluginConfig {
         public int radius = 8;
         /** XP-Level zum Verzaubern (wird immer wieder aufgefüllt) */
         public int xpLevels = 30;
-        /** MATERIAL[:Max-Anzahl im Kit] */
-        public List<String> allowedItems = new ArrayList<>(List.of(
-                "WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "DIAMOND_SWORD", "STONE_AXE", "IRON_AXE", "DIAMOND_AXE",
-                "BOW", "CROSSBOW", "ARROW:64", "SPECTRAL_ARROW:16", "SHIELD", "FISHING_ROD", "SNOWBALL:16", "EGG:16",
-                "GOLDEN_APPLE:4", "COOKED_BEEF:32", "GOLDEN_CARROT:32", "BREAD:32",
-                "LEATHER_HELMET", "LEATHER_CHESTPLATE", "LEATHER_LEGGINGS", "LEATHER_BOOTS",
-                "CHAINMAIL_HELMET", "CHAINMAIL_CHESTPLATE", "CHAINMAIL_LEGGINGS", "CHAINMAIL_BOOTS",
-                "IRON_HELMET", "IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS",
-                "DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS", "DIAMOND_BOOTS"));
+        /** Anzahl eigener Kits: Permission → Plätze (leer = alle Spieler, höchster Wert zählt) */
+        public Map<String, Integer> slots = defaultKitSlots();
+        /** MATERIAL[#TRANK][:Max-Anzahl im Kit] */
+        public List<String> allowedItems = defaultAllowedItems();
         /** Erlaubte Verzauberungen → Maximalstufe */
         public Map<String, Integer> maxEnchant = defaultMaxEnchant();
+    }
+
+    public static class Emotes {
+        public boolean enabled = true;
+        public int cooldownSeconds = 5;
+        /** Permission für Premium-Emotes (Tanzen, Flexen, Regenbogen, Donner, Verliebt, König) */
+        public String premiumPermission = "lobbysystem.emote.premium";
+        /** Rechtsklick auf einen Spieler öffnet sein Profil */
+        public boolean profileOnRightClick = true;
+    }
+
+    private static Map<String, Integer> defaultKitSlots() {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        m.put("", 2);
+        m.put("lobbysystem.rank.premium", 3);
+        m.put("lobbysystem.rank.premiumplus", 4);
+        m.put("lobbysystem.rank.elite", 5);
+        m.put("lobbysystem.rank.legende", 6);
+        m.put("lobbysystem.rank.youtuber", 5);
+        m.put("lobbysystem.rank.sup", 6);
+        m.put("lobbysystem.duel.kits.max", 9);
+        return m;
+    }
+
+    public static List<String> defaultAllowedItems() {
+        return new ArrayList<>(List.of(
+                // Waffen
+                "WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "GOLDEN_SWORD", "DIAMOND_SWORD", "NETHERITE_SWORD",
+                "STONE_AXE", "IRON_AXE", "GOLDEN_AXE", "DIAMOND_AXE", "NETHERITE_AXE", "TRIDENT",
+                // Rüstung
+                "LEATHER_HELMET", "LEATHER_CHESTPLATE", "LEATHER_LEGGINGS", "LEATHER_BOOTS",
+                "CHAINMAIL_HELMET", "CHAINMAIL_CHESTPLATE", "CHAINMAIL_LEGGINGS", "CHAINMAIL_BOOTS",
+                "GOLDEN_HELMET", "GOLDEN_CHESTPLATE", "GOLDEN_LEGGINGS", "GOLDEN_BOOTS",
+                "IRON_HELMET", "IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS",
+                "DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS", "DIAMOND_BOOTS",
+                "NETHERITE_HELMET", "NETHERITE_CHESTPLATE", "NETHERITE_LEGGINGS", "NETHERITE_BOOTS",
+                "TURTLE_HELMET", "SHIELD",
+                // Fernkampf
+                "BOW", "CROSSBOW", "ARROW:64", "SPECTRAL_ARROW:32", "SNOWBALL:16", "EGG:16", "FISHING_ROD", "WIND_CHARGE:8",
+                // Essen & Heilung
+                "GOLDEN_APPLE:6", "COOKED_BEEF:64", "COOKED_PORKCHOP:64", "GOLDEN_CARROT:64", "BREAD:64", "BAKED_POTATO:64",
+                "COOKIE:64", "PUMPKIN_PIE:32", "MUSHROOM_STEW:4",
+                // Tränke
+                "SPLASH_POTION#HEALING:4", "SPLASH_POTION#STRONG_HEALING:2", "SPLASH_POTION#REGENERATION:2",
+                "SPLASH_POTION#POISON:2", "SPLASH_POTION#SLOWNESS:2", "SPLASH_POTION#WEAKNESS:2",
+                "POTION#STRENGTH:1", "POTION#SWIFTNESS:2", "POTION#FIRE_RESISTANCE:1", "POTION#LEAPING:1", "POTION#REGENERATION:2",
+                // Sonstiges
+                "ENDER_PEARL:4"));
     }
 
     private static Map<String, Integer> defaultMaxEnchant() {
@@ -735,6 +779,8 @@ public class PluginConfig {
         m.put("quick_charge", 2);
         m.put("piercing", 2);
         m.put("multishot", 1);
+        m.put("impaling", 2);
+        m.put("loyalty", 2);
         return m;
     }
 
@@ -1371,6 +1417,13 @@ public class PluginConfig {
                 + "<green><click:run_command:'/duel kit save'><hover:show_text:'Kit speichern'>[Speichern]</hover></click> "
                 + "<gold><click:run_command:'/duel kit reset'><hover:show_text:'Standard-Kit laden'>[Zurücksetzen]</hover></click> "
                 + "<red><click:run_command:'/duel kit leave'><hover:show_text:'Ohne Speichern verlassen'>[Verlassen]</hover></click>");
+        m.put("emote_premium", "<red>Dieses Emote gibt es ab <gold>Premium</gold><red>. <gray>(/rankshop)");
+        m.put("emote_cooldown", "<red>Warte noch <white>{seconds}s</white><red>, bevor du wieder ein Emote machst.");
+        m.put("emote_unknown", "<red>Unbekanntes Emote. <gray>/emote für die Liste");
+        m.put("duel_kit_deleted", "<gray>Kit <white>{name}</white> <gray>gelöscht.");
+        m.put("duel_kit_rename", "<gold>Schreib den neuen Kit-Namen in den Chat <gray>(max. 24 Zeichen):");
+        m.put("duel_kit_renamed", "<green>Kit umbenannt in <white>{name}</white><green>.");
+        m.put("duel_kit_active", "<green>Aktives Kit: <white>{name}</white> <gray>– damit kämpfst du bei „Eigenes Kit“.");
         m.put("duel_kit_saved", "<green>Kit gespeichert! <gray>Wähle beim Herausfordern <gold>Eigenes Kit</gold><gray>. <red><click:run_command:'/duel kit leave'>[Verlassen]</click>");
         m.put("duel_kit_reset", "<gray>Standard-Kit geladen.");
         m.put("duel_kit_zone_border", "<red>Bleib in der Kit-Schmiede. <gray>(/duel kit leave zum Verlassen)");

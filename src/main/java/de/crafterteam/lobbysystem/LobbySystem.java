@@ -70,6 +70,7 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.progression.CrateWorld crateWorld;
     private de.crafterteam.lobbysystem.progression.BoosterManager boosters;
     private de.crafterteam.lobbysystem.lobby.CombatManager combat;
+    private de.crafterteam.lobbysystem.lobby.EmoteManager emotes;
     private de.crafterteam.lobbysystem.lobby.DuelArenaGenerator duelArenas;
     private de.crafterteam.lobbysystem.lobby.AfkTracker afk;
     private de.crafterteam.lobbysystem.lobby.BoardGameInvites boardGames;
@@ -174,6 +175,10 @@ public final class LobbySystem extends JavaPlugin {
             votes = new de.crafterteam.lobbysystem.progression.VoteListener(this);
             if (configs.cfg().votes.enabled && pm.getPlugin("Votifier") != null) votes.register();
             pm.registerEvents(cosmetics.pets(), this);
+            emotes = new de.crafterteam.lobbysystem.lobby.EmoteManager(this);
+            pm.registerEvents(emotes, this);
+            register("emote", emotes);
+            register("profil", emotes);
             if (configs.cfg().parkour.enabled) {
                 parkour = new de.crafterteam.lobbysystem.lobby.ParkourManager(this);
                 pm.registerEvents(parkour, this);
@@ -408,6 +413,7 @@ public final class LobbySystem extends JavaPlugin {
         }
         Bukkit.getScheduler().cancelTasks(this);
         if (parkour != null) parkour.shutdown();
+        if (emotes != null) emotes.shutdown();
         if (cosmetics != null) cosmetics.shutdown();
         if (npcs != null) npcs.despawnAll();
         if (leaderboards != null) leaderboards.despawnAll();
@@ -534,6 +540,10 @@ public final class LobbySystem extends JavaPlugin {
 
     public de.crafterteam.lobbysystem.lobby.AfkTracker afk() {
         return afk;
+    }
+
+    public de.crafterteam.lobbysystem.lobby.EmoteManager emotes() {
+        return emotes;
     }
 
     public de.crafterteam.lobbysystem.lobby.CombatManager combat() {

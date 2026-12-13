@@ -110,6 +110,14 @@ public final class FunMenu extends Menu {
                             "<dark_gray>↪</dark_gray> <gray>Alle: " + de.crafterteam.lobbysystem.progression.Rewards.inline(plugin, cfg.presents.rewardAll),
                             "", "<dark_gray>»</dark_gray> <gray>Unentdeckte Geschenke <white>glitzern</white><gray>, wenn du nah bist").glow(found >= total).build());
         }
+        if (plugin.emotes() != null && cfg.emotes.enabled) {
+            set(40, new ItemBuilder(Material.FIREWORK_STAR).name("<gradient:#f7971e:#ffd200><b>ᴇᴍᴏᴛᴇꜱ</b></gradient>")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Winken, Tanzen, GG & mehr", "<dark_gray>↪</dark_gray> <gold>✦ Premium-Emotes ab Premium",
+                            "", "<dark_gray>»</dark_gray> <yellow>Klicke zum Öffnen <dark_gray>(/emote)").build(), e -> {
+                click();
+                plugin.emotes().open(player);
+            });
+        }
         if (plugin.advent() != null && plugin.advent().today() > 0) {
             boolean open = plugin.advent().opened(d, plugin.advent().today());
             set(24, new ItemBuilder(open ? Material.CHEST_MINECART : Material.CHEST).name("<red><b>ᴀᴅᴠᴇɴᴛꜱᴋᴀʟᴇɴᴅᴇʀ</b>")
