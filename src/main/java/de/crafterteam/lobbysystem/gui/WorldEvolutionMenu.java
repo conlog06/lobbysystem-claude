@@ -32,14 +32,20 @@ public final class WorldEvolutionMenu extends Menu {
         create(3, "<dark_gray>↪</dark_gray> <gradient:#56ab2f:#a8e063>World Evolution</gradient>");
     }
 
+    private static volatile boolean warned;
+
     public static void open(LobbySystem plugin, Player player, String server) {
         String id = player.getUniqueId().toString();
+        // WorldEvolution-Tabellen liegen evtl. in einer anderen Datenbank (config: integrations.worldEvolutionDatabase)
+        String schema = plugin.configs().cfg().integrations.worldEvolutionDatabase;
+        String px = schema == null || schema.isBlank() ? "" : schema.trim() + ".";
         plugin.database().submit(con -> {
+          try {
             // aktives Profil – sonst das erste eigene (ältere Profile haben evtl. keinen ct_active_island-Eintrag)
             try (PreparedStatement ps = con.prepareStatement("select i.start_path, i.sky_unlocked, i.city_unlocked, i.phase, i.broken, "
-                    + "(select count(*) from ct_island_themes t where t.island_id = i.id) "
-                    + "from ct_islands i left join ct_active_island a on a.uuid = ? and a.island_id = i.id "
-                    + "where i.owner = ? or i.id in (select island_id from ct_island_members where uuid = ?) "
+                    + "(select count(*) from " + px + "ct_island_themes t where t.island_id = i.id) "
+                    + "from " + px + "ct_islands i left join " + px + "ct_active_island a on a.uuid = ? and a.island_id = i.id "
+                    + "where i.owner = ? or i.id in (select island_id from " + px + "ct_island_members where uuid = ?) "
                     + "order by (a.island_id is not null) desc, i.id limit 1")) {
                 ps.setString(1, id);
                 ps.setString(2, id);
@@ -50,6 +56,15 @@ public final class WorldEvolutionMenu extends Menu {
                     return new Status(rs.getString(1), rs.getBoolean(2), rs.getBoolean(3), level);
                 }
             }
+          } catch (java.sql.SQLException e) {
+            // WorldEvolution-Tabellen nicht erreichbar → Menü ohne Fortschritt, nur einmal melden
+            if (!warned) {
+                warned = true;
+                plugin.getLogger().info("WorldEvolution-Fortschritt nicht lesbar (" + e.getMessage()
+                        + ") – Datenbankname in config.json → integrations.worldEvolutionDatabase eintragen.");
+            }
+            return null;
+          }
         }).exceptionally(e -> null).thenAccept(status -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (player.isOnline()) new WorldEvolutionMenu(plugin, player, server, status).open();
         }));

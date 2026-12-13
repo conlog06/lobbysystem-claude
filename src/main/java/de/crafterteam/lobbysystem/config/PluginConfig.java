@@ -559,6 +559,8 @@ public class PluginConfig {
     public static class Integrations {
         /** Coins als Vault-Economy für andere Plugins (Shops, Jobs …) – benötigt Vault */
         public boolean vault = true;
+        /** Datenbank, in der WorldEvolution seine Tabellen (ct_islands …) hat – leer = dieselbe wie LobbySystem */
+        public String worldEvolutionDatabase = "";
         /** Ränge aus LuckPerms (Gruppe, Prefix, Gewichtung) statt ranks.json – benötigt LuckPerms */
         public boolean luckPermsRanks = false;
         /** Stats anderer Spielmodi im Profil: game-id → Anzeigename */
