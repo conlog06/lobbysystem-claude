@@ -268,6 +268,14 @@ public final class CombatManager implements Listener {
             for (Player p : new Player[]{a, b}) if (p.isOnline()) c().send(p, "duel_teleport_failed");
             endDuel(duel, null);
         }));
+        // Kontrolle: sind beide wirklich in der Arena angekommen?
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (duels.get(a.getUniqueId()) != duel) return;
+            for (Player p : new Player[]{a, b}) {
+                if (p.isOnline() && !p.getWorld().getName().equals(duel.world))
+                    plugin.getLogger().warning("Duell: " + p.getName() + " ist nicht in der Arena-Welt " + duel.world + " (sondern " + p.getWorld().getName() + ")");
+            }
+        }, 20L);
         a.showPlayer(plugin, b);
         b.showPlayer(plugin, a);
         c().send(a, "duel_start", "name", b.getName());
@@ -458,17 +466,33 @@ public final class CombatManager implements Listener {
                 || r == org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason.SATIATED) event.setCancelled(true);
     }
 
-    /** Wer das Duell per Teleport verlässt (/spawn, /hub …), hat verloren. */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    /**
+     * Solange das Duell läuft, darf niemand den Spieler aus der Arena holen – egal welches Plugin/welcher Befehl
+     * (/spawn, Sitz-Aufstehen, Lobby-Schutz, Multiverse …). Raus geht es nur über das Duell-Ende oder /duel leave.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent event) {
         Player p = event.getPlayer();
         Duel d = duels.get(p.getUniqueId());
         if (d == null || d.world == null || event.getTo() == null) return;
-        if (event.getFrom().getWorld().getName().equals(d.world) && !event.getTo().getWorld().getName().equals(d.world)) {
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (duels.get(p.getUniqueId()) == d) endDuel(d, d.other(p.getUniqueId()));
-            });
+        boolean toArena = event.getTo().getWorld().getName().equals(d.world);
+        boolean fromArena = event.getFrom().getWorld().getName().equals(d.world);
+        if (fromArena && !toArena) {
+            event.setCancelled(true);
+            plugin.getLogger().info("Duell: Teleport von " + p.getName() + " aus der Arena blockiert (" + event.getCause() + " → "
+                    + event.getTo().getWorld().getName() + " " + event.getTo().getBlockX() + " " + event.getTo().getBlockY() + " " + event.getTo().getBlockZ() + ")");
+            if (event.getCause() == org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.COMMAND) c().send(p, "duel_no_teleport");
         }
+    }
+
+    /** Void-Schaden in der Arena = verloren (statt Lobby-Spawn-Teleport). */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onVoid(EntityDamageEvent event) {
+        if (event.getCause() != EntityDamageEvent.DamageCause.VOID || !(event.getEntity() instanceof Player p)) return;
+        Duel d = duels.get(p.getUniqueId());
+        if (d == null) return;
+        event.setCancelled(true);
+        endDuel(d, d.other(p.getUniqueId()));
     }
 
     /** Keine Mobs in der Duell-Welt. */

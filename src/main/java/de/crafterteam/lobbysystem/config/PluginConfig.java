@@ -1373,6 +1373,7 @@ public class PluginConfig {
         m.put("duel_kit_reset", "<gray>Standard-Kit geladen.");
         m.put("duel_kit_zone_border", "<red>Bleib in der Kit-Schmiede. <gray>(/duel kit leave zum Verlassen)");
         m.put("duel_kitzone_set", "<green>Kit-Schmiede gesetzt <gray>(Amboss links, Zaubertisch rechts vor dir).");
+        m.put("duel_no_teleport", "<red>Im Duell nicht möglich. <gray>Aufgeben: <white>/duel leave");
         m.put("duel_teleport_failed", "<red>Teleport in die Arena fehlgeschlagen – Duell abgebrochen.");
         m.put("duel_request", "<white>{name}</white> <gray>fordert dich zum <red>Duell</red> <gray>heraus! <dark_gray>(</dark_gray><gray>Kit: {kit}<dark_gray>)</dark_gray> <green><click:run_command:'/duel accept {name}'><hover:show_text:'Annehmen'>[Annehmen]</hover></click></green> <red><click:run_command:'/duel deny {name}'><hover:show_text:'Ablehnen'>[Ablehnen]</hover></click></red>");
         m.put("duel_no_request", "<red>Keine Duell-Anfrage von <white>{name}</white><red>.");

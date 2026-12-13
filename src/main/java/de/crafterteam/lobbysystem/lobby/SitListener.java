@@ -90,7 +90,9 @@ public final class SitListener implements Listener {
         seat.remove();
         Location up = p.getLocation().add(0, 0.6, 0);
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (p.isOnline()) p.teleport(up, PlayerTeleportEvent.TeleportCause.PLUGIN);
+            // nur hochsetzen, wenn der Spieler noch am Sitz ist (nicht z. B. gerade in die Duell-Arena teleportiert)
+            if (p.isOnline() && p.getWorld() == up.getWorld() && p.getLocation().distanceSquared(up) < 4)
+                p.teleport(up, PlayerTeleportEvent.TeleportCause.PLUGIN);
         });
     }
 
