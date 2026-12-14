@@ -95,6 +95,9 @@ public class PluginConfig {
     public RankShop rankShop = new RankShop();
     public Parkour parkour = new Parkour();
     public Weekly weekly = new Weekly();
+    public Achievements achievements = new Achievements();
+    /** Spieler mit nicht-deutscher Client-Sprache bekommen Chat-Nachrichten auf Englisch (messages_en.json, fehlende → Deutsch) */
+    public boolean englishForOtherLocales = true;
     /** Anbindung an das BungeeSystem (Proxy-Plugin) */
     public BungeeSystem bungeeSystem = new BungeeSystem();
 
@@ -291,6 +294,58 @@ public class PluginConfig {
                 new Challenge("playtime", "<green>3 Stunden online", "CLOCK", "lobby", "playtime", 180, 400),
                 new Challenge("parkour", "<yellow>3 Parkour-Läufe", "LIGHT_WEIGHTED_PRESSURE_PLATE", "lobby", "parkour", 3, 250)
         ));
+    }
+
+    /**
+     * Netzwerkweite Erfolge. type: game (game = Spiel-ID oder any, stat = wins|kills|deaths|games|level|elo) · modes (gespielte Modi) ·
+     * playtime (Stunden) · coins · lobbylevel · streak (Login-Serie) · votes · votestreak · friends · parkour (Läufe)
+     */
+    public static class Achievements {
+        public boolean enabled = true;
+        public boolean broadcastRare = true;
+        public List<Achievement> list = new ArrayList<>(List.of(
+                new Achievement("first_win", "<green>Erster Sieg", "Gewinne eine Runde in einem Spielmodus", "GOLDEN_SWORD", "game", "any", "wins", 1, "coins:250", false),
+                new Achievement("wins_50", "<gold>Siegertyp", "Gewinne 50 Runden", "GOLD_BLOCK", "game", "any", "wins", 50, "coins:2500,keys:normal:2", false),
+                new Achievement("wins_500", "<light_purple>Legende", "Gewinne 500 Runden", "NETHER_STAR", "game", "any", "wins", 500, "coins:25000,keys:legendary:1", true),
+                new Achievement("kills_100", "<red>Kämpfer", "100 Kills in allen Modi", "IRON_SWORD", "game", "any", "kills", 100, "coins:1000", false),
+                new Achievement("kills_1000", "<dark_red>Unaufhaltsam", "1.000 Kills in allen Modi", "NETHERITE_SWORD", "game", "any", "kills", 1000, "coins:10000,keys:epic:1", true),
+                new Achievement("allrounder", "<aqua>Allrounder", "Spiele 4 verschiedene Modi", "COMPASS", "modes", "", "", 4, "coins:1500", false),
+                new Achievement("mw_wins_25", "<red>Raketen-Profi", "25 Siege in MissileWars", "TNT", "game", "missilewars", "wins", 25, "coins:2000", false),
+                new Achievement("mw_gold", "<#FFC145>Gold-Liga", "Erreiche 1100 Elo in MissileWars", "GOLD_INGOT", "game", "missilewars", "elo", 1100, "coins:3000", false),
+                new Achievement("mw_master", "<#C471ED>Meister", "Erreiche 1700 Elo in MissileWars", "DIAMOND", "game", "missilewars", "elo", 1700, "coins:15000,keys:legendary:1", true),
+                new Achievement("playtime_10", "<green>Stammgast", "10 Stunden online", "CLOCK", "playtime", "", "", 10, "coins:1000", false),
+                new Achievement("playtime_100", "<gold>Veteran", "100 Stunden online", "RECOVERY_COMPASS", "playtime", "", "", 100, "coins:10000,keys:epic:1", true),
+                new Achievement("streak_7", "<yellow>Treue Seele", "7 Tage Login-Serie", "SUNFLOWER", "streak", "", "", 7, "coins:1500", false),
+                new Achievement("streak_30", "<gold>Unzertrennlich", "30 Tage Login-Serie", "BEACON", "streak", "", "", 30, "coins:7500,keys:epic:1", true),
+                new Achievement("votes_10", "<aqua>Unterstützer", "Vote 10-mal", "PAPER", "votes", "", "", 10, "coins:1000", false),
+                new Achievement("votes_100", "<light_purple>Vote-Held", "Vote 100-mal", "EMERALD", "votes", "", "", 100, "coins:10000,keys:legendary:1", true),
+                new Achievement("friends_5", "<green>Gesellig", "Habe 5 Freunde", "PLAYER_HEAD", "friends", "", "", 5, "coins:500", false),
+                new Achievement("parkour_10", "<aqua>Kletteraffe", "Schaffe 10 Parkour-Läufe", "LEATHER_BOOTS", "parkour", "", "", 10, "coins:1000", false),
+                new Achievement("rich", "<gold>Reich", "Besitze 1.000.000 Coins", "GOLD_NUGGET", "coins", "", "", 1_000_000, "keys:legendary:1", true)
+        ));
+    }
+
+    public static class Achievement {
+        public String id, name, description, icon, type, game, stat, rewards;
+        public long goal;
+        /** seltene Erfolge werden im Chat angesagt */
+        public boolean rare;
+
+        public Achievement() {
+        }
+
+        public Achievement(String id, String name, String description, String icon, String type, String game, String stat, long goal, String rewards, boolean rare) {
+            this.id = id;
+            this.name = name;
+            this.description = description;
+            this.icon = icon;
+            this.type = type;
+            this.game = game;
+            this.stat = stat;
+            this.goal = goal;
+            this.rewards = rewards;
+            this.rare = rare;
+        }
     }
 
     public static class Challenge {
@@ -1019,6 +1074,9 @@ public class PluginConfig {
                 "https://www.minecraft-serverlist.net/vote/DEIN-SERVER"));
         public String rewards = "coins:500,xp:100,keys:normal:1";
         public boolean broadcast = true;
+        /** Vote-Serie: alle X Tage am Stück gibt es zusätzlich streakBonus (0 = aus) */
+        public int streakDays = 7;
+        public String streakBonus = "coins:2500,keys:epic:1";
     }
 
     /** Adventskalender: 1.–24. Dezember jeden Tag ein Türchen */
@@ -1530,6 +1588,10 @@ public class PluginConfig {
         m.put("booster_no_token", "<red>Du hast keinen solchen Booster.");
         m.put("vote_links", "<gray>Vote für uns und erhalte Belohnungen: {links}");
         m.put("vote_thanks", "<green>Danke fürs Voten! <gray>Belohnung: {reward}");
+        m.put("vote_streak", "<gray>Vote-Serie: <yellow>{days} Tag(e)</yellow> <dark_gray>·</dark_gray> <gray>noch {next} bis zum Bonus");
+        m.put("vote_streak_bonus", "<gold><b>{days} Tage Vote-Serie!</b> <gray>Bonus: {reward}");
+        m.put("achievement_unlocked", "<gold>🏆 Erfolg freigeschaltet: {name} <dark_gray>·</dark_gray> <gray>{reward}");
+        m.put("achievement_broadcast", "<gold>🏆 <white>{player}</white> <gray>hat den seltenen Erfolg {name} <gray>freigeschaltet!");
         m.put("vote_broadcast", "<white>{name}</white> <gray>hat gevotet und Belohnungen erhalten! <yellow><click:run_command:'/vote'><hover:show_text:'Vote-Links'>[/vote]</hover></click>");
         m.put("afk_now", "<gray>Du bist jetzt <yellow>AFK</yellow><gray> – Keks-Produktion und Spielzeit-XP sind pausiert.");
         m.put("afk_back", "<gray>Willkommen zurück! Keks-Produktion läuft wieder.");

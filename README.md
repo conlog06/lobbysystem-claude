@@ -19,6 +19,12 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.27
+- **Erfolge** (Profil → Erfolge): 18 netzwerkweite Erfolge aus allen Spielmodi, Spielzeit, Login-Serie, Votes, Freunden, Parkour & Coins – mit Fortschrittsbalken, Belohnungen (Coins, Kisten-Schlüssel …) und Chat-Ansage für seltene Erfolge. Eigene in `achievements.list`
+- **Vote-Serie:** an aufeinanderfolgenden Tagen voten → alle 7 Tage Bonus (`votes.streakDays`, `votes.streakBonus`)
+- **Englisch:** Spieler mit nicht-deutscher Client-Sprache bekommen Chat-Nachrichten auf Englisch (`messages_en.json`, eigene Anpassungen im Plugin-Ordner, `englishForOtherLocales`)
+- **Bedrock (Geyser):** kein Java-Ressourcenpaket für Bedrock-Spieler, normale Items statt Pack-Icons
+
 ## Neu in 2.26
 - **Hotbar aufgeräumt**: 0 Navigator · 1 Minispiele · 4 Gadget (nur wenn gewählt) · 6 Freunde · 7 Extras · 8 Profil. Sichtbarkeit jetzt im Profil, PvP an/aus im Minispiele-Menü (das Schwert erscheint nur, solange PvP an ist).
 - **Tutorial** (`/tutorial`, auch im Profil): Kamerafahrt durch die Lobby mit Erklärungen, startet beim ersten Join automatisch, Sneak = weiter, einmalig 250 Coins.

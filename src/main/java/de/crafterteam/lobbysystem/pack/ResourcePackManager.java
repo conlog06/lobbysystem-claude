@@ -88,6 +88,8 @@ public final class ResourcePackManager implements Listener {
      * sonst nach 3 s selbst senden.
      */
     public void join(Player player) {
+        // Bedrock-Spieler (Geyser) können keine Java-Ressourcenpakete laden → normale Items statt Pack-Icons
+        if (de.crafterteam.lobbysystem.util.Bedrock.is(player.getUniqueId())) return;
         if (!plugin.proxy().active(null)) {
             send(player);
             return;

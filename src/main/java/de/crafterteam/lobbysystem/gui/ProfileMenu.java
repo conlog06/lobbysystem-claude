@@ -164,6 +164,14 @@ public final class ProfileMenu extends Menu {
             click();
             EloTopMenu.open(plugin, player, "missilewars");
         });
+        if (plugin.configs().cfg().achievements.enabled && plugin.achievements() != null) {
+            set(34, new ItemBuilder(Material.GOLDEN_APPLE).name("<dark_gray>»</dark_gray> <gradient:#f7971e:#ffd200>Erfolge</gradient>")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Freigeschaltet: <yellow>" + plugin.achievements().unlockedCount(player) + "<gray>/" + plugin.achievements().all().size(), "",
+                            "<dark_gray>»</dark_gray> <yellow>Klicke zum Öffnen").hideFlags().build(), e -> {
+                click();
+                AchievementMenu.open(plugin, player, 0);
+            });
+        }
         fill(Material.GRAY_STAINED_GLASS_PANE);
     }
 

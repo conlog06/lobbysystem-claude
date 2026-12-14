@@ -446,16 +446,64 @@ public final class ConfigManager {
         return base != null && sender.hasPermission(base + id);
     }
 
+    public void reloadEnglish() {
+        english = null;
+    }
+
     public String raw(String key) {
         return config.messages.getOrDefault(key, "<red>Fehlende Nachricht: " + key);
+    }
+
+    // ---------------------------------------------------------------- Englisch (Client-Sprache ≠ Deutsch)
+
+    private Map<String, String> english;
+
+    private Map<String, String> english() {
+        if (english == null) {
+            Map<String, String> m = new java.util.HashMap<>();
+            try (var in = plugin.getResource("messages_en.json")) {
+                if (in != null) m.putAll(GSON.fromJson(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8),
+                        new com.google.gson.reflect.TypeToken<Map<String, String>>() {}.getType()));
+            } catch (Exception ignored) {
+            }
+            // eigene Anpassungen: plugins/LobbySystem/messages_en.json
+            java.io.File own = new java.io.File(plugin.getDataFolder(), "messages_en.json");
+            try {
+                if (own.exists()) m.putAll(GSON.fromJson(java.nio.file.Files.readString(own.toPath()),
+                        new com.google.gson.reflect.TypeToken<Map<String, String>>() {}.getType()));
+            } catch (Exception e) {
+                plugin.getLogger().warning("messages_en.json fehlerhaft: " + e.getMessage());
+            }
+            english = m;
+        }
+        return english;
+    }
+
+    /** Englisch für diesen Empfänger? Nur Spieler mit nicht-deutscher Client-Sprache (config: englishForOtherLocales). */
+    public boolean english(CommandSender to) {
+        if (!config.englishForOtherLocales || !(to instanceof org.bukkit.entity.Player p)) return false;
+        java.util.Locale l = p.locale();
+        return l != null && !l.getLanguage().equalsIgnoreCase("de");
+    }
+
+    public String raw(CommandSender to, String key) {
+        if (english(to)) {
+            String en = english().get(key);
+            if (en != null) return en;
+        }
+        return raw(key);
     }
 
     public Component msg(String key, String... ph) {
         return Text.parse(config.prefix + raw(key), map(ph));
     }
 
+    public Component msg(CommandSender to, String key, String... ph) {
+        return Text.parse(config.prefix + raw(to, key), map(ph));
+    }
+
     public void send(CommandSender to, String key, String... ph) {
-        to.sendMessage(msg(key, ph));
+        to.sendMessage(msg(to, key, ph));
     }
 
     /** Nachricht mit eigenem Prefix (z. B. friend_prefix, party_prefix, clan_prefix). */
@@ -464,7 +512,7 @@ public final class ConfigManager {
     }
 
     public void sendP(CommandSender to, String prefixKey, String key, String... ph) {
-        to.sendMessage(msgP(prefixKey, key, ph));
+        to.sendMessage(Text.parse(raw(to, prefixKey) + raw(to, key), map(ph)));
     }
 
     public static Map<String, String> map(String... kv) {

@@ -64,6 +64,7 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.progression.CookieManager cookies;
     private de.crafterteam.lobbysystem.progression.CookieWorld cookieWorld;
     private de.crafterteam.lobbysystem.lobby.ParkourManager parkour;
+    private de.crafterteam.lobbysystem.progression.AchievementManager achievements;
     private de.crafterteam.lobbysystem.progression.WeeklyManager weekly;
     private de.crafterteam.lobbysystem.progression.SeasonManager season;
     private de.crafterteam.lobbysystem.progression.CrateManager crates;
@@ -122,6 +123,7 @@ public final class LobbySystem extends JavaPlugin {
         crates = new de.crafterteam.lobbysystem.progression.CrateManager(this);
         cookies = new de.crafterteam.lobbysystem.progression.CookieManager(this);
         weekly = new de.crafterteam.lobbysystem.progression.WeeklyManager(this);
+        achievements = new de.crafterteam.lobbysystem.progression.AchievementManager(this);
         pack = new ResourcePackManager(this);
         lobby = new LobbyManager(this);
         sidebar = new SidebarManager(this);
@@ -380,6 +382,10 @@ public final class LobbySystem extends JavaPlugin {
     public void initPlayer(Player p, boolean teleport) {
         lobby.setup(p, teleport);
         weekly.join(p);
+        // Erfolge kurz nach dem Join prüfen (Daten & Stats geladen)
+        getServer().getScheduler().runTaskLater(this, () -> {
+            if (p.isOnline() && achievements != null) achievements.check(p);
+        }, 100L);
         if (votes != null) votes.join(p);
         if (advent != null) advent.join(p);
         sidebar.create(p);
@@ -521,6 +527,10 @@ public final class LobbySystem extends JavaPlugin {
 
     public de.crafterteam.lobbysystem.lobby.ParkourManager parkour() {
         return parkour;
+    }
+
+    public de.crafterteam.lobbysystem.progression.AchievementManager achievements() {
+        return achievements;
     }
 
     public de.crafterteam.lobbysystem.progression.WeeklyManager weekly() {

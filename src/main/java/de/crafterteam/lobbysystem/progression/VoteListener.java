@@ -73,7 +73,23 @@ public final class VoteListener implements Listener {
 
     private void give(Player p, String rewards) {
         Rewards.give(plugin, p, rewards, "vote");
-        plugin.data().get(p).addExtra("votes", 1);
+        var data = plugin.data().get(p);
+        data.addExtra("votes", 1);
+        // Vote-Serie: an aufeinanderfolgenden Tagen voten → alle X Tage Bonus
+        long today = java.time.LocalDate.now().toEpochDay(), last = data.extra("vote.day");
+        if (last != today) {
+            long streak = last == today - 1 ? data.extra("vote.streak") + 1 : 1;
+            data.extra("vote.day", today);
+            data.extra("vote.streak", streak);
+            var v = plugin.configs().cfg().votes;
+            if (v.streakDays > 0 && streak % v.streakDays == 0 && v.streakBonus != null && !v.streakBonus.isBlank()) {
+                Rewards.give(plugin, p, v.streakBonus, "vote-streak");
+                plugin.configs().send(p, "vote_streak_bonus", "days", Long.toString(streak), "reward", Rewards.inline(plugin, v.streakBonus));
+            } else {
+                plugin.configs().send(p, "vote_streak", "days", Long.toString(streak), "next", Long.toString(v.streakDays <= 0 ? 0 : v.streakDays - streak % v.streakDays));
+            }
+        }
+        if (plugin.achievements() != null) plugin.achievements().check(p);
         if (plugin.season() != null) plugin.season().addPoints(p, plugin.configs().cfg().season.pointsPerVote);
         plugin.configs().send(p, "vote_thanks", "reward", Rewards.inline(plugin, rewards));
     }
