@@ -628,7 +628,7 @@ public final class CombatManager implements Listener {
      * Für PvP-Modus & Duelle einschalten; Schaden außerhalb davon blockt weiterhin der Lobby-Schutz.
      */
     @SuppressWarnings({"deprecation", "removal"})
-    private void ensurePvp(org.bukkit.World w) {
+    public void ensurePvp(org.bukkit.World w) {
         if (w == null) return;
         try {
             org.bukkit.GameRule<?> rule = org.bukkit.GameRule.getByName("pvp");

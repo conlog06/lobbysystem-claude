@@ -69,7 +69,8 @@ public final class LobbyListener implements Listener {
     }
 
     private boolean bypass(Player p) {
-        return plugin.lobby().isBuilding(p) || (plugin.combat() != null && plugin.combat().kits().editing(p));
+        return plugin.lobby().isBuilding(p) || (plugin.combat() != null && plugin.combat().kits().editing(p))
+                || (plugin.minigames() != null && plugin.minigames().playing(p));
     }
 
     // ---------------------------------------------------------------- Join / Quit
@@ -370,6 +371,7 @@ public final class LobbyListener implements Listener {
     public void onDamage(EntityDamageEvent event) {
         // PvP-Modus & Duelle dürfen Schaden machen
         if (plugin.combat() != null && plugin.combat().allows(event)) return;
+        if (plugin.minigames() != null && plugin.minigames().allows(event)) return;
         if (event.getEntity() instanceof Player && prot().noDamage) {
             event.setCancelled(true);
             if (event.getCause() == EntityDamageEvent.DamageCause.VOID && event.getEntity() instanceof Player p) {

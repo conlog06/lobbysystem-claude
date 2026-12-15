@@ -97,6 +97,19 @@ public final class ProfileMenu extends Menu {
             click();
             new VisibilityMenu(plugin, player).open();
         });
+        if (plugin.discord() != null && plugin.discord().available() && plugin.configs().cfg().discord.enabled) {
+            boolean linked = plugin.discord().linked(player.getUniqueId());
+            var cfgD = plugin.configs().cfg().discord;
+            set(27, new ItemBuilder(Material.LIGHT_BLUE_DYE).name("<#5865F2><b>Discord</b>")
+                    .lore(linked ? new String[]{"<dark_gray>↪</dark_gray> <green>✔ Verknüpft", "<dark_gray>↪</dark_gray> <gray>Rang-Rollen werden automatisch vergeben"}
+                            : new String[]{"<dark_gray>↪</dark_gray> <gray>Verknüpfe Minecraft & Discord", "<dark_gray>↪</dark_gray> <gray>Rang-Rollen + einmalig <yellow>" + cfgD.rewardCoins + " Coins",
+                            "<dark_gray>↪</dark_gray> <gray>Server: <white>" + cfgD.invite, "", "<dark_gray>»</dark_gray> <yellow>Klicke für deinen Code"}).glow(linked).build(), e -> {
+                if (linked) return;
+                click();
+                player.closeInventory();
+                plugin.discord().link(player);
+            });
+        }
         if (plugin.tutorial() != null) {
             set(6, new ItemBuilder(Material.KNOWLEDGE_BOOK).name("<dark_gray>»</dark_gray> <green>Tutorial")
                     .lore("<dark_gray>↪</dark_gray> <gray>Kurze Tour durch die Lobby", "",
@@ -187,6 +200,12 @@ public final class ProfileMenu extends Menu {
             case "tictactoe" -> "<gold>TicTacToe";
             case "connect4" -> "<red>4 Gewinnt";
             case "worldevolution" -> "<green>World Evolution";
+            case "duels" -> "<red>Duelle";
+            case "duels_tournament" -> "<gold>Turniersiege";
+            case "spleef" -> "<aqua>Spleef";
+            case "tntrun" -> "<red>TNT-Run";
+            case "sumo" -> "<gold>Sumo";
+            case "snowball" -> "<white>Schneeballschlacht";
             default -> "<aqua>" + Text.escape(Character.toUpperCase(game.charAt(0)) + game.substring(1));
         };
     }
@@ -205,6 +224,12 @@ public final class ProfileMenu extends Menu {
             case "tictactoe" -> Material.OAK_SIGN;
             case "connect4" -> Material.RED_CONCRETE;
             case "cookies" -> Material.COOKIE;
+            case "duels" -> Material.DIAMOND_SWORD;
+            case "duels_tournament" -> Material.GOLDEN_HELMET;
+            case "spleef" -> Material.DIAMOND_SHOVEL;
+            case "tntrun" -> Material.TNT_MINECART;
+            case "sumo" -> Material.SLIME_BALL;
+            case "snowball" -> Material.SNOWBALL;
             default -> Material.IRON_SWORD;
         };
     }

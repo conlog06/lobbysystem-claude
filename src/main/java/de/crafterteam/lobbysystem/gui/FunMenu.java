@@ -35,6 +35,15 @@ public final class FunMenu extends Menu {
                 plugin.combat().togglePvp(player);
             });
         }
+        if (plugin.minigames() != null) {
+            set(4, new ItemBuilder(Material.SNOWBALL).name("<gradient:#43cea2:#185a9d><b>ʟᴏʙʙʏ-ᴍɪɴɪꜱᴘɪᴇʟᴇ</b></gradient>")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Spleef, TNT-Run, Sumo, Schneeballschlacht",
+                            "<dark_gray>↪</dark_gray> <gray>Sieg: <yellow>+" + cfg.minigames.winCoins + " Coins",
+                            "", "<dark_gray>»</dark_gray> <yellow>Klicke zum Öffnen <dark_gray>(/mg)").build(), e -> {
+                click();
+                new de.crafterteam.lobbysystem.minigame.MiniGameMenu(plugin, player).open();
+            });
+        }
         if (cfg.duels.enabled) {
             set(12, new ItemBuilder(Material.DIAMOND_SWORD).name("<gold><b>ᴅᴜᴇʟʟᴇ</b>")
                     .lore("<dark_gray>↪</dark_gray> <gray>Ranked, 2v2, Party-Duelle, Turniere",

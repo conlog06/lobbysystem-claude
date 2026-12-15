@@ -73,6 +73,8 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.lobby.CombatManager combat;
     private de.crafterteam.lobbysystem.lobby.EmoteManager emotes;
     private de.crafterteam.lobbysystem.lobby.DuelQueue duelQueue;
+    private de.crafterteam.lobbysystem.minigame.MiniGameManager minigames;
+    private de.crafterteam.lobbysystem.social.DiscordReward discord;
     private de.crafterteam.lobbysystem.lobby.DuelTournament tournament;
     private de.crafterteam.lobbysystem.update.AutoUpdater updater;
     private de.crafterteam.lobbysystem.lobby.Tutorial tutorial;
@@ -187,6 +189,12 @@ public final class LobbySystem extends JavaPlugin {
             pm.registerEvents(emotes, this);
             register("emote", emotes);
             register("profil", emotes);
+            if (configs.cfg().minigames.enabled && duelArenas != null) {
+                minigames = new de.crafterteam.lobbysystem.minigame.MiniGameManager(this);
+                pm.registerEvents(minigames, this);
+                register("minigame", minigames);
+            }
+            discord = new de.crafterteam.lobbysystem.social.DiscordReward(this);
             tutorial = new de.crafterteam.lobbysystem.lobby.Tutorial(this);
             pm.registerEvents(tutorial, this);
             register("tutorial", tutorial);
@@ -432,6 +440,7 @@ public final class LobbySystem extends JavaPlugin {
         Bukkit.getScheduler().cancelTasks(this);
         if (parkour != null) parkour.shutdown();
         if (emotes != null) emotes.shutdown();
+        if (minigames != null) minigames.shutdown();
         if (tutorial != null) tutorial.shutdown();
         if (cosmetics != null) cosmetics.shutdown();
         if (npcs != null) npcs.despawnAll();
@@ -571,6 +580,14 @@ public final class LobbySystem extends JavaPlugin {
 
     public de.crafterteam.lobbysystem.update.AutoUpdater updater() {
         return updater;
+    }
+
+    public de.crafterteam.lobbysystem.social.DiscordReward discord() {
+        return discord;
+    }
+
+    public de.crafterteam.lobbysystem.minigame.MiniGameManager minigames() {
+        return minigames;
     }
 
     public de.crafterteam.lobbysystem.lobby.DuelQueue duelQueue() {

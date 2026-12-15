@@ -139,6 +139,9 @@ commands:
   emote:
     description: Emotes abspielen
     aliases: [emotes]
+  minigame:
+    description: Lobby-Minispiele
+    aliases: [mg, minispiele, spleef, tntrun, sumo]
   tutorial:
     description: Lobby-Tour
     aliases: [hilfe, tour]

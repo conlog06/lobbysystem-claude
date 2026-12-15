@@ -74,6 +74,8 @@ public class PluginConfig {
     public Emotes emotes = new Emotes();
     public Updater updater = new Updater();
     public TutorialCfg tutorial = new TutorialCfg();
+    public Minigames minigames = new Minigames();
+    public DiscordCfg discord = new DiscordCfg();
     /** Gründe im Melden-Menü (Profil) – sollten zu report.reasons im BungeeSystem passen */
     public List<String> reportReasons = new ArrayList<>(List.of("Hacking", "Beleidigung", "Spam", "Werbung", "Teaming", "Bugusing", "Skin", "Name", "Sonstiges"));
     public BoardGames boardGames = new BoardGames();
@@ -793,6 +795,25 @@ public class PluginConfig {
         public List<String> allowedItems = defaultAllowedItems();
         /** Erlaubte Verzauberungen → Maximalstufe */
         public Map<String, Integer> maxEnchant = defaultMaxEnchant();
+    }
+
+    /** Lobby-Minispiele (Spleef, TNT-Run, Sumo, Schneeballschlacht) – Arenen werden in der Duell-Welt gebaut */
+    public static class Minigames {
+        public boolean enabled = true;
+        public int minPlayers = 2;
+        public int maxPlayers = 12;
+        public int countdown = 20;
+        public int timeLimitSeconds = 300;
+        public int snowballLives = 3;
+        public long winCoins = 30;
+        public long winXp = 40;
+    }
+
+    /** Discord-Verknüpfung (/link im BungeeSystem) – Belohnung & Profil-Anzeige */
+    public static class DiscordCfg {
+        public boolean enabled = true;
+        public long rewardCoins = 500;
+        public String invite = "discord.gg/crafterteam";
     }
 
     public static class TutorialCfg {
@@ -1562,6 +1583,17 @@ public class PluginConfig {
         m.put("tutorial_done", "<green>Tutorial geschafft! <gold>+{coins} Coins</gold> <gray>– viel Spaß!");
         m.put("tutorial_unavailable", "<red>Das Tutorial ist hier noch nicht eingerichtet.");
         m.put("report_unavailable", "<red>Melden geht gerade nicht – nutze <white>/report <Name> <Grund></white><red>.");
+        m.put("discord_reward", "<#5865F2><b>Discord verknüpft!</b></#5865F2> <gray>Danke – <yellow>+{coins} Coins</yellow><gray>.");
+        m.put("discord_unavailable", "<red>Discord-Verknüpfung ist gerade nicht verfügbar.");
+        m.put("mg_join", "<green>Du bist in der Warteschlange für {game}<green>. <gray>({count}/{min}) <dark_gray>· <gray>/mg leave");
+        m.put("mg_join_next", "<gray>{game} <gray>läuft gerade – du bist für die <white>nächste Runde</white> <gray>dabei.");
+        m.put("mg_left", "<gray>Du hast {game} <gray>verlassen.");
+        m.put("mg_not_in", "<red>Du bist in keinem Minispiel.");
+        m.put("mg_busy", "<red>Beende erst, was du gerade machst (Duell, PvP, Kit-Schmiede …).");
+        m.put("mg_full", "<red>Die Warteschlange ist voll.");
+        m.put("mg_out", "<white>{name}</white> <gray>ist raus! <dark_gray>({left} übrig)");
+        m.put("mg_win", "<gold><b>ɢᴇᴡᴏɴɴᴇɴ!</b></gold> <gray>{game} <dark_gray>·</dark_gray> <yellow>+{coins} Coins");
+        m.put("mg_team", "<gray>Dein Team: {team}");
         m.put("emote_premium", "<red>Dieses Emote gibt es ab <gold>Premium</gold><red>. <gray>(/rankshop)");
         m.put("emote_cooldown", "<red>Warte noch <white>{seconds}s</white><red>, bevor du wieder ein Emote machst.");
         m.put("emote_unknown", "<red>Unbekanntes Emote. <gray>/emote für die Liste");
