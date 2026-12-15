@@ -302,12 +302,8 @@ public final class EmoteManager implements Listener, TabExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player p)) return true;
         if (command.getName().equalsIgnoreCase("profil")) {
-            Player target = args.length == 0 ? p : Bukkit.getPlayerExact(args[0]);
-            if (target == null) {
-                plugin.configs().send(p, "player_not_found", "name", args[0]);
-                return true;
-            }
-            PlayerProfileMenu.open(plugin, p, target);
+            if (args.length == 0) de.crafterteam.lobbysystem.gui.ProfileMenu.open(plugin, p);
+            else PlayerProfileMenu.open(plugin, p, args[0]);
             return true;
         }
         if (args.length == 0) open(p);

@@ -38,7 +38,7 @@ public final class EloTopMenu extends Menu {
     }
 
     /** Ränge wie in MissileWars */
-    static String tier(int elo) {
+    public static String tier(int elo) {
         if (elo >= 1900) return "<#FF2E63>Champion";
         if (elo >= 1700) return "<#C471ED>Meister";
         if (elo >= 1500) return "<#5AB0FF>Diamant";

@@ -75,6 +75,8 @@ public final class DuelKits implements Listener {
     private final Map<UUID, Edit> editing = new ConcurrentHashMap<>();
     /** wartet auf Kit-Namen im Chat → Slot */
     private final Map<UUID, Integer> renaming = new ConcurrentHashMap<>();
+    /** wartet auf einen Kit-Code im Chat */
+    private final java.util.Set<UUID> redeeming = ConcurrentHashMap.newKeySet();
 
     public DuelKits(LobbySystem plugin) {
         this.plugin = plugin;
@@ -529,9 +531,15 @@ public final class DuelKits implements Listener {
                 lore.add("<dark_gray>»</dark_gray> <gold>Shift-Linksklick: Umbenennen");
                 lore.add("<dark_gray>»</dark_gray> <red>Shift-Rechtsklick: Löschen");
                 lore.add("<dark_gray>»</dark_gray> <gray>Taste Q: In freien Platz kopieren");
+                lore.add("<dark_gray>»</dark_gray> <gray>Taste F: Als Code teilen");
                 set(at, new ItemBuilder(icon(s.items())).name("<white>" + Text.escape(s.name()) + " <dark_gray>#" + slot).lore(lore)
                         .glow(slot == act).hideFlags().build(), e -> {
                     click();
+                    if (e.getClick() == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND) {
+                        player.closeInventory();
+                        share(player, slot);
+                        return;
+                    }
                     if (e.getClick() == org.bukkit.event.inventory.ClickType.DROP || e.getClick() == org.bukkit.event.inventory.ClickType.CONTROL_DROP) {
                         int free = -1;
                         for (int k = 1; k <= maxSlots(player); k++) if (!slots(player.getUniqueId()).containsKey(k)) { free = k; break; }
@@ -558,6 +566,13 @@ public final class DuelKits implements Listener {
                     } else enter(player, slot);
                 });
             }
+            set(30, new ItemBuilder(Material.NAME_TAG).name("<aqua>Kit-Code einlösen")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Kit eines Freundes übernehmen", "", "<dark_gray>»</dark_gray> <yellow>Klicke und schreib den Code in den Chat").build(), e -> {
+                click();
+                player.closeInventory();
+                redeeming.add(player.getUniqueId());
+                plugin.configs().send(player, "duel_kit_code_prompt");
+            });
             set(31, new ItemBuilder(Material.BOOK).name("<gray>Info")
                     .lore("<dark_gray>↪</dark_gray> <gray>Kit-Plätze: <white>" + max,
                             "<dark_gray>↪</dark_gray> <gray>Beim Herausfordern „Eigenes Kit“ wählen –",
@@ -566,9 +581,78 @@ public final class DuelKits implements Listener {
         }
     }
 
+    // ---------------------------------------------------------------- Kit-Codes (teilen)
+
+    /** Kit als Code teilen: andere können es mit /duel kit code <CODE> übernehmen */
+    public void share(Player p, int slot) {
+        Saved s = slots(p.getUniqueId()).get(slot);
+        if (s == null) return;
+        String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        java.security.SecureRandom r = new java.security.SecureRandom();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 6; i++) sb.append(chars.charAt(r.nextInt(chars.length())));
+        String code = sb.toString();
+        String data = Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(sanitizeAll(s.items())));
+        plugin.database().submit(con -> {
+            try (PreparedStatement ps = con.prepareStatement("insert into ls_kit_codes (code, owner, name, data, created) values (?, ?, ?, ?, ?)")) {
+                ps.setString(1, code);
+                ps.setString(2, p.getUniqueId().toString());
+                ps.setString(3, s.name());
+                ps.setString(4, data);
+                ps.setLong(5, System.currentTimeMillis());
+                ps.executeUpdate();
+            }
+            return null;
+        }).whenComplete((v, e) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline()) return;
+            if (e != null) {
+                plugin.getLogger().warning("Kit-Code speichern fehlgeschlagen: " + e.getMessage());
+                return;
+            }
+            plugin.configs().send(p, "duel_kit_code", "code", code, "name", Text.escape(s.name()));
+        }));
+    }
+
+    public void redeem(Player p, String code) {
+        String c = code.trim().toUpperCase(Locale.ROOT);
+        load(p.getUniqueId()).thenCompose(v -> plugin.database().submit(con -> {
+            try (PreparedStatement ps = con.prepareStatement("select name, data from ls_kit_codes where code = ?")) {
+                ps.setString(1, c);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? new String[]{rs.getString(1), rs.getString(2)} : null;
+                }
+            }
+        })).whenComplete((row, e) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline()) return;
+            if (row == null) {
+                plugin.configs().send(p, "duel_kit_code_invalid");
+                return;
+            }
+            int free = -1;
+            for (int k = 1; k <= maxSlots(p); k++) if (!slots(p.getUniqueId()).containsKey(k)) { free = k; break; }
+            if (free < 0) {
+                plugin.configs().send(p, "duel_kit_code_full");
+                return;
+            }
+            try {
+                ItemStack[] items = sanitizeAll(ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(row[1])));
+                store(p.getUniqueId(), free, new Saved(row[0], items));
+                plugin.configs().send(p, "duel_kit_code_redeemed", "name", Text.escape(row[0]), "slot", Integer.toString(free));
+            } catch (Exception ex) {
+                plugin.configs().send(p, "duel_kit_code_invalid");
+            }
+        }));
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onChat(AsyncChatEvent event) {
         Player p = event.getPlayer();
+        if (redeeming.remove(p.getUniqueId())) {
+            event.setCancelled(true);
+            String code = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+            Bukkit.getScheduler().runTask(plugin, () -> redeem(p, code));
+            return;
+        }
         Integer slot = renaming.remove(p.getUniqueId());
         if (slot == null) return;
         event.setCancelled(true);
@@ -1139,5 +1223,6 @@ public final class DuelKits implements Listener {
         if (editing(p)) leave(p, false);
         custom.remove(p.getUniqueId());
         renaming.remove(p.getUniqueId());
+        redeeming.remove(p.getUniqueId());
     }
 }

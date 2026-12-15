@@ -36,10 +36,13 @@ public final class FunMenu extends Menu {
             });
         }
         if (cfg.duels.enabled) {
-            set(12, new ItemBuilder(Material.DIAMOND_SWORD).name("<gold><b>1ᴠ1-ᴅᴜᴇʟʟ</b>")
-                    .lore("<dark_gray>↪</dark_gray> <gray>Fordere einen Spieler heraus",
-                            "<dark_gray>↪</dark_gray> <gray>Eigenes Kit, Sieger: <yellow>+" + cfg.duels.winCoins + " Coins",
-                            "", "<dark_gray>»</dark_gray> <white>/duel <Spieler>").hideFlags().build(), e -> suggest("/duel "));
+            set(12, new ItemBuilder(Material.DIAMOND_SWORD).name("<gold><b>ᴅᴜᴇʟʟᴇ</b>")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Ranked, 2v2, Party-Duelle, Turniere",
+                            "<dark_gray>↪</dark_gray> <gray>Zuschauen, eigene Kits, Elo-Bestenliste",
+                            "", "<dark_gray>»</dark_gray> <yellow>Klicke zum Öffnen <dark_gray>(/duel)").hideFlags().build(), e -> {
+                click();
+                new DuelHubMenu(plugin, player).open();
+            });
         }
         if (cfg.boardGames.enabled) {
             set(14, new ItemBuilder(Material.PAPER).name("<aqua><b>ᴛɪᴄᴛᴀᴄᴛᴏᴇ</b>")

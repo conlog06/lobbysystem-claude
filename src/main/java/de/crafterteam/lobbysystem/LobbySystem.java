@@ -72,6 +72,8 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.progression.BoosterManager boosters;
     private de.crafterteam.lobbysystem.lobby.CombatManager combat;
     private de.crafterteam.lobbysystem.lobby.EmoteManager emotes;
+    private de.crafterteam.lobbysystem.lobby.DuelQueue duelQueue;
+    private de.crafterteam.lobbysystem.lobby.DuelTournament tournament;
     private de.crafterteam.lobbysystem.update.AutoUpdater updater;
     private de.crafterteam.lobbysystem.lobby.Tutorial tutorial;
     private de.crafterteam.lobbysystem.lobby.DuelArenaGenerator duelArenas;
@@ -155,6 +157,8 @@ public final class LobbySystem extends JavaPlugin {
             // 2.13: Spielmodus-NPCs, PvP/Duelle, Brettspiele, Kisten-Station, Votes
             combat = new de.crafterteam.lobbysystem.lobby.CombatManager(this);
             pm.registerEvents(combat, this);
+            duelQueue = new de.crafterteam.lobbysystem.lobby.DuelQueue(this);
+            tournament = new de.crafterteam.lobbysystem.lobby.DuelTournament(this);
             duelArenas = new de.crafterteam.lobbysystem.lobby.DuelArenaGenerator(this);
             try {
                 duelArenas.startup();
@@ -567,6 +571,14 @@ public final class LobbySystem extends JavaPlugin {
 
     public de.crafterteam.lobbysystem.update.AutoUpdater updater() {
         return updater;
+    }
+
+    public de.crafterteam.lobbysystem.lobby.DuelQueue duelQueue() {
+        return duelQueue;
+    }
+
+    public de.crafterteam.lobbysystem.lobby.DuelTournament tournament() {
+        return tournament;
     }
 
     public de.crafterteam.lobbysystem.lobby.EmoteManager emotes() {

@@ -419,23 +419,82 @@ public final class LobbyCommands implements TabExecutor {
         Player p = player(sender);
         if (p == null || !check(sender, "duel") || !c().cfg().duels.enabled) return;
         if (args.length == 0) {
-            usage(sender, "/duel <Spieler> [Kit] | /duel accept|deny <Spieler> | /duel leave | /duel kit [items|save|reset|leave]");
+            new de.crafterteam.lobbysystem.gui.DuelHubMenu(plugin, p).open();
             return;
         }
-        if (args[0].equalsIgnoreCase("leave")) {
-            plugin.combat().leaveDuel(p);
-            return;
+        String sub0 = args[0].toLowerCase(java.util.Locale.ROOT);
+        switch (sub0) {
+            case "leave", "verlassen" -> {
+                plugin.combat().leaveDuel(p);
+                return;
+            }
+            case "menu", "menü" -> {
+                new de.crafterteam.lobbysystem.gui.DuelHubMenu(plugin, p).open();
+                return;
+            }
+            case "ranked" -> {
+                if (c().cfg().duels.ranked.enabled) plugin.duelQueue().join(p, de.crafterteam.lobbysystem.lobby.DuelQueue.Mode.RANKED);
+                return;
+            }
+            case "2v2" -> {
+                plugin.duelQueue().join(p, de.crafterteam.lobbysystem.lobby.DuelQueue.Mode.TWOS);
+                return;
+            }
+            case "top", "elo" -> {
+                de.crafterteam.lobbysystem.gui.EloTopMenu.open(plugin, p, "duels");
+                return;
+            }
+            case "spectate", "zuschauen", "watch" -> {
+                Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
+                if (t == null) new de.crafterteam.lobbysystem.gui.DuelHubMenu.Running(plugin, p).open();
+                else plugin.combat().watch(p, t);
+                return;
+            }
+            case "party" -> {
+                if (args.length >= 3 && args[1].equalsIgnoreCase("accept")) {
+                    Player from = Bukkit.getPlayerExact(args[2]);
+                    if (from != null) plugin.duelQueue().partyAccept(p, from);
+                    else c().send(p, "player_not_found", "name", args[2]);
+                } else if (args.length >= 2) {
+                    Player t = Bukkit.getPlayerExact(args[1]);
+                    if (t == null) c().send(p, "player_not_found", "name", args[1]);
+                    else plugin.duelQueue().partyChallenge(p, t, args.length >= 3 ? args[2] : null);
+                } else usage(sender, "/duel party <Spieler> [Kit] | /duel party accept <Spieler>");
+                return;
+            }
+            case "turnier", "tournament" -> {
+                var t = plugin.tournament();
+                String a1 = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT) : "join";
+                switch (a1) {
+                    case "start" -> {
+                        if (!p.hasPermission("lobbysystem.duel.tournament")) c().send(p, "no_permission");
+                        else t.open(p, args.length > 2 ? args[2] : null);
+                    }
+                    case "stop", "abbrechen" -> {
+                        if (!p.hasPermission("lobbysystem.duel.tournament")) c().send(p, "no_permission");
+                        else t.cancel("tournament_cancelled_admin");
+                    }
+                    default -> t.join(p);
+                }
+                return;
+            }
+            default -> {
+            }
         }
         if (args[0].equalsIgnoreCase("kit")) {
             var kits = plugin.combat().kits();
             String sub = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT) : "";
-            if (!kits.editing(p)) kits.enter(p);
+            if (sub.equals("code") && args.length > 2 && !kits.editing(p)) kits.redeem(p, args[2]);
+            else if (!kits.editing(p)) kits.enter(p);
             else switch (sub) {
                 case "save", "speichern" -> kits.save(p);
                 case "reset" -> kits.reset(p);
                 case "leave", "verlassen" -> kits.leave(p, true);
                 case "enchant", "verzaubern" -> kits.openEnchant(p);
                 case "list", "kits" -> kits.openSlots(p);
+                case "code" -> {
+                    if (args.length > 2) kits.redeem(p, args[2]);
+                }
                 default -> kits.openItems(p);
             }
             return;
@@ -798,12 +857,17 @@ public final class LobbyCommands implements TabExecutor {
             case "duel", "tictactoe", "viergewinnt" -> {
                 if (args.length == 1) {
                     List<String> l = new ArrayList<>(Cmds.players(args[0]));
-                    l.addAll(Cmds.filter(name.equals("duel") ? List.of("accept", "deny", "leave", "kit") : List.of("accept", "deny"), args[0]));
+                    l.addAll(Cmds.filter(name.equals("duel") ? List.of("accept", "deny", "leave", "kit", "ranked", "2v2", "party", "turnier", "zuschauen", "top")
+                            : List.of("accept", "deny"), args[0]));
                     return l;
                 }
                 if (args.length == 2 && name.equals("duel") && args[0].equalsIgnoreCase("kit"))
-                    return Cmds.filter(List.of("items", "save", "reset", "leave"), args[1]);
-                if (args.length == 2 && name.equals("duel") && !List.of("accept", "deny", "leave").contains(args[0].toLowerCase(java.util.Locale.ROOT))) {
+                    return Cmds.filter(List.of("items", "save", "reset", "leave", "enchant", "code"), args[1]);
+                if (args.length == 2 && name.equals("duel") && args[0].equalsIgnoreCase("turnier"))
+                    return Cmds.filter(List.of("join", "start", "stop"), args[1]);
+                if (args.length == 2 && name.equals("duel") && (args[0].equalsIgnoreCase("party") || args[0].equalsIgnoreCase("zuschauen")))
+                    return Cmds.players(args[1]);
+                if (args.length == 2 && name.equals("duel") && !List.of("accept", "deny", "leave", "ranked", "2v2", "party", "turnier", "zuschauen", "top", "kit").contains(args[0].toLowerCase(java.util.Locale.ROOT))) {
                     List<String> k = new ArrayList<>(plugin.combat().kits().kits().stream().map(x -> x.id).toList());
                     k.add("eigenes");
                     return Cmds.filter(k, args[1]);

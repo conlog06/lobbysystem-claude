@@ -120,6 +120,8 @@ public final class Database {
             addColumn(con, "ls_servers", "game", "varchar(32) not null default ''");
             try (Statement st = con.createStatement()) {
                 st.executeUpdate("create table if not exists ls_duel_kits (uuid varchar(36) not null primary key, data mediumtext not null, updated bigint not null)");
+                st.executeUpdate("create table if not exists ls_kit_codes (code varchar(8) not null primary key, owner varchar(36) not null, "
+                        + "name varchar(32) not null, data mediumtext not null, created bigint not null)");
                 st.executeUpdate("create table if not exists ls_duel_kit_slots (uuid varchar(36) not null, slot int not null, name varchar(32) not null, "
                         + "data mediumtext not null, updated bigint not null, primary key (uuid, slot))");
                 st.executeUpdate("create table if not exists ls_game_commands (id varchar(36) not null primary key, uuid varchar(36) not null, "

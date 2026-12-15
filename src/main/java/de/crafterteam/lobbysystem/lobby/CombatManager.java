@@ -28,6 +28,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -56,22 +57,70 @@ public final class CombatManager implements Listener {
     private final DuelKits kits;
     private final Map<UUID, Duel> duels = new HashMap<>();
 
-    private static final class Duel {
-        final UUID a, b;
+    /** Laufendes Duell: zwei Teams (1v1, 2v2, Party gegen Party), optional Ranked oder Turnier. */
+    public static final class Duel {
+        final List<UUID> teamA, teamB;
+        final Set<UUID> alive = new HashSet<>();
+        final Set<UUID> spectators = new HashSet<>();
         final String arena;
         String world, kit;
-        boolean started;
+        boolean started, ranked;
+        int eloA, eloB;
+        /** Ergebnis: 0 = Team A, 1 = Team B, -1 = abgebrochen */
+        java.util.function.IntConsumer onEnd;
 
-        Duel(UUID a, UUID b, String arena) {
-            this.a = a;
-            this.b = b;
+        Duel(List<UUID> teamA, List<UUID> teamB, String arena) {
+            this.teamA = teamA;
+            this.teamB = teamB;
             this.arena = arena;
+            alive.addAll(teamA);
+            alive.addAll(teamB);
         }
 
+        int team(UUID id) {
+            return teamA.contains(id) ? 0 : teamB.contains(id) ? 1 : -1;
+        }
+
+        List<UUID> members(int team) {
+            return team == 0 ? teamA : teamB;
+        }
+
+        List<UUID> all() {
+            List<UUID> l = new ArrayList<>(teamA);
+            l.addAll(teamB);
+            return l;
+        }
+
+        /** Gegner (1v1) */
         UUID other(UUID id) {
-            return id.equals(a) ? b : a;
+            List<UUID> o = team(id) == 0 ? teamB : teamA;
+            return o.isEmpty() ? id : o.getFirst();
+        }
+
+        boolean teamDead(int team) {
+            for (UUID id : members(team)) if (alive.contains(id)) return false;
+            return true;
+        }
+
+        public String arena() {
+            return arena;
+        }
+
+        public List<UUID> teamA() {
+            return teamA;
+        }
+
+        public List<UUID> teamB() {
+            return teamB;
+        }
+
+        public boolean ranked() {
+            return ranked;
         }
     }
+
+    /** Zuschauer → Duell */
+    private final Map<UUID, Duel> watching = new HashMap<>();
 
     public CombatManager(LobbySystem plugin) {
         this.plugin = plugin;
@@ -210,13 +259,25 @@ public final class CombatManager implements Listener {
 
     private void begin(Player from, Player p, String kit) {
         if (!from.isOnline() || !p.isOnline() || fighting(from) || fighting(p)) return;
-        String arena = freeArena();
-        if (arena == null) {
+        if (!startMatch(List.of(from), List.of(p), kit, false, 0, 0, null)) {
             c().send(p, "duel_no_arena");
             c().send(from, "duel_no_arena");
-            return;
         }
-        start(from, p, arena, kit);
+    }
+
+    public boolean arenaFree() {
+        return freeArena() != null;
+    }
+
+    /** Alle laufenden Duelle (ohne Doppelte) */
+    public List<Duel> running() {
+        List<Duel> out = new ArrayList<>();
+        for (Duel d : duels.values()) if (!out.contains(d)) out.add(d);
+        return out;
+    }
+
+    public Duel duelOf(Player p) {
+        return duels.get(p.getUniqueId());
     }
 
     private String freeArena() {
@@ -238,20 +299,48 @@ public final class CombatManager implements Listener {
         return null;
     }
 
-    private void start(Player a, Player b, String arena, String kit) {
+    private static String names(List<Player> team) {
+        List<String> n = new ArrayList<>();
+        for (Player p : team) n.add(p.getName());
+        return String.join(" & ", n);
+    }
+
+    /** Spawnpunkte für ein Team: nebeneinander, quer zur Blickrichtung */
+    private static Location slot(Location base, int i, int n) {
+        if (n <= 1) return base;
+        org.bukkit.util.Vector dir = base.getDirection().setY(0);
+        if (dir.lengthSquared() < 1.0E-4) dir = new org.bukkit.util.Vector(1, 0, 0);
+        org.bukkit.util.Vector side = new org.bukkit.util.Vector(-dir.getZ(), 0, dir.getX()).normalize();
+        return base.clone().add(side.multiply((i - (n - 1) / 2.0) * 1.6));
+    }
+
+    /**
+     * Duell starten (1v1, Teams, Ranked, Turnier). false = keine freie Arena.
+     * onEnd bekommt 0 (Team A gewinnt), 1 (Team B) oder -1 (abgebrochen).
+     */
+    public boolean startMatch(List<Player> a, List<Player> b, String kit, boolean ranked, int eloA, int eloB, java.util.function.IntConsumer onEnd) {
+        String arena = freeArena();
+        if (arena == null) return false;
         if (plugin.duelArenas() != null) plugin.duelArenas().repair(arena);
         List<SLoc> spawns = c().locations().duelArenas.get(arena);
         Location la = spawns.get(0).toLocation(), lb = spawns.get(1).toLocation();
-        if (la == null || lb == null || la.getWorld() != lb.getWorld()) {
-            c().send(a, "duel_no_arena");
-            return;
-        }
+        if (la == null || lb == null || la.getWorld() != lb.getWorld()) return false;
         ensurePvp(la.getWorld());
-        ensurePvp(lb.getWorld());
-        Duel duel = new Duel(a.getUniqueId(), b.getUniqueId(), arena);
+        List<UUID> ia = new ArrayList<>(), ib = new ArrayList<>();
+        for (Player p : a) ia.add(p.getUniqueId());
+        for (Player p : b) ib.add(p.getUniqueId());
+        Duel duel = new Duel(ia, ib, arena);
         duel.world = la.getWorld().getName();
         duel.kit = kit;
-        for (Player p : new Player[]{a, b}) {
+        duel.ranked = ranked;
+        duel.eloA = eloA;
+        duel.eloB = eloB;
+        duel.onEnd = onEnd;
+        List<Player> everyone = new ArrayList<>(a);
+        everyone.addAll(b);
+        if (plugin.duelQueue() != null) for (Player p : everyone) plugin.duelQueue().remove(p, false);
+        for (Player p : everyone) {
+            stopWatching(p, false);
             pvp.remove(p.getUniqueId());
             leaving.remove(p.getUniqueId());
             if (plugin.parkour() != null) plugin.parkour().stop(p, false);
@@ -268,101 +357,183 @@ public final class CombatManager implements Listener {
             kits.give(p, kit);
         }
         // Teleport prüfen – klappt er nicht, Duell sauber abbrechen
-        java.util.concurrent.CompletableFuture<Boolean> ta = a.teleportAsync(la, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
-        java.util.concurrent.CompletableFuture<Boolean> tb = b.teleportAsync(lb, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
-        ta.thenCombine(tb, (x, y) -> Boolean.TRUE.equals(x) && Boolean.TRUE.equals(y)).whenComplete((ok, ex) -> Bukkit.getScheduler().runTask(plugin, () -> {
-            if (Boolean.TRUE.equals(ok) || duels.get(a.getUniqueId()) != duel) return;
-            plugin.getLogger().warning("Duell-Teleport fehlgeschlagen (" + a.getName() + " → " + la + ", " + b.getName() + " → " + lb + ")"
-                    + (ex != null ? ": " + ex.getMessage() : ""));
-            for (Player p : new Player[]{a, b}) if (p.isOnline()) c().send(p, "duel_teleport_failed");
-            endDuel(duel, null);
+        List<java.util.concurrent.CompletableFuture<Boolean>> tps = new ArrayList<>();
+        for (int i = 0; i < a.size(); i++) tps.add(a.get(i).teleportAsync(slot(la, i, a.size()), org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN));
+        for (int i = 0; i < b.size(); i++) tps.add(b.get(i).teleportAsync(slot(lb, i, b.size()), org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN));
+        java.util.concurrent.CompletableFuture.allOf(tps.toArray(new java.util.concurrent.CompletableFuture[0])).whenComplete((v, ex) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            boolean ok = ex == null && tps.stream().allMatch(f -> Boolean.TRUE.equals(f.getNow(false)));
+            if (ok || !duels.containsValue(duel)) return;
+            plugin.getLogger().warning("Duell-Teleport fehlgeschlagen (Arena " + arena + ")" + (ex != null ? ": " + ex.getMessage() : ""));
+            for (Player p : everyone) if (p.isOnline()) c().send(p, "duel_teleport_failed");
+            endDuel(duel, -1);
         }));
-        // Kontrolle: sind beide wirklich in der Arena angekommen?
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (duels.get(a.getUniqueId()) != duel) return;
-            for (Player p : new Player[]{a, b}) {
-                if (p.isOnline() && !p.getWorld().getName().equals(duel.world))
-                    plugin.getLogger().warning("Duell: " + p.getName() + " ist nicht in der Arena-Welt " + duel.world + " (sondern " + p.getWorld().getName() + ")");
-            }
-        }, 20L);
-        a.showPlayer(plugin, b);
-        b.showPlayer(plugin, a);
-        c().send(a, "duel_start", "name", b.getName());
-        c().send(b, "duel_start", "name", a.getName());
+        for (Player x : everyone) for (Player y : everyone) if (x != y) x.showPlayer(plugin, y);
+        String nameA = names(a), nameB = names(b);
+        for (Player p : a) c().send(p, ranked ? "duel_start_ranked" : "duel_start", "name", nameB, "elo", Integer.toString(eloB));
+        for (Player p : b) c().send(p, ranked ? "duel_start_ranked" : "duel_start", "name", nameA, "elo", Integer.toString(eloA));
         int countdown = Math.max(0, c().cfg().duels.countdown);
         for (int i = countdown; i >= 0; i--) {
             int sec = i;
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (duels.get(a.getUniqueId()) != duel) return;
-                for (Player p : new Player[]{a, b}) {
+                if (!duels.containsValue(duel)) return;
+                for (Player p : everyone) {
                     if (!p.isOnline()) continue;
-                    p.showTitle(Title.title(Text.parse(sec == 0 ? "<red><b>ᴋᴀᴍᴘꜰ!</b>" : "<yellow><b>" + sec + "</b>"), Text.parse(""),
+                    p.showTitle(Title.title(Text.parse(sec == 0 ? "<red><b>ᴋᴀᴍᴘꜰ!</b>" : "<yellow><b>" + sec + "</b>"),
+                            Text.parse(ranked && sec > 0 ? "<gradient:#c471ed:#f64f59>Ranked</gradient>" : ""),
                             Title.Times.times(Duration.ZERO, Duration.ofMillis(900), Duration.ofMillis(200))));
                     p.playSound(p.getLocation(), sec == 0 ? Sound.ENTITY_ENDER_DRAGON_GROWL : Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, sec == 0 ? 1.4f : 1f);
                 }
                 if (sec == 0) duel.started = true;
             }, (long) (countdown - i) * 20L);
         }
+        return true;
     }
 
-    private void giveKit(Player p) {
-        PlayerInventory inv = p.getInventory();
-        inv.clear();
-        for (String entry : c().cfg().duels.kit) {
-            String[] parts = entry.split(":");
-            Material m = ItemBuilder.material(parts[0], null);
-            if (m == null) continue;
-            int amount = parts.length > 1 ? Integer.parseInt(parts[1].trim()) : 1;
-            ItemStack it = new ItemStack(m, Math.max(1, amount));
-            String n = m.name();
-            if (n.endsWith("_HELMET")) inv.setHelmet(it);
-            else if (n.endsWith("_CHESTPLATE")) inv.setChestplate(it);
-            else if (n.endsWith("_LEGGINGS")) inv.setLeggings(it);
-            else if (n.endsWith("_BOOTS")) inv.setBoots(it);
-            else if (m == Material.SHIELD) inv.setItemInOffHand(it);
-            else inv.addItem(it);
+    /** Spieler ist raus (Tod/Verlassen): Team leer → Duell vorbei, sonst zuschauen */
+    private void eliminate(Duel duel, Player victim, boolean quit) {
+        duel.alive.remove(victim.getUniqueId());
+        int team = duel.team(victim.getUniqueId());
+        if (duel.teamDead(team)) {
+            endDuel(duel, 1 - team);
+            return;
         }
+        for (UUID id : duel.all()) {
+            Player o = Bukkit.getPlayer(id);
+            if (o != null) c().send(o, "duel_eliminated", "name", victim.getName());
+        }
+        if (quit) return;
+        heal(victim);
+        victim.getInventory().clear();
+        victim.setGameMode(GameMode.SPECTATOR);
+        c().send(victim, "duel_spectate_dead");
     }
 
-    /** Duell beenden: winner == null → beide verlieren (z. B. Server-Stop). */
-    private void endDuel(Duel duel, UUID winner) {
-        duels.remove(duel.a);
-        duels.remove(duel.b);
+    /** Duell beenden: winnerTeam 0/1, -1 = abgebrochen (z. B. Server-Stop). */
+    private void endDuel(Duel duel, int winnerTeam) {
+        if (!duels.containsValue(duel)) return;
+        for (UUID id : duel.all()) duels.remove(id, duel);
         PluginConfig.Duels cfg = c().cfg().duels;
-        for (UUID id : new UUID[]{duel.a, duel.b}) {
+        // Elo (nur 1v1 Ranked)
+        int deltaA = 0;
+        if (duel.ranked && winnerTeam >= 0 && duel.teamA.size() == 1 && duel.teamB.size() == 1) {
+            double expA = 1.0 / (1.0 + Math.pow(10, (duel.eloB - duel.eloA) / 400.0));
+            deltaA = (int) Math.round(Math.max(8, cfg.ranked.kFactor) * ((winnerTeam == 0 ? 1 : 0) - expA));
+            if (deltaA == 0) deltaA = winnerTeam == 0 ? 1 : -1;
+        }
+        String winners = winnerTeam < 0 ? "" : namesOf(duel.members(winnerTeam));
+        String losers = winnerTeam < 0 ? "" : namesOf(duel.members(1 - winnerTeam));
+        for (UUID id : duel.all()) {
             Player p = Bukkit.getPlayer(id);
+            boolean won = winnerTeam >= 0 && duel.team(id) == winnerTeam;
+            String name = p != null ? p.getName() : "?";
+            plugin.gameStats().addStatsFor("duels", id, name, won ? 1 : 0, won ? 1 : 0, won || winnerTeam < 0 ? 0 : 1, 1);
+            if (duel.ranked && winnerTeam >= 0 && duel.teamA.size() == 1 && duel.teamB.size() == 1) {
+                int before = duel.team(id) == 0 ? duel.eloA : duel.eloB;
+                int delta = duel.team(id) == 0 ? deltaA : -deltaA;
+                int after = Math.max(0, before + delta);
+                plugin.gameStats().setElo("duels", id, name, after);
+                if (p != null) c().send(p, "duel_elo", "elo", Integer.toString(after), "delta", (delta >= 0 ? "<green>+" : "<red>") + delta,
+                        "tier", de.crafterteam.lobbysystem.gui.EloTopMenu.tier(after));
+            }
             if (p == null) continue;
             p.getInventory().clear();
             p.setGameMode(plugin.lobby().gameMode());
             restore(p);
             plugin.lobby().teleportSpawn(p, false);
-            Player other = Bukkit.getPlayer(duel.other(id));
-            String otherName = other != null ? other.getName() : "?";
-            if (id.equals(winner)) {
-                plugin.coins().change(id, cfg.winCoins, "duel");
+            if (won) {
+                long coins = duel.ranked ? cfg.winCoins * 2 : cfg.winCoins;
+                plugin.coins().change(id, coins, "duel");
                 plugin.levels().addXp(p, cfg.winXp);
-                c().send(p, "duel_win", "name", otherName, "coins", Long.toString(cfg.winCoins));
+                c().send(p, "duel_win", "name", losers, "coins", Long.toString(coins));
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
-            } else if (winner != null) {
-                c().send(p, "duel_lose", "name", otherName);
+            } else if (winnerTeam >= 0) {
+                c().send(p, "duel_lose", "name", winners);
             }
-            plugin.gameStats().addStatsFor("duels", id, p.getName(), id.equals(winner) ? 1 : 0,
-                    id.equals(winner) ? 1 : 0, id.equals(winner) || winner == null ? 0 : 1, 1);
+        }
+        for (UUID id : new ArrayList<>(duel.spectators)) {
+            Player s = Bukkit.getPlayer(id);
+            if (s != null) {
+                if (winnerTeam >= 0) c().send(s, "duel_spectate_end", "name", winners);
+                stopWatching(s, true);
+            }
         }
         plugin.lobby().updateVisibility();
+        if (duel.onEnd != null) duel.onEnd.accept(winnerTeam);
+    }
+
+    private static String namesOf(List<UUID> ids) {
+        List<String> n = new ArrayList<>();
+        for (UUID id : ids) {
+            Player p = Bukkit.getPlayer(id);
+            n.add(p != null ? p.getName() : Bukkit.getOfflinePlayer(id).getName() == null ? "?" : Bukkit.getOfflinePlayer(id).getName());
+        }
+        return String.join(" & ", n);
     }
 
     public void leaveDuel(Player p) {
+        if (watching.containsKey(p.getUniqueId())) {
+            stopWatching(p, true);
+            return;
+        }
         Duel d = duels.get(p.getUniqueId());
         if (d == null) {
+            if (plugin.duelQueue() != null && plugin.duelQueue().remove(p, true)) return;
             c().send(p, "duel_not_in");
             return;
         }
-        endDuel(d, d.other(p.getUniqueId()));
+        if (!d.alive.contains(p.getUniqueId())) {
+            // schon ausgeschieden → nur raus aus dem Zuschauen
+            duels.remove(p.getUniqueId());
+            p.setGameMode(plugin.lobby().gameMode());
+            restore(p);
+            plugin.lobby().teleportSpawn(p, false);
+            return;
+        }
+        eliminate(d, p, false);
+        if (duels.get(p.getUniqueId()) == d) {
+            duels.remove(p.getUniqueId());
+            p.setGameMode(plugin.lobby().gameMode());
+            restore(p);
+            plugin.lobby().teleportSpawn(p, false);
+        }
+    }
+
+    // ---------------------------------------------------------------- Zuschauen
+
+    public void watch(Player viewer, Player target) {
+        Duel d = duels.get(target.getUniqueId());
+        if (d == null) {
+            c().send(viewer, "duel_spectate_none", "name", target.getName());
+            return;
+        }
+        if (fighting(viewer) || kits.editing(viewer) || plugin.lobby().isBuilding(viewer)) return;
+        stopWatching(viewer, false);
+        if (plugin.parkour() != null) plugin.parkour().stop(viewer, false);
+        plugin.cosmetics().clear(viewer);
+        if (viewer.isInsideVehicle()) viewer.leaveVehicle();
+        watching.put(viewer.getUniqueId(), d);
+        d.spectators.add(viewer.getUniqueId());
+        viewer.getInventory().clear();
+        viewer.setGameMode(GameMode.SPECTATOR);
+        viewer.teleportAsync(target.getLocation().add(0, 3, 0), org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
+        c().send(viewer, "duel_spectate_start", "name", namesOf(d.teamA) + " <gray>vs</gray> " + namesOf(d.teamB));
+    }
+
+    public boolean watching(Player p) {
+        return watching.containsKey(p.getUniqueId());
+    }
+
+    public void stopWatching(Player p, boolean teleport) {
+        Duel d = watching.remove(p.getUniqueId());
+        if (d == null) return;
+        d.spectators.remove(p.getUniqueId());
+        p.setGameMode(plugin.lobby().gameMode());
+        restore(p);
+        if (teleport) plugin.lobby().teleportSpawn(p, false);
     }
 
     public void shutdown() {
-        for (Duel d : new HashSet<>(duels.values())) endDuel(d, null);
+        for (Duel d : running()) endDuel(d, -1);
         for (UUID id : new HashSet<>(pvp)) {
             Player p = Bukkit.getPlayer(id);
             if (p != null) restore(p);
@@ -383,10 +554,10 @@ public final class CombatManager implements Listener {
         if (!(event.getEntity() instanceof Player victim)) return false;
         Duel duel = duels.get(victim.getUniqueId());
         if (duel != null) {
-            if (!duel.started) return false;
+            if (!duel.started || !duel.alive.contains(victim.getUniqueId())) return false;
             if (event instanceof EntityDamageByEntityEvent by) {
                 Player att = attacker(by.getDamager());
-                return att != null && att.getUniqueId().equals(duel.other(victim.getUniqueId()));
+                return att != null && duel.alive.contains(att.getUniqueId()) && duel.team(att.getUniqueId()) == 1 - duel.team(victim.getUniqueId());
             }
             // Fallschaden & Co. im Duell erlaubt, Void nicht
             return event.getCause() == EntityDamageEvent.DamageCause.FALL;
@@ -410,7 +581,7 @@ public final class CombatManager implements Listener {
         victim.getWorld().spawnParticle(Particle.CLOUD, victim.getLocation().add(0, 1, 0), 20, 0.3, 0.5, 0.3, 0.05);
         Duel duel = duels.get(victim.getUniqueId());
         if (duel != null) {
-            endDuel(duel, duel.other(victim.getUniqueId()));
+            eliminate(duel, victim, false);
             return;
         }
         // PvP-Modus: Opfer respawnt am Spawn, bleibt im PvP
@@ -439,7 +610,14 @@ public final class CombatManager implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         Player p = event.getPlayer();
         Duel d = duels.get(p.getUniqueId());
-        if (d != null) endDuel(d, d.other(p.getUniqueId()));
+        if (d != null) {
+            if (d.alive.contains(p.getUniqueId())) eliminate(d, p, true);
+            duels.remove(p.getUniqueId(), d);
+        }
+        Duel w = watching.remove(p.getUniqueId());
+        if (w != null) w.spectators.remove(p.getUniqueId());
+        if (plugin.duelQueue() != null) plugin.duelQueue().remove(p, false);
+        if (plugin.tournament() != null) plugin.tournament().quit(p);
         pvp.remove(p.getUniqueId());
         leaving.remove(p.getUniqueId());
         requests.remove(p.getUniqueId());
@@ -501,7 +679,10 @@ public final class CombatManager implements Listener {
         Duel d = duels.get(p.getUniqueId());
         if (d == null) return;
         event.setCancelled(true);
-        endDuel(d, d.other(p.getUniqueId()));
+        if (!d.alive.contains(p.getUniqueId())) return;
+        List<SLoc> sp = c().locations().duelArenas.get(d.arena);
+        if (sp != null && !sp.isEmpty() && sp.get(0) != null) p.teleport(sp.get(0).toLocation().add(0, 3, 0));
+        eliminate(d, p, false);
     }
 
     /** Keine Mobs in der Duell-Welt. */

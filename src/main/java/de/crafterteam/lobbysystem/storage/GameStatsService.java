@@ -39,6 +39,32 @@ public final class GameStatsService implements GameAPI {
         addStatsFor(game(), uuid, name, wins, kills, deaths, games);
     }
 
+    /** Elo eines Spielers in einem Modus (0 = noch keine) */
+    public java.util.concurrent.CompletableFuture<Integer> elo(String game, UUID uuid) {
+        return plugin.database().submit(con -> {
+            try (PreparedStatement ps = con.prepareStatement("select elo from ls_game_stats where uuid = ? and game = ?")) {
+                ps.setString(1, uuid.toString());
+                ps.setString(2, game);
+                try (java.sql.ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? rs.getInt(1) : 0;
+                }
+            }
+        });
+    }
+
+    public void setElo(String game, UUID uuid, String name, int elo) {
+        addStatsFor(game, uuid, name, 0, 0, 0, 0);
+        plugin.database().submit(con -> {
+            try (PreparedStatement ps = con.prepareStatement("update ls_game_stats set elo = ? where uuid = ? and game = ?")) {
+                ps.setInt(1, elo);
+                ps.setString(2, uuid.toString());
+                ps.setString(3, game);
+                ps.executeUpdate();
+            }
+            return null;
+        });
+    }
+
     /** Stats für einen bestimmten Spielmodus (z. B. Lobby-Minispiele "duels", "tictactoe", "connect4"). */
     public void addStatsFor(String game, UUID uuid, String name, int wins, int kills, int deaths, int games) {
         plugin.database().submit(con -> {

@@ -74,6 +74,8 @@ public class PluginConfig {
     public Emotes emotes = new Emotes();
     public Updater updater = new Updater();
     public TutorialCfg tutorial = new TutorialCfg();
+    /** Gründe im Melden-Menü (Profil) – sollten zu report.reasons im BungeeSystem passen */
+    public List<String> reportReasons = new ArrayList<>(List.of("Hacking", "Beleidigung", "Spam", "Werbung", "Teaming", "Bugusing", "Skin", "Name", "Sonstiges"));
     public BoardGames boardGames = new BoardGames();
     public Season season = new Season();
     public Crates crates = new Crates();
@@ -726,6 +728,28 @@ public class PluginConfig {
         public List<DuelKit> kits = defaultKits();
         /** Kit-Schmiede für eigene Kits (/setduel kitzone) */
         public KitEditor editor = new KitEditor();
+        public Ranked ranked = new Ranked();
+        public Tournament tournament = new Tournament();
+    }
+
+    /** Ranked 1v1 (Elo) & 2v2-Warteschlange */
+    public static class Ranked {
+        public boolean enabled = true;
+        public int startElo = 1000;
+        /** Elo-Änderung pro Spiel (höher = schneller auf/ab) */
+        public int kFactor = 32;
+        /** anfänglicher Elo-Abstand beim Matchmaking, wächst alle 10 s um 50 */
+        public int startRange = 100;
+        public String kit = "klassik";
+        public String twosKit = "klassik";
+    }
+
+    /** Duell-Turnier (K.-o.) – /duel turnier start [Kit] */
+    public static class Tournament {
+        public int signupSeconds = 60;
+        public int minPlayers = 4;
+        public long prizeCoins = 500;
+        public String kit = "klassik";
     }
 
     public static class DuelKit {
@@ -1537,6 +1561,7 @@ public class PluginConfig {
         m.put("update_downloaded", "<green>Update geladen: <white>{plugin}</white> <gray>{old} → <yellow>{version}</yellow><gray>. Wird beim nächsten Neustart installiert.");
         m.put("tutorial_done", "<green>Tutorial geschafft! <gold>+{coins} Coins</gold> <gray>– viel Spaß!");
         m.put("tutorial_unavailable", "<red>Das Tutorial ist hier noch nicht eingerichtet.");
+        m.put("report_unavailable", "<red>Melden geht gerade nicht – nutze <white>/report <Name> <Grund></white><red>.");
         m.put("emote_premium", "<red>Dieses Emote gibt es ab <gold>Premium</gold><red>. <gray>(/rankshop)");
         m.put("emote_cooldown", "<red>Warte noch <white>{seconds}s</white><red>, bevor du wieder ein Emote machst.");
         m.put("emote_unknown", "<red>Unbekanntes Emote. <gray>/emote für die Liste");
@@ -1555,6 +1580,35 @@ public class PluginConfig {
         m.put("duel_busy", "<red><white>{name}</white> <red>ist gerade beschäftigt.");
         m.put("duel_no_arena", "<red>Keine freie Duell-Arena. <gray>(/setduel <Arena> <1|2>)");
         m.put("duel_start", "<gray>Duell gegen <white>{name}</white> <gray>beginnt!");
+        m.put("duel_start_ranked", "<gradient:#c471ed:#f64f59><b>Ranked</b></gradient> <gray>gegen <white>{name}</white> <dark_gray>(</dark_gray><gray>{elo} Elo<dark_gray>)</dark_gray> <gray>beginnt!");
+        m.put("duel_elo", "<gray>Elo: <white>{elo}</white> <dark_gray>(</dark_gray>{delta}<dark_gray>)</dark_gray> <dark_gray>·</dark_gray> {tier}");
+        m.put("duel_eliminated", "<white>{name}</white> <gray>ist raus!");
+        m.put("duel_spectate_dead", "<gray>Du bist raus – du schaust deinem Team zu. <dark_gray>(/duel leave)");
+        m.put("duel_spectate_start", "<aqua>Du schaust zu: <white>{name}</white> <dark_gray>· <gray>/duel leave zum Verlassen");
+        m.put("duel_spectate_end", "<gray>Das Duell ist vorbei – Sieger: <green>{name}");
+        m.put("duel_spectate_none", "<white>{name}</white> <red>kämpft gerade nicht.");
+        m.put("duel_queue_join", "<green>Du bist in der Warteschlange für {mode}<green>. <gray>Elo: <white>{elo}</white> <dark_gray>· <gray>/duel leave");
+        m.put("duel_queue_leave", "<gray>Warteschlange {mode} <gray>verlassen.");
+        m.put("duel_party_need_leader", "<red>Du musst Leader einer Party sein. <gray>(/party)");
+        m.put("duel_party_target_none", "<white>{name}</white> <red>ist in keiner anderen Party.");
+        m.put("duel_party_sent", "<gray>Party-Duell an <white>{name}</white><gray>s Party gesendet.");
+        m.put("duel_party_request", "<white>{name}</white><gray>s Party ({size} Spieler) fordert eure Party zum <red>Duell</red> <gray>heraus! <dark_gray>(</dark_gray><gray>Kit: {kit}<dark_gray>)</dark_gray> <green><click:run_command:'/duel party accept {name}'><hover:show_text:'Annehmen'>[Annehmen]</hover></click>");
+        m.put("duel_kit_code", "<gray>Kit-Code für <white>{name}</white><gray>: <gold><click:copy_to_clipboard:'{code}'><hover:show_text:'Kopieren'>{code}</hover></click></gold> <dark_gray>(klicken zum Kopieren)</dark_gray> <gray>– einlösen mit <white>/duel kit code {code}");
+        m.put("duel_kit_code_prompt", "<aqua>Schreib den Kit-Code in den Chat:");
+        m.put("duel_kit_code_invalid", "<red>Diesen Kit-Code gibt es nicht.");
+        m.put("duel_kit_code_full", "<red>Alle deine Kit-Plätze sind voll – lösche erst eins.");
+        m.put("duel_kit_code_redeemed", "<green>Kit <white>{name}</white> <green>auf Platz {slot} übernommen!");
+        m.put("tournament_open", "<gold><b>DUELL-TURNIER!</b></gold> <gray>Kit: {kit} <dark_gray>·</dark_gray> <gray>Preis: <yellow>{prize} Coins</yellow> <dark_gray>·</dark_gray> <gray>Anmeldung {seconds}s <green><click:run_command:'/duel turnier join'><hover:show_text:'Mitmachen'>[Mitmachen]</hover></click>");
+        m.put("tournament_reminder", "<gold>Turnier</gold> <gray>startet in {seconds}s! <green><click:run_command:'/duel turnier join'><hover:show_text:'Mitmachen'>[Mitmachen]</hover></click>");
+        m.put("tournament_joined", "<green>Du bist im Turnier! <gray>({count} Spieler)");
+        m.put("tournament_left", "<gray>Du hast dich vom Turnier abgemeldet.");
+        m.put("tournament_closed", "<red>Gerade ist keine Turnier-Anmeldung offen.");
+        m.put("tournament_running", "<red>Es läuft schon ein Turnier.");
+        m.put("tournament_too_few", "<red>Turnier abgesagt – zu wenige Spieler (mind. {min}).");
+        m.put("tournament_cancelled_admin", "<red>Das Turnier wurde abgebrochen.");
+        m.put("tournament_bye", "<gray>Freilos – du bist automatisch in der nächsten Runde.");
+        m.put("tournament_round", "<gold>Turnier:</gold> <white>{round}</white> <gray>({left} Spieler) – gleich geht's los!");
+        m.put("tournament_winner", "<gold><b>TURNIERSIEGER:</b></gold> <white>{name}</white> <gray>gewinnt <yellow>{prize} Coins</yellow><gray>!");
         m.put("duel_win", "<green><b>ꜱɪᴇɢ!</b> <gray>Du hast das Duell gegen <white>{name}</white> <gray>gewonnen. <yellow>+{coins} Coins");
         m.put("duel_lose", "<red><b>ɴɪᴇᴅᴇʀʟᴀɢᴇ</b> <gray>– <white>{name}</white> <gray>hat das Duell gewonnen.");
         m.put("duel_arena_set", "<green>Duell-Arena <white>{arena}</white> <green>Spawn {pos} gesetzt.");
