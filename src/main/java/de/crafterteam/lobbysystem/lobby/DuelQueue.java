@@ -58,7 +58,7 @@ public final class DuelQueue {
 
     public void join(Player p, Mode mode) {
         CombatManager c = plugin.combat();
-        if (c.fighting(p) || c.kits().editing(p) || c.watching(p)) {
+        if (c.fighting(p) || c.kits().editing(p) || c.watching(p) || c.inMinigame(p)) {
             plugin.configs().send(p, "duel_busy", "name", p.getName());
             return;
         }

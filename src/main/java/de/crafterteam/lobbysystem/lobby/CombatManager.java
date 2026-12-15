@@ -221,7 +221,7 @@ public final class CombatManager implements Listener {
     public void request(Player from, Player to, String kit) {
         PluginConfig.Duels cfg = c().cfg().duels;
         if (!cfg.enabled || from.equals(to)) return;
-        if (fighting(to) || plugin.lobby().isBuilding(to) || kits.editing(to)) {
+        if (fighting(to) || plugin.lobby().isBuilding(to) || kits.editing(to) || inMinigame(to) || inMinigame(from)) {
             c().send(from, "duel_busy", "name", to.getName());
             return;
         }
@@ -244,7 +244,7 @@ public final class CombatManager implements Listener {
             c().send(p, "duel_no_request", "name", from.getName());
             return;
         }
-        if (fighting(from) || fighting(p) || kits.editing(from) || kits.editing(p)) {
+        if (fighting(from) || fighting(p) || kits.editing(from) || kits.editing(p) || inMinigame(from) || inMinigame(p)) {
             c().send(p, "duel_busy", "name", from.getName());
             return;
         }
@@ -263,6 +263,10 @@ public final class CombatManager implements Listener {
             c().send(p, "duel_no_arena");
             c().send(from, "duel_no_arena");
         }
+    }
+
+    public boolean inMinigame(Player p) {
+        return plugin.minigames() != null && plugin.minigames().playing(p);
     }
 
     public boolean arenaFree() {
@@ -506,7 +510,7 @@ public final class CombatManager implements Listener {
             c().send(viewer, "duel_spectate_none", "name", target.getName());
             return;
         }
-        if (fighting(viewer) || kits.editing(viewer) || plugin.lobby().isBuilding(viewer)) return;
+        if (fighting(viewer) || kits.editing(viewer) || plugin.lobby().isBuilding(viewer) || inMinigame(viewer)) return;
         stopWatching(viewer, false);
         if (plugin.parkour() != null) plugin.parkour().stop(viewer, false);
         plugin.cosmetics().clear(viewer);

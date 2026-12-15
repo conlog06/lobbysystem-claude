@@ -187,7 +187,8 @@ public final class DuelTournament {
             plugin.combat().stopWatching(b, false);
             if (plugin.combat().kits().editing(a)) plugin.combat().kits().leave(a, false);
             if (plugin.combat().kits().editing(b)) plugin.combat().kits().leave(b, false);
-            if (plugin.combat().inPvp(a) || plugin.combat().inPvp(b) || plugin.combat().inDuel(a) || plugin.combat().inDuel(b)) {
+            if (plugin.combat().inPvp(a) || plugin.combat().inPvp(b) || plugin.combat().inDuel(a) || plugin.combat().inDuel(b)
+                    || plugin.combat().inMinigame(a) || plugin.combat().inMinigame(b)) {
                 pending.add(m);   // später nochmal
                 break;
             }

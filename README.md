@@ -25,6 +25,14 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 - **Englisch:** Spieler mit nicht-deutscher Client-Sprache bekommen Chat-Nachrichten auf Englisch (`messages_en.json`, eigene Anpassungen im Plugin-Ordner, `englishForOtherLocales`)
 - **Bedrock (Geyser):** kein Java-Ressourcenpaket für Bedrock-Spieler, normale Items statt Pack-Icons
 
+## Neu in 2.27
+- **Duell-Zentrale** (`/duel`, Minispiele-Menü): Ranked 1v1 mit Elo-Matchmaking (`/duel ranked`), 2v2-Warteschlange (`/duel 2v2`), Party gegen Party (`/duel party <Spieler>`), **Turniere** im K.-o.-System (`/duel turnier start [Kit]`, Permission `lobbysystem.duel.tournament`; Spieler: `/duel turnier join`), **Zuschauen** (`/duel zuschauen [Spieler]`), Elo-Bestenliste (`/duel top`).
+- **Kit-Codes**: in „Meine Kits“ Taste F = Kit als Code teilen, „Kit-Code einlösen“ bzw. `/duel kit code <CODE>`.
+- **Lobby-Minispiele** (`/mg`, `/spleef`, `/tntrun`, `/sumo`): Spleef, TNT-Run, Sumo, Schneeballschlacht (Teams, 3 Leben). Arenen werden automatisch in der Duell-Welt gebaut und jede Runde erneuert. Einstellungen unter `minigames`.
+- **Melden aus dem Profil**: Rechtsklick auf Spieler → Profil → „Spieler melden“ → Grund wählen. `/profil <Name>` funktioniert auch für Offline-Spieler (inkl. Melden). Gründe: `reportReasons`.
+- **Discord**: Button im eigenen Profil (Code für `/verify`), Anzeige „Discord verknüpft“ in Profilen, einmalig 500 Coins nach dem Verknüpfen (`discord.rewardCoins`).
+- BungeeSystem 1.7.2+: `/report` geht auch für Offline-Spieler (`report.allow-offline`).
+
 ## Neu in 2.26
 - **Hotbar aufgeräumt**: 0 Navigator · 1 Minispiele · 4 Gadget (nur wenn gewählt) · 6 Freunde · 7 Extras · 8 Profil. Sichtbarkeit jetzt im Profil, PvP an/aus im Minispiele-Menü (das Schwert erscheint nur, solange PvP an ist).
 - **Tutorial** (`/tutorial`, auch im Profil): Kamerafahrt durch die Lobby mit Erklärungen, startet beim ersten Join automatisch, Sneak = weiter, einmalig 250 Coins.
