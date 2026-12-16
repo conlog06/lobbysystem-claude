@@ -108,6 +108,12 @@ public final class MiniGameManager implements Listener, TabExecutor {
     }
 
     private static final int Y = 64;
+    /** TNT-Run: Anzahl Ebenen und Abstand */
+    private static final int TNT_LAYERS = 5, TNT_GAP = 6;
+    private static final Material[][] TNT_COLORS = {
+            {Material.SAND, Material.RED_SAND}, {Material.YELLOW_CONCRETE_POWDER, Material.ORANGE_CONCRETE_POWDER},
+            {Material.LIME_CONCRETE_POWDER, Material.GREEN_CONCRETE_POWDER}, {Material.LIGHT_BLUE_CONCRETE_POWDER, Material.CYAN_CONCRETE_POWDER},
+            {Material.PINK_CONCRETE_POWDER, Material.MAGENTA_CONCRETE_POWDER}};
     private final LobbySystem plugin;
     private final Map<Game, Round> rounds = new EnumMap<>(Game.class);
     /** Spieler → Spiel (wartend oder spielend) */
@@ -167,7 +173,7 @@ public final class MiniGameManager implements Listener, TabExecutor {
         // alles leeren
         for (int x = -r - 2; x <= r + 2; x++)
             for (int z = -r - 2; z <= r + 2; z++)
-                for (int y = Y - 10; y <= Y + 6; y++) w.getBlockAt(cx + x, y, cz + z).setType(Material.AIR, false);
+                for (int y = Y - TNT_LAYERS * TNT_GAP - 2; y <= Y + 6; y++) w.getBlockAt(cx + x, y, cz + z).setType(Material.AIR, false);
         for (int x = -r; x <= r; x++) {
             for (int z = -r; z <= r; z++) {
                 double d = Math.sqrt(x * x + z * z);
@@ -177,8 +183,11 @@ public final class MiniGameManager implements Listener, TabExecutor {
                     }
                     case TNTRUN -> {
                         if (d <= r) {
-                            w.getBlockAt(cx + x, Y, cz + z).setType((x + z & 1) == 0 ? Material.SAND : Material.RED_SAND, false);
-                            w.getBlockAt(cx + x, Y - 7, cz + z).setType((x + z & 1) == 0 ? Material.GRAVEL : Material.LIGHT_GRAY_CONCRETE_POWDER, false);
+                            // mehrere Ebenen übereinander, jede in eigener Farbe
+                            for (int layer = 0; layer < TNT_LAYERS; layer++) {
+                                Material[] pair = TNT_COLORS[layer % TNT_COLORS.length];
+                                w.getBlockAt(cx + x, Y - layer * TNT_GAP, cz + z).setType(pair[(x + z) & 1], false);
+                            }
                         }
                     }
                     case SUMO -> {
@@ -295,6 +304,7 @@ public final class MiniGameManager implements Listener, TabExecutor {
                     if (r.waiting.size() >= Math.max(2, cfg().minPlayers)) {
                         r.state = State.COUNTDOWN;
                         r.countdown = Math.max(5, cfg().countdown);
+                        announce(r);
                     }
                     for (UUID id : r.waiting) {
                         Player p = Bukkit.getPlayer(id);
@@ -313,7 +323,14 @@ public final class MiniGameManager implements Listener, TabExecutor {
                         if (p == null) continue;
                         p.sendActionBar(Text.parse(r.game.title + " <dark_gray>·</dark_gray> <gray>Start in <white>" + r.countdown + "s <dark_gray>·</dark_gray> <gray>"
                                 + r.waiting.size() + " Spieler"));
-                        if (r.countdown <= 5) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1f);
+                        if (r.countdown <= 5) {
+                            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1f);
+                            p.showTitle(Title.title(Text.parse("<yellow><b>" + r.countdown + "</b>"), Text.parse(r.game.title + " <gray>startet gleich!"),
+                                    Title.Times.times(Duration.ZERO, Duration.ofMillis(1000), Duration.ofMillis(200))));
+                        }
+                        if (r.countdown == 10 && cfg().announce)
+                            for (Player o : Bukkit.getOnlinePlayers())
+                                if (!of.containsKey(o.getUniqueId())) plugin.configs().send(o, "mg_announce_soon", "game", r.game.title, "id", r.game.id);
                     }
                     if (--r.countdown <= 0) start(r);
                 }
@@ -393,6 +410,24 @@ public final class MiniGameManager implements Listener, TabExecutor {
         r.ticks = -3;
     }
 
+    /** Countdown beginnt: Wartende bekommen Titel + Ton, alle anderen eine klickbare Einladung */
+    private void announce(Round r) {
+        for (UUID id : r.waiting) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null) continue;
+            p.showTitle(Title.title(Text.parse(r.game.title), Text.parse("<gray>startet in <white>" + r.countdown + "s</white><gray>!"),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2000), Duration.ofMillis(400))));
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.4f);
+            plugin.configs().send(p, "mg_starting", "game", r.game.title, "seconds", Integer.toString(r.countdown));
+        }
+        if (!cfg().announce) return;
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (of.containsKey(o.getUniqueId())) continue;
+            plugin.configs().send(o, "mg_announce", "game", r.game.title, "seconds", Integer.toString(r.countdown),
+                    "count", Integer.toString(r.waiting.size()), "id", r.game.id);
+        }
+    }
+
     private void giveItems(Round r, Player p) {
         var inv = p.getInventory();
         switch (r.game) {
@@ -451,7 +486,7 @@ public final class MiniGameManager implements Listener, TabExecutor {
             Location c = center(r.game);
             if (c == null) continue;
             int outY = switch (r.game) {
-                case TNTRUN -> Y - 12;
+                case TNTRUN -> Y - (TNT_LAYERS - 1) * TNT_GAP - 5;
                 case SUMO -> Y - 2;
                 default -> Y - 3;
             };

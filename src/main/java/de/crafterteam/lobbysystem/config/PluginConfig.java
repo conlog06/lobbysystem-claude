@@ -805,6 +805,8 @@ public class PluginConfig {
         public int countdown = 20;
         public int timeLimitSeconds = 300;
         public int snowballLives = 3;
+        /** Allen in der Lobby Bescheid geben, wenn ein Minispiel startet (klickbar) */
+        public boolean announce = true;
         public long winCoins = 30;
         public long winXp = 40;
     }
@@ -1593,6 +1595,9 @@ public class PluginConfig {
         m.put("mg_full", "<red>Die Warteschlange ist voll.");
         m.put("mg_out", "<white>{name}</white> <gray>ist raus! <dark_gray>({left} übrig)");
         m.put("mg_win", "<gold><b>ɢᴇᴡᴏɴɴᴇɴ!</b></gold> <gray>{game} <dark_gray>·</dark_gray> <yellow>+{coins} Coins");
+        m.put("mg_starting", "<green>{game} <green>startet in <white>{seconds}s</white><green>! Mach dich bereit.");
+        m.put("mg_announce", "<gold>»</gold> {game} <gray>startet in <white>{seconds}s</white> <dark_gray>({count} Spieler)</dark_gray> <green><click:run_command:'/minigame join {id}'><hover:show_text:'Mitspielen'>[Mitspielen]</hover></click>");
+        m.put("mg_announce_soon", "<gold>»</gold> {game} <gray>startet in <white>10s</white> – noch schnell <green><click:run_command:'/minigame join {id}'><hover:show_text:'Mitspielen'>[Mitspielen]</hover></click>");
         m.put("mg_team", "<gray>Dein Team: {team}");
         m.put("emote_premium", "<red>Dieses Emote gibt es ab <gold>Premium</gold><red>. <gray>(/rankshop)");
         m.put("emote_cooldown", "<red>Warte noch <white>{seconds}s</white><red>, bevor du wieder ein Emote machst.");
