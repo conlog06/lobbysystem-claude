@@ -445,7 +445,7 @@ public final class ParkourManager implements Listener, TabExecutor {
                 send(p, "parkour_no_best", "best", format(best));
             }
             if ((record <= 0 || time < record) && (first || newBest)) {
-                Bukkit.broadcast(plugin.configs().msg("parkour_record", "name", Text.escape(p.getName()), "course", c.display, "time", format(time)));
+                plugin.configs().broadcast("parkour_record", "name", Text.escape(p.getName()), "course", c.display, "time", format(time));
             }
         }));
     }

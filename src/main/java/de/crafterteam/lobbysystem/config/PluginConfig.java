@@ -100,7 +100,7 @@ public class PluginConfig {
     public Parkour parkour = new Parkour();
     public Weekly weekly = new Weekly();
     public Achievements achievements = new Achievements();
-    /** Spieler mit nicht-deutscher Client-Sprache bekommen Chat-Nachrichten auf Englisch (messages_en.json, fehlende → Deutsch) */
+    /** Übersetzte Chat-Nachrichten (Englisch, Italienisch, Chinesisch – messages_<code>.json). Sprache kommt vom BungeeSystem (/language), sonst Client-Sprache */
     public boolean englishForOtherLocales = true;
     /** Anbindung an das BungeeSystem (Proxy-Plugin) */
     public BungeeSystem bungeeSystem = new BungeeSystem();

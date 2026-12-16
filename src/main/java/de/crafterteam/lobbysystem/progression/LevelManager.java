@@ -89,7 +89,7 @@ public final class LevelManager {
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 50, 0.4, 0.8, 0.4, 0.35);
         int every = cfg().announceEvery;
         if (every > 0 && to % every == 0) {
-            Bukkit.broadcast(c.msg("level_broadcast", "name", p.getName(), "level", Integer.toString(to)));
+            c.broadcast("level_broadcast", "name", p.getName(), "level", Integer.toString(to));
         }
     }
 

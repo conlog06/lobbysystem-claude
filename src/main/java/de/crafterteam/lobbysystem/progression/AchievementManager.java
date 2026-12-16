@@ -133,7 +133,7 @@ public final class AchievementManager {
                         "reward", a.rewards == null || a.rewards.isBlank() ? "-" : Rewards.inline(plugin, a.rewards));
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.1f);
                 if (plugin.configs().cfg().achievements.broadcastRare && a.rare) {
-                    Bukkit.broadcast(plugin.configs().msg("achievement_broadcast", "player", de.crafterteam.lobbysystem.util.Text.escape(p.getName()), "name", a.name));
+                    plugin.configs().broadcast("achievement_broadcast", "player", de.crafterteam.lobbysystem.util.Text.escape(p.getName()), "name", a.name);
                 }
             }
         }));

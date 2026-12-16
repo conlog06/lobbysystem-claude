@@ -99,7 +99,7 @@ public final class CookieMenu extends Menu {
             player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             player.getWorld().spawnParticle(Particle.ITEM, player.getLocation().add(0, 1, 0), 80, 0.6, 0.8, 0.6, 0.15, new ItemStack(Material.COOKIE));
             plugin.configs().send(player, "kek_unlocked", "boost", Integer.toString(boost));
-            Bukkit.broadcast(plugin.configs().msg("kek_broadcast", "name", player.getName()));
+            plugin.configs().broadcast("kek_broadcast", "name", player.getName());
             refresh();
         });
 

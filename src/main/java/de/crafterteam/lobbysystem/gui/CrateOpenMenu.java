@@ -81,7 +81,7 @@ public final class CrateOpenMenu extends Menu {
         if (drop.game() != null) plugin.configs().send(player, "crate_game_win", "game", gameName(drop.game().game), "item", drop.name());
         if (drop.duplicate()) plugin.configs().send(player, "crate_duplicate", "coins", Text.formatNumber(drop.refund()));
         if (r == Rarity.LEGENDARY) {
-            Bukkit.broadcast(plugin.configs().msg("crate_legendary", "name", player.getName(), "item", drop.name()));
+            plugin.configs().broadcast("crate_legendary", "name", player.getName(), "item", drop.name());
         }
     }
 

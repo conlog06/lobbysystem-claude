@@ -158,6 +158,7 @@ public final class ProxyBridge implements PluginMessageListener {
                     });
                 }
                 case "ONLINETIME" -> onlineTime.put(UUID.fromString(in.readUTF()), in.readLong());
+                case "LANG" -> plugin.configs().proxyLanguage(UUID.fromString(in.readUTF()), in.readUTF());
                 case "CLANTAG" -> {
                     UUID uuid = UUID.fromString(in.readUTF());
                     if (Bukkit.getPlayer(uuid) != null) plugin.clans().refresh(uuid);

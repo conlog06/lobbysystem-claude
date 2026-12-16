@@ -447,51 +447,82 @@ public final class ConfigManager {
     }
 
     public void reloadEnglish() {
-        english = null;
+        translations.clear();
     }
 
     public String raw(String key) {
         return config.messages.getOrDefault(key, "<red>Fehlende Nachricht: " + key);
     }
 
-    // ---------------------------------------------------------------- Englisch (Client-Sprache ≠ Deutsch)
+    // ---------------------------------------------------------------- Sprachen (de = config, en/it/zh = messages_<code>.json)
 
-    private Map<String, String> english;
+    public static final java.util.List<String> LANGUAGES = java.util.List.of("de", "en", "it", "zh");
+    private final Map<String, Map<String, String>> translations = new java.util.concurrent.ConcurrentHashMap<>();
+    /** vom Proxy (BungeeSystem) gemeldete Sprache – gewählt mit /language oder erkannt; hat Vorrang */
+    private final Map<java.util.UUID, String> proxyLanguage = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private Map<String, String> english() {
-        if (english == null) {
+    private Map<String, String> translation(String code) {
+        return translations.computeIfAbsent(code, c -> {
             Map<String, String> m = new java.util.HashMap<>();
-            try (var in = plugin.getResource("messages_en.json")) {
+            String file = "messages_" + c + ".json";
+            try (var in = plugin.getResource(file)) {
                 if (in != null) m.putAll(GSON.fromJson(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8),
                         new com.google.gson.reflect.TypeToken<Map<String, String>>() {}.getType()));
             } catch (Exception ignored) {
             }
-            // eigene Anpassungen: plugins/LobbySystem/messages_en.json
-            java.io.File own = new java.io.File(plugin.getDataFolder(), "messages_en.json");
+            // eigene Anpassungen: plugins/LobbySystem/messages_<code>.json
+            java.io.File own = new java.io.File(plugin.getDataFolder(), file);
             try {
-                if (own.exists()) m.putAll(GSON.fromJson(java.nio.file.Files.readString(own.toPath()),
+                if (own.exists()) m.putAll(GSON.fromJson(java.nio.file.Files.readString(own.toPath(), java.nio.charset.StandardCharsets.UTF_8),
                         new com.google.gson.reflect.TypeToken<Map<String, String>>() {}.getType()));
             } catch (Exception e) {
-                plugin.getLogger().warning("messages_en.json fehlerhaft: " + e.getMessage());
+                plugin.getLogger().warning(file + " fehlerhaft: " + e.getMessage());
             }
-            english = m;
-        }
-        return english;
+            return m;
+        });
     }
 
-    /** Englisch für diesen Empfänger? Nur Spieler mit nicht-deutscher Client-Sprache (config: englishForOtherLocales). */
-    public boolean english(CommandSender to) {
-        if (!config.englishForOtherLocales || !(to instanceof org.bukkit.entity.Player p)) return false;
+    /** Sprache vom Proxy setzen (LANG-Nachricht) */
+    public void proxyLanguage(java.util.UUID id, String code) {
+        if (code == null || !LANGUAGES.contains(code)) proxyLanguage.remove(id);
+        else proxyLanguage.put(id, code);
+    }
+
+    public void forgetLanguage(java.util.UUID id) {
+        proxyLanguage.remove(id);
+    }
+
+    /** Sprache für diesen Empfänger: Proxy-Vorgabe → Client-Sprache → Deutsch. Konsole = Deutsch. */
+    public String language(CommandSender to) {
+        if (!config.englishForOtherLocales || !(to instanceof org.bukkit.entity.Player p)) return "de";
+        String fromProxy = proxyLanguage.get(p.getUniqueId());
+        if (fromProxy != null) return fromProxy;
         java.util.Locale l = p.locale();
-        return l != null && !l.getLanguage().equalsIgnoreCase("de");
+        if (l == null) return "de";
+        String code = l.getLanguage().toLowerCase(java.util.Locale.ROOT);
+        if (code.equals("de")) return "de";
+        return LANGUAGES.contains(code) ? code : "en";
+    }
+
+    /** Kompatibilität: true, wenn nicht Deutsch */
+    public boolean english(CommandSender to) {
+        return !language(to).equals("de");
     }
 
     public String raw(CommandSender to, String key) {
-        if (english(to)) {
-            String en = english().get(key);
-            if (en != null) return en;
+        String lang = language(to);
+        if (!lang.equals("de")) {
+            String t = translation(lang).get(key);
+            if (t == null && !lang.equals("en")) t = translation("en").get(key);
+            if (t != null) return t;
         }
         return raw(key);
+    }
+
+    /** An alle Spieler (jeder in seiner Sprache) + Konsole */
+    public void broadcast(String key, String... ph) {
+        for (org.bukkit.entity.Player p : org.bukkit.Bukkit.getOnlinePlayers()) p.sendMessage(msg(p, key, ph));
+        org.bukkit.Bukkit.getConsoleSender().sendMessage(msg(key, ph));
     }
 
     public Component msg(String key, String... ph) {

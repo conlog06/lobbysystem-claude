@@ -33,6 +33,22 @@ public final class SettingsMenu extends Menu {
             toggle(22, Material.ELYTRA, "Fliegen", d::fly, d::fly, () -> plugin.lobby().applyDoubleJump(player, d));
         }
         var bs = plugin.configs().cfg().bungeeSystem;
+        // Sprache (netzwerkweit über BungeeSystem /language) – Klick wechselt Deutsch → English → Italiano → 中文
+        if (plugin.proxy() != null && plugin.proxy().active("language")) {
+            String cur = plugin.configs().language(player);
+            java.util.List<String> order = de.crafterteam.lobbysystem.config.ConfigManager.LANGUAGES;
+            String next = order.get((order.indexOf(cur) + 1) % order.size());
+            java.util.Map<String, String> names = java.util.Map.of("de", "Deutsch", "en", "English", "it", "Italiano", "zh", "中文");
+            java.util.List<String> lore = new java.util.ArrayList<>();
+            for (String code : order) lore.add((code.equals(cur) ? "<green>» " : "<dark_gray>  ") + names.get(code));
+            lore.add("");
+            lore.add("<dark_gray>»</dark_gray> <gray>Klicke: <white>" + names.get(next));
+            set(24, new ItemBuilder(Material.WRITABLE_BOOK).name("<dark_gray>-●</dark_gray> <aqua>Sprache / Language").lore(lore).build(), e -> {
+                click();
+                plugin.proxy().forward(player, "language", "language", next);
+                org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> { if (player.isOnline()) new SettingsMenu(plugin, player).open(); }, 10L);
+            });
+        }
         if (bs.autoJoinGroup != null && !bs.autoJoinGroup.isBlank() && plugin.proxy() != null && plugin.proxy().active("routing")) {
             String group = bs.autoJoinGroup.toLowerCase(java.util.Locale.ROOT);
             toggle(20, Material.GRASS_BLOCK, "Direkt auf " + net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(bs.autoJoinName),

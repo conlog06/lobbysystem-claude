@@ -19,6 +19,11 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.28 – Sprachen
+- **Italienisch & Chinesisch** neben Deutsch und Englisch (`messages_it.json`, `messages_zh.json`), Englisch um Duelle, Turniere, Minispiele u. a. ergänzt
+- Sprache kommt jetzt vom **BungeeSystem** (`/language`, gilt netzwerkweit) – sonst Client-Sprache. Neuer Knopf **„Sprache / Language“** in den Einstellungen
+- Ansagen (Level-Up, Kisten, Booster, Erfolge, Votes, Kek …) bekommt jeder Spieler in seiner Sprache
+
 ## Neu in 2.27
 - **Erfolge** (Profil → Erfolge): 18 netzwerkweite Erfolge aus allen Spielmodi, Spielzeit, Login-Serie, Votes, Freunden, Parkour & Coins – mit Fortschrittsbalken, Belohnungen (Coins, Kisten-Schlüssel …) und Chat-Ansage für seltene Erfolge. Eigene in `achievements.list`
 - **Vote-Serie:** an aufeinanderfolgenden Tagen voten → alle 7 Tage Bonus (`votes.streakDays`, `votes.streakBonus`)

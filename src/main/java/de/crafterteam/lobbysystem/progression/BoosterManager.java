@@ -76,8 +76,8 @@ public final class BoosterManager {
             return null;
         }).thenRun(() -> {
             refresh();
-            Bukkit.getScheduler().runTask(plugin, () -> Bukkit.broadcast(plugin.configs().msg("booster_started", "owner", owner,
-                    "multiplier", fmt(multiplier), "type", t.equals("xp") ? "XP" : "Coin", "minutes", Integer.toString(minutes))));
+            Bukkit.getScheduler().runTask(plugin, () -> plugin.configs().broadcast("booster_started", "owner", owner,
+                    "multiplier", fmt(multiplier), "type", t.equals("xp") ? "XP" : "Coin", "minutes", Integer.toString(minutes)));
         });
     }
 

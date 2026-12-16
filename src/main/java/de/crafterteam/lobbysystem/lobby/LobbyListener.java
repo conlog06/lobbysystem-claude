@@ -94,7 +94,7 @@ public final class LobbyListener implements Listener {
         // Kek-Rang: Join-Ansage
         org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline() && plugin.cookies().hasKek(player)) {
-                org.bukkit.Bukkit.broadcast(c().msg("kek_join", "name", player.getName()));
+                c().broadcast("kek_join", "name", player.getName());
             }
         }, 20L);
         plugin.pack().join(player);
@@ -108,6 +108,7 @@ public final class LobbyListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        plugin.configs().forgetLanguage(event.getPlayer().getUniqueId());
         Player player = event.getPlayer();
         String qm = c().cfg().join.quitMessage;
         event.quitMessage(qm == null || qm.isBlank() ? null : Text.parse(qm, ConfigManager.map("name", player.getName())));

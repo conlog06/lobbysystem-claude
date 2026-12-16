@@ -67,7 +67,7 @@ public final class VoteListener implements Listener {
                 return null;
             });
         }
-        if (plugin.configs().cfg().votes.broadcast) Bukkit.broadcast(plugin.configs().msg("vote_broadcast", "name", name));
+        if (plugin.configs().cfg().votes.broadcast) plugin.configs().broadcast("vote_broadcast", "name", name);
         plugin.getLogger().info("Vote von " + name + " (" + service + ")");
     }
 
