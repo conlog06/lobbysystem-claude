@@ -12,11 +12,15 @@ JAR=$(ls ../target/*.jar | grep -v original | head -1)
 cp "$JAR" plugins/
 
 start() {
-  ( timeout 300 java -Xmx2G -jar paper.jar --nogui > log.txt 2>&1 ) &
+  rm -f in.fifo; mkfifo in.fifo
+  ( timeout 300 java -Xmx2G -jar paper.jar --nogui < in.fifo > log.txt 2>&1 ) &
   PID=$!
+  exec 3> in.fifo
   for i in $(seq 1 240); do grep -q "Done (" log.txt 2>/dev/null && break; sleep 1; done
   sleep 15
-  kill -INT $PID 2>/dev/null; wait $PID 2>/dev/null || true
+  echo "stop" >&3
+  exec 3>&-
+  wait $PID 2>/dev/null || true
 }
 
 start   # 1. Start: Config wird erzeugt
