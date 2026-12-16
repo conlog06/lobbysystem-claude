@@ -32,8 +32,23 @@ public abstract class Menu implements InventoryHolder {
         this.player = player;
     }
 
+    /** true = Hintergrundbild aus dem Pack statt Glas-Rahmen (Wynncraft-Stil). */
+    protected boolean themed;
+
+    private static final net.kyori.adventure.key.Key GUI_FONT = net.kyori.adventure.key.Key.key("worldevolution", "gui");
+
+    private Component themedTitle(int rows, Component title) {
+        themed = de.crafterteam.lobbysystem.pack.ResourcePackManager.themed(player);
+        if (!themed) return title;
+        char glyph = (char) (0xE500 + Math.max(1, Math.min(6, rows)));
+        Component bg = Component.text("\uF001" + glyph + "\uF002").font(GUI_FONT)
+                .color(net.kyori.adventure.text.format.NamedTextColor.WHITE);
+        return Component.empty().append(bg).append(title.colorIfAbsent(net.kyori.adventure.text.format.NamedTextColor.WHITE));
+    }
+
     protected void create(int rows, String title) {
-        inventory = Bukkit.createInventory(this, Math.max(1, Math.min(6, rows)) * 9, Text.parse(title));
+        int r = Math.max(1, Math.min(6, rows));
+        inventory = Bukkit.createInventory(this, r * 9, themedTitle(r, Text.parse(title)));
     }
 
     protected void create(InventoryType type, String title) {
@@ -41,7 +56,8 @@ public abstract class Menu implements InventoryHolder {
     }
 
     protected void create(int rows, Component title) {
-        inventory = Bukkit.createInventory(this, Math.max(1, Math.min(6, rows)) * 9, title);
+        int r = Math.max(1, Math.min(6, rows));
+        inventory = Bukkit.createInventory(this, r * 9, themedTitle(r, title));
     }
 
     /** Baut den Inhalt (wird bei open() und refresh() aufgerufen). */
@@ -71,11 +87,13 @@ public abstract class Menu implements InventoryHolder {
 
     /** Modernes, dezentes Rahmen-Design. */
     protected void fill(Material material) {
+        if (themed) return; // Hintergrundbild ersetzt die Glasscheiben
         ItemStack pane = new ItemBuilder(material).name(" ").edit(m -> m.setHideTooltip(true)).build();
         for (int i = 0; i < inventory.getSize(); i++) if (inventory.getItem(i) == null) inventory.setItem(i, pane);
     }
 
     protected void border(Material material) {
+        if (themed) return;
         ItemStack pane = new ItemBuilder(material).name(" ").edit(m -> m.setHideTooltip(true)).build();
         int size = inventory.getSize();
         for (int i = 0; i < size; i++) {

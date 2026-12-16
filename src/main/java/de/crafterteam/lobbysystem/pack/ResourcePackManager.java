@@ -60,6 +60,12 @@ public final class ResourcePackManager implements Listener {
         return m != null && m.cfg().enabled && m.loaded.contains(p.getUniqueId());
     }
 
+    /** Menü-Hintergründe (Font worldevolution:gui) nur, wenn das mitgelieferte Pack geladen ist. */
+    public static boolean themed(Player p) {
+        ResourcePackManager m = instance;
+        return icons(p) && m.cfg().themedMenus && (m.cfg().url == null || m.cfg().url.isBlank());
+    }
+
     public String url() {
         return uri == null ? "" : uri.toString();
     }

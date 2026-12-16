@@ -522,6 +522,8 @@ public class PluginConfig {
         public SelfHost selfHost = new SelfHost();
         /** Eigene Icons (Coin, Uhr, Clan …) im Scoreboard/Tab nutzen – nur sinnvoll mit Pack */
         public boolean icons = true;
+        /** Menüs mit Hintergrundbild (Wynncraft-Stil) – nur mit dem mitgelieferten Pack (url leer) */
+        public boolean themedMenus = true;
     }
 
     public static class SelfHost {

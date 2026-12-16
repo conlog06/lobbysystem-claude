@@ -567,7 +567,7 @@ def main():
     #  <1.20.2 liest pack_format | 1.20.2–1.21.8 liest supported_formats | ab 1.21.9/26.x min_format/max_format
     mcmeta = {
         "pack": {
-            "description": "§bCrafterTeam §7– Icons, Ränge & Menüs",
+            "description": "§bCrafterTeam §7– Icons, Ränge, Menüs & WorldEvolution",
             "pack_format": 15,
             "supported_formats": {"min_inclusive": 15, "max_inclusive": 9999},
             "min_format": 15,
@@ -600,6 +600,22 @@ def main():
             {"model": {"type": "minecraft:model", "model": f"lobbysystem:item/{name}"}}, indent=2).encode()
     buf = io.BytesIO(); pack_png().save(buf, "PNG", optimize=True)
     files["pack.png"] = buf.getvalue()
+
+    # WorldEvolution-Assets (Items, GUI-Font, Glyphen) – Kopie aus dem WE-Repo: tools/worldevolution-pack/
+    extra = os.path.join(ROOT, "tools", "worldevolution-pack")
+    if os.path.isdir(extra):
+        for base, _, names in os.walk(extra):
+            for n in names:
+                full = os.path.join(base, n)
+                rel = os.path.relpath(full, extra).replace(os.sep, "/")
+                if rel in ("pack.mcmeta", "pack.png"):
+                    continue
+                data = open(full, "rb").read()
+                if rel == "assets/minecraft/font/default.json":
+                    providers.extend(json.loads(data)["providers"])
+                    files[rel] = json.dumps({"providers": providers}, indent=2).encode()
+                    continue
+                files[rel] = data
 
     for path, data in files.items():
         out = os.path.join(PACK, path)

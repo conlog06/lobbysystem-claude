@@ -1,0 +1,23 @@
+name: Smoke-Test (echter Server)
+
+on:
+  push:
+    branches: [ 'claude/**' ]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: mvn -B -ntp -q package
+      - name: Server starten & Log prüfen
+        env:
+          # Optional: Repo-Secret LOBBY_LICENSE → kompletter Start inkl. Datenbank, Menüs & Pack-Server
+          LOBBY_LICENSE: ${{ secrets.LOBBY_LICENSE }}
+        run: bash .github/smoke/run.sh
