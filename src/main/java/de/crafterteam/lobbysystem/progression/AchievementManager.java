@@ -129,11 +129,11 @@ public final class AchievementManager {
                 if (pr.unlocked() || pr.value() < a.goal || d.extra("ach." + a.id) > 0) continue;
                 d.extra("ach." + a.id, System.currentTimeMillis());
                 if (a.rewards != null && !a.rewards.isBlank()) Rewards.give(plugin, p, a.rewards, "achievement");
-                plugin.configs().send(p, "achievement_unlocked", "name", a.name,
+                plugin.configs().send(p, "achievement_unlocked", "name", de.crafterteam.lobbysystem.util.Text.trusted(a.name),
                         "reward", a.rewards == null || a.rewards.isBlank() ? "-" : Rewards.inline(plugin, a.rewards));
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.1f);
                 if (plugin.configs().cfg().achievements.broadcastRare && a.rare) {
-                    plugin.configs().broadcast("achievement_broadcast", "player", de.crafterteam.lobbysystem.util.Text.escape(p.getName()), "name", a.name);
+                    plugin.configs().broadcast("achievement_broadcast", "player", de.crafterteam.lobbysystem.util.Text.escape(p.getName()), "name", de.crafterteam.lobbysystem.util.Text.trusted(a.name));
                 }
             }
         }));

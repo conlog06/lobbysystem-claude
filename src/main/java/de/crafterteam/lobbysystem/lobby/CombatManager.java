@@ -520,7 +520,7 @@ public final class CombatManager implements Listener {
         viewer.getInventory().clear();
         viewer.setGameMode(GameMode.SPECTATOR);
         viewer.teleportAsync(target.getLocation().add(0, 3, 0), org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
-        c().send(viewer, "duel_spectate_start", "name", namesOf(d.teamA) + " <gray>vs</gray> " + namesOf(d.teamB));
+        c().send(viewer, "duel_spectate_start", "name", Text.trusted(Text.escape(namesOf(d.teamA)) + " <gray>vs</gray> " + Text.escape(namesOf(d.teamB))));
     }
 
     public boolean watching(Player p) {

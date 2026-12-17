@@ -103,10 +103,21 @@ public final class Text {
         String out = s;
         for (Map.Entry<String, String> e : placeholders.entrySet()) {
             String v = e.getValue() == null ? "" : e.getValue();
-            if (!legacy && USER_KEYS.contains(e.getKey())) v = MM.escapeTags(v);
+            if (v.startsWith(TRUSTED)) v = v.substring(TRUSTED.length());          // eigener, formatierter Text
+            else if (!legacy && USER_KEYS.contains(e.getKey())) v = MM.escapeTags(v);
             out = out.replace("{" + e.getKey() + "}", v);
         }
         return out;
+    }
+
+    private static final String TRUSTED = "\u0000mm:";
+
+    /**
+     * Formatierten Text aus der Config (z. B. Erfolgs-Namen mit Farben) in einen Platzhalter wie {name} geben,
+     * ohne dass die Tags escaped werden. Nur für eigene Texte – nie für Spieler-Eingaben.
+     */
+    public static String trusted(String miniMessage) {
+        return TRUSTED + (miniMessage == null ? "" : miniMessage);
     }
 
     /** Platzhalter mit Spieler-Eingaben werden escaped – Rang-Prefixe usw. bleiben formatiert. */

@@ -106,8 +106,16 @@ public final class GameNpcManager implements Listener {
     }
 
     private String text(PluginConfig.GameNpc npc) {
-        if (npc.servers == null || npc.servers.isBlank())
-            return npc.name + (npc.subtitle == null || npc.subtitle.isBlank() ? "" : "\n" + npc.subtitle) + "\n<yellow>» Klicke zum Starten «";
+        if (npc.servers == null || npc.servers.isBlank()) {
+            String sub = npc.subtitle == null ? "" : npc.subtitle;
+            // Parkour: echte Belohnung anzeigen ("Belohnung: 500 Coins" statt nur "Coins")
+            if ("parkour".equals(npc.id) && plugin.parkour() != null && sub.contains("<yellow>Coins")) {
+                long reward = 0;
+                for (var c : plugin.parkour().courses().values()) reward = Math.max(reward, c.reward);
+                if (reward > 0) sub = sub.replace("<yellow>Coins", "<yellow>" + de.crafterteam.lobbysystem.util.Text.formatNumber(reward) + " Coins");
+            }
+            return npc.name + (sub.isBlank() ? "" : "\n" + sub) + "\n<yellow>» Klicke zum Starten «";
+        }
         int players = plugin.servers().players(npc.servers);
         return npc.name + "\n<gray>" + players + (players == 1 ? " Spieler" : " Spieler") + " online\n"
                 + plugin.servers().stateText(npc.servers) + "\n<yellow>» Klicke zum Spielen «";
