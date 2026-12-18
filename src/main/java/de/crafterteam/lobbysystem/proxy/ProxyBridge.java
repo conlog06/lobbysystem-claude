@@ -87,6 +87,17 @@ public final class ProxyBridge implements PluginMessageListener {
         });
     }
 
+    /** Vote an den Proxy melden (für den Discord-Bot: Vote-Erinnerung & Bestenliste). Braucht einen Spieler auf diesem Server als Träger. */
+    public void vote(String name, String service) {
+        if (!helloReceived || name == null) return;
+        Player carrier = org.bukkit.Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
+        if (carrier == null) return;
+        send(carrier, "VOTE", out -> {
+            out.writeUTF(name.length() > 16 ? name.substring(0, 16) : name);
+            out.writeUTF(service == null ? "" : service);
+        });
+    }
+
     public long onlineTimeSeconds(UUID uuid) {
         Long ms = onlineTime.get(uuid);
         return ms == null ? -1 : ms / 1000;

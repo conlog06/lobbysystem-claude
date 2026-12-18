@@ -68,6 +68,7 @@ public final class VoteListener implements Listener {
             });
         }
         if (plugin.configs().cfg().votes.broadcast) plugin.configs().broadcast("vote_broadcast", "name", name);
+        if (plugin.proxy() != null) plugin.proxy().vote(name, service);
         plugin.getLogger().info("Vote von " + name + " (" + service + ")");
     }
 
