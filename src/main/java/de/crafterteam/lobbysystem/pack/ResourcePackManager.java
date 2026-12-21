@@ -48,6 +48,23 @@ public final class ResourcePackManager implements Listener {
     private volatile byte[] packBytes;
     private volatile String sha1;
     private volatile URI uri;
+    /** SHA-1 des im Plugin mitgelieferten Packs */
+    private volatile String bundledSha1 = "";
+
+    /** Externe URL (z. B. mc-packs.net) liefert genau das mitgelieferte Pack → alle Pack-Features an. */
+    private boolean externalIsBundled() {
+        return sha1 != null && !bundledSha1.isEmpty() && sha1.equalsIgnoreCase(bundledSha1);
+    }
+
+    private void checkExternal() {
+        if (bundledSha1.isEmpty() || sha1 == null) return;
+        if (externalIsBundled()) {
+            plugin.getLogger().info("Externes Ressourcenpaket = aktuelles Standard-Pack ✔ (Menü-Hintergründe aktiv)");
+        } else {
+            plugin.getLogger().warning("Externes Ressourcenpaket (SHA-1 " + sha1 + ") ist NICHT das aktuelle Standard-Pack (" + bundledSha1
+                    + "). Neue Datei hochladen: plugins/" + plugin.getName() + "/resourcepack/LobbyPack.zip – dann resourcepack.url & sha1 in der config.json eintragen.");
+        }
+    }
 
     public ResourcePackManager(LobbySystem plugin) {
         this.plugin = plugin;
@@ -63,7 +80,7 @@ public final class ResourcePackManager implements Listener {
     /** Menü-Hintergründe (Font worldevolution:gui) nur, wenn das mitgelieferte Pack geladen ist. */
     public static boolean themed(Player p) {
         ResourcePackManager m = instance;
-        return icons(p) && m.cfg().themedMenus && (m.cfg().url == null || m.cfg().url.isBlank());
+        return icons(p) && m.cfg().themedMenus && (m.cfg().url == null || m.cfg().url.isBlank() || m.externalIsBundled());
     }
 
     public String url() {
@@ -115,8 +132,10 @@ public final class ResourcePackManager implements Listener {
         PluginConfig.ResourcePack rp = cfg();
         if (!rp.enabled) return;
         try {
+            Path bundledFile = extract();
+            bundledSha1 = sha1(Files.readAllBytes(bundledFile));
             if (rp.url == null || rp.url.isBlank()) {
-                Path file = extract();
+                Path file = bundledFile;
                 packBytes = Files.readAllBytes(file);
                 sha1 = sha1(packBytes);
                 String host = rp.selfHost.publicHost == null || rp.selfHost.publicHost.isBlank()
@@ -146,6 +165,7 @@ public final class ResourcePackManager implements Listener {
                 uri = URI.create(rp.url.trim());
                 if (rp.sha1 != null && rp.sha1.matches("[0-9a-fA-F]{40}")) {
                     sha1 = rp.sha1.toLowerCase();
+                    checkExternal();
                 } else {
                     // SHA-1 automatisch berechnen
                     HttpClient.newHttpClient().sendAsync(HttpRequest.newBuilder(uri).GET().build(), HttpResponse.BodyHandlers.ofByteArray())
@@ -153,6 +173,7 @@ public final class ResourcePackManager implements Listener {
                                 if (res.statusCode() == 200) {
                                     sha1 = sha1(res.body());
                                     plugin.getLogger().info("Ressourcenpaket SHA-1: " + sha1);
+                                    checkExternal();
                                 } else {
                                     plugin.getLogger().warning("Ressourcenpaket konnte nicht geladen werden (HTTP " + res.statusCode() + ")");
                                 }
