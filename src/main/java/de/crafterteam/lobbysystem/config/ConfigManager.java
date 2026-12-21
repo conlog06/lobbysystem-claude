@@ -276,6 +276,29 @@ public final class ConfigManager {
             config.migrations.add("ranks_all_2_11");
             changed = true;
         }
+        if (!config.migrations.contains("rank_features_2_30")) {
+            // Neue Rang-Vorteile in die Rang-Info (Rang-Shop) eintragen – eigene Texte bleiben, nur Fehlendes kommt dazu
+            Map<String, List<String>> add = Map.of(
+                    "vip", List.of("VIP-Rolle auf Discord (nach /link)"),
+                    "premium", List.of("Premium-Emotes (Tanzen, Flexen, Regenbogen …)", "3 eigene Duell-Kits"),
+                    "premiumplus", List.of("Premium-Saison-Pass gratis", "Clan-Farbe frei wählbar (Hex)", "4 eigene Duell-Kits"),
+                    "elite", List.of("Emotes ohne Abklingzeit", "5 eigene Duell-Kits"),
+                    "legende", List.of("6 eigene Duell-Kits"));
+            for (PluginConfig.RankOffer r : config.rankShop.ranks) {
+                List<String> extra = add.get(r.key == null ? "" : r.key.toLowerCase(java.util.Locale.ROOT));
+                if (extra == null) continue;
+                if (r.features == null) r.features = new ArrayList<>();
+                for (String f : extra) if (!r.features.contains(f)) r.features.add(f);
+            }
+            // passende Rechte für /lobbysystem setupranks
+            for (String cmd : List.of("lp group premium permission set lobbysystem.emote.premium true",
+                    "lp group premiumplus permission set lobbysystem.clan.hexcolor true",
+                    "lp group elite permission set lobbysystem.emote.nocooldown true")) {
+                if (!config.rankShop.setupCommands.contains(cmd)) config.rankShop.setupCommands.add(cmd);
+            }
+            config.migrations.add("rank_features_2_30");
+            changed = true;
+        }
         if (!config.migrations.contains("season_premium_2_13")) {
             // Premium-Saison-Pass für die großen Shop-Ränge & Kek
             for (String g : new String[]{"premiumplus", "elite", "legende", "kek"}) {

@@ -377,18 +377,28 @@ public class PluginConfig {
         public boolean requireLuckPerms = true;
         public boolean broadcast = true;
         public String commandPermanent = "lp user {player} parent add {group}";
+        /** Rang-Info: was jeder Spieler auch ohne Rang hat */
+        public List<String> freeFeatures = new ArrayList<>(List.of(
+                "Ranked-Duelle, 2v2, Party-Duelle & Turniere", "Lobby-Minispiele: Spleef, TNT-Run, Sumo, Schneeballschlacht",
+                "2 eigene Duell-Kits in der Kit-Schmiede", "Emotes: Winken, GG, Lachen, Jubeln …",
+                "Discord verknüpfen – einmalig 500 Coins", "Parkour, Cookie Clicker, Kisten, Saison-Pass"));
         public String commandTemporary = "lp user {player} parent addtemp {group} {days}d accumulate";
         public List<RankOffer> ranks = new ArrayList<>(List.of(
                 new RankOffer("vip", "<green><b>VIP</b>", 500_000, 30, "EMERALD",
-                        "VIP-Badge in Chat & Tab", "Sichtbarkeit „Nur VIPs“", "1,5× Coins & doppelte Tagesbelohnung in MissileWars", "100 Freunde"),
+                        "VIP-Badge in Chat & Tab", "Sichtbarkeit „Nur VIPs“", "1,5× Coins & doppelte Tagesbelohnung in MissileWars", "100 Freunde",
+                        "VIP-Rolle auf Discord (nach /link)"),
                 new RankOffer("premium", "<gold><b>Premium</b>", 1_500_000, 30, "GOLD_INGOT",
-                        "Alles von VIP", "Premium-Tagesbelohnung in der Lobby", "Fliegen in der Lobby", "Farbiger Chat", "Party bis 16 Spieler", "200 Freunde"),
+                        "Alles von VIP", "Premium-Tagesbelohnung in der Lobby", "Fliegen in der Lobby", "Farbiger Chat", "Party bis 16 Spieler", "200 Freunde",
+                        "Premium-Emotes (Tanzen, Flexen, Regenbogen …)", "3 eigene Duell-Kits"),
                 new RankOffer("premiumplus", "<gold><b>Premium+</b>", 5_000_000, 30, "GOLD_BLOCK",
-                        "Alles von Premium", "Alle Cosmetics", "Silent-Lobby", "MissileWars-Runden starten", "/joinme"),
+                        "Alles von Premium", "Alle Cosmetics", "Silent-Lobby", "MissileWars-Runden starten", "/joinme",
+                        "Premium-Saison-Pass gratis", "Clan-Farbe frei wählbar (Hex)", "4 eigene Duell-Kits"),
                 new RankOffer("elite", "<light_purple><b>Elite</b>", 25_000_000, 0, "AMETHYST_CLUSTER",
-                        "Alles von Premium+ – für immer", "Elite-Badge", "Clan gründen kostenlos", "Kein Chat-Cooldown"),
+                        "Alles von Premium+ – für immer", "Elite-Badge", "Clan gründen kostenlos", "Kein Chat-Cooldown",
+                        "Emotes ohne Abklingzeit", "5 eigene Duell-Kits"),
                 new RankOffer("legende", "<gradient:#f9d423:#ff4e50><b>Legende</b></gradient>", 100_000_000, 0, "NETHER_STAR",
-                        "Alles von Elite – für immer", "Legenden-Badge mit Farbverlauf", "JoinMe ohne Abklingzeit", "Ewiger Ruhm im ganzen Netzwerk")));
+                        "Alles von Elite – für immer", "Legenden-Badge mit Farbverlauf", "JoinMe ohne Abklingzeit", "6 eigene Duell-Kits",
+                        "Ewiger Ruhm im ganzen Netzwerk")));
         /**
          * /lobbysystem setupranks führt diese Befehle als Konsole aus (LuckPerms-Gruppen, Vererbung, Features).
          * Bei geteilter LuckPerms-Datenbank gilt das sofort im ganzen Netzwerk.

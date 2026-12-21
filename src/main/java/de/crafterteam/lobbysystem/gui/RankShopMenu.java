@@ -59,6 +59,11 @@ public final class RankShopMenu extends Menu {
             set(SLOTS[i], new ItemBuilder(ItemBuilder.material(o.material, Material.NAME_TAG))
                     .name(o.display).lore(lore).glow(owned || confirming).hideFlags().build(), e -> buy(o, owned));
         }
+        if (!cfg().freeFeatures.isEmpty()) {
+            List<String> free = new ArrayList<>();
+            for (String f : cfg().freeFeatures) free.add("<dark_gray>»</dark_gray> <white>" + f);
+            set(30, new ItemBuilder(Material.BOOK).name("<dark_gray>»</dark_gray> <green>Für alle Spieler – ohne Rang").lore(free).build());
+        }
         set(31, new ItemBuilder(Material.ARROW).name("<dark_gray>»</dark_gray> <gray>Zurück zum Profil").icon(player, "back").build(), e -> {
             click();
             de.crafterteam.lobbysystem.gui.ProfileMenu.open(plugin, player);
