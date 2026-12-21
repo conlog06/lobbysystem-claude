@@ -200,6 +200,8 @@ public final class LobbySystem extends JavaPlugin {
             register("tutorial", tutorial);
             if (configs.cfg().parkour.enabled) {
                 parkour = new de.crafterteam.lobbysystem.lobby.ParkourManager(this);
+                // Winter-Parkour einmalig um Level erweitern (wenn die Welt geladen ist)
+                Bukkit.getScheduler().runTaskLater(this, () -> safe("Parkour-Level", parkour::autoLevels), 100L);
                 pm.registerEvents(parkour, this);
                 register("parkour", parkour);
             }
@@ -330,11 +332,13 @@ public final class LobbySystem extends JavaPlugin {
         if (lobbyMode) {
             // jede Sekunde: Scoreboard, Tab, Bossbar, Actionbar, Cookie-Produktion
             Bukkit.getScheduler().runTaskTimer(this, () -> {
-                sidebar.tick();
-                bars.tick();
-                cookies.second();
-                cookieWorld.second();
-                if (afk != null) for (Player p : Bukkit.getOnlinePlayers()) afk.check(p);
+                safe("Scoreboard & Tab", sidebar::tick);
+                safe("Bossbar/Actionbar", bars::tick);
+                safe("Cookie-Produktion", cookies::second);
+                safe("Riesen-Keks (Sekunde)", cookieWorld::second);
+                if (afk != null) safe("AFK", () -> {
+                    for (Player p : Bukkit.getOnlinePlayers()) afk.check(p);
+                });
                 safe("Ambience", this::ambience);
                 if (presents != null) safe("Geschenke", presents::second);
                 // Duell-Welt: immer Tag (ohne GameRules – versionssicher)
@@ -342,7 +346,7 @@ public final class LobbySystem extends JavaPlugin {
                     World dw = Bukkit.getWorld(configs.cfg().duels.world);
                     if (dw != null && dw.getTime() > 12000) dw.setTime(6000);
                 }
-                if (gameNpcs != null && Bukkit.getCurrentTick() % 40 < 20) gameNpcs.update();
+                if (gameNpcs != null && Bukkit.getCurrentTick() % 40 < 20) safe("Spielmodus-NPC-Hologramme", gameNpcs::update);
                 if (configs.cfg().protection.alwaysDay) {
                     for (World w : Bukkit.getWorlds()) w.setTime(6000);
                 }
@@ -356,10 +360,10 @@ public final class LobbySystem extends JavaPlugin {
                 if (gameNpcs != null && t % 5 == 0) safe("Spielmodus-NPCs", gameNpcs::look);
             }, 1L, 1L);
             // alle 2 Sekunden: NPCs prüfen, alle 5 Sekunden: Bestenlisten-Hologramme
-            Bukkit.getScheduler().runTaskTimer(this, npcs::tick, 40L, 40L);
-            Bukkit.getScheduler().runTaskTimer(this, leaderboards::tick, 100L, 100L);
+            Bukkit.getScheduler().runTaskTimer(this, () -> safe("NPCs", npcs::tick), 40L, 40L);
+            Bukkit.getScheduler().runTaskTimer(this, () -> safe("Bestenlisten (Spawn)", leaderboards::tick), 100L, 100L);
             long lbTicks = Math.max(10, configs.cfg().leaderboards.updateSeconds) * 20L;
-            Bukkit.getScheduler().runTaskTimer(this, leaderboards::refresh, 60L, lbTicks);
+            Bukkit.getScheduler().runTaskTimer(this, () -> safe("Bestenlisten (Laden)", leaderboards::refresh), 60L, lbTicks);
         }
         // jede Minute: Spielzeit, Level-XP, Freunde-Zähler, Clan-Cache, Party-Aufräumen
         Bukkit.getScheduler().runTaskTimer(this, () -> {
@@ -382,12 +386,53 @@ public final class LobbySystem extends JavaPlugin {
     /** Ein Fehler in einem Teilsystem darf nicht den ganzen Tick-Task stoppen. */
     private final java.util.Set<String> loggedErrors = new java.util.HashSet<>();
 
+    /** Laufzeit-Messung der Lobby-Tasks: Name → {Summe ns, Aufrufe, Max ns} (für /lobbysystem perf) */
+    private final java.util.Map<String, long[]> perf = new java.util.concurrent.ConcurrentHashMap<>();
+    private long perfSince = System.currentTimeMillis();
+    private long lastSlowWarn;
+
     private void safe(String name, Runnable r) {
+        long start = System.nanoTime();
         try {
             r.run();
         } catch (Exception e) {
             if (loggedErrors.add(name)) getLogger().log(Level.WARNING, "Fehler im Tick (" + name + ")", e);
+        } finally {
+            long dt = System.nanoTime() - start;
+            long[] a = perf.computeIfAbsent(name, k -> new long[3]);
+            a[0] += dt;
+            a[1]++;
+            if (dt > a[2]) a[2] = dt;
+            // einzelner Ausreißer über 50 ms → höchstens alle 5 Minuten in die Konsole
+            if (dt > 50_000_000L && System.currentTimeMillis() - lastSlowWarn > 300_000L) {
+                lastSlowWarn = System.currentTimeMillis();
+                getLogger().warning("Langsamer Lobby-Task: " + name + " brauchte " + (dt / 1_000_000L) + " ms (Details: /lobbysystem perf)");
+            }
         }
+    }
+
+    /** Messwerte seit dem letzten Zurücksetzen, teuerste zuerst */
+    public java.util.List<String> perfReport(boolean reset) {
+        long secs = Math.max(1, (System.currentTimeMillis() - perfSince) / 1000);
+        java.util.List<java.util.Map.Entry<String, long[]>> list = new java.util.ArrayList<>(perf.entrySet());
+        list.sort((x, y) -> Long.compare(y.getValue()[0], x.getValue()[0]));
+        java.util.List<String> out = new java.util.ArrayList<>();
+        out.add("<gray>Messzeit: <white>" + secs + "s</white> <dark_gray>·</dark_gray> <gray>TPS: <white>"
+                + String.format(java.util.Locale.ROOT, "%.1f", Math.min(20, Bukkit.getTPS()[0])) + " <dark_gray>·</dark_gray> <gray>Tick-Ø: <white>"
+                + String.format(java.util.Locale.ROOT, "%.1f ms", Bukkit.getAverageTickTime()));
+        for (var e : list) {
+            long[] a = e.getValue();
+            double perTick = a[0] / 1_000_000.0 / (secs * 20.0);
+            String col = perTick > 2 ? "<red>" : perTick > 0.5 ? "<yellow>" : "<green>";
+            out.add("<dark_gray>»</dark_gray> <white>" + e.getKey() + "</white> " + col
+                    + String.format(java.util.Locale.ROOT, "%.3f ms/Tick", perTick) + " <dark_gray>·</dark_gray> <gray>max "
+                    + String.format(java.util.Locale.ROOT, "%.1f ms", a[2] / 1_000_000.0) + " <dark_gray>(" + a[1] + "×)");
+        }
+        if (reset) {
+            perf.clear();
+            perfSince = System.currentTimeMillis();
+        }
+        return out;
     }
 
     /** Spieler komplett einrichten (Join oder Reload). */

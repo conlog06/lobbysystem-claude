@@ -281,6 +281,8 @@ public class PluginConfig {
         /** so viele Blöcke unter dem tiefsten Punkt des Kurses = zurück zum Checkpoint */
         public double fallDistance = 4;
         public int maxMinutes = 30;
+        /** Generierte Strecken einmalig automatisch um Level 2–4 (Mittel/Schwer/Extrem) erweitern */
+        public boolean autoLevels = true;
     }
 
     public static Challenge cookiesChallenge() {
@@ -1480,6 +1482,9 @@ public class PluginConfig {
         m.put("cosmetic_removed", "<gray>Deine Cosmetics wurden entfernt.");
         m.put("parkour_start", "<gray>Parkour {course} <gray>gestartet – <yellow>los!");
         m.put("parkour_restart", "<gray>Parkour {course} <gray>neu gestartet.");
+        m.put("parkour_level", "<gold><b>Level {level}</b></gold> <dark_gray>·</dark_gray> {name} <dark_gray>·</dark_gray> <white>{time}");
+        m.put("parkour_level_bonus", "<gray>Erstes Mal Level {level}: <yellow>+{coins} Coins");
+        m.put("parkour_extended", "<green>Parkour <white>{course}</white> <green>hat jetzt <white>{levels} Level</white> <gray>(+{jumps} Sprünge). Bestenliste neu gestartet.");
         m.put("parkour_checkpoint", "<yellow>Checkpoint {number}/{total} <dark_gray>·</dark_gray> <white>{time}");
         m.put("parkour_skipped", "<red>Du hast Checkpoint <white>#{number}</white> <red>ausgelassen!");
         m.put("parkour_finish", "<green><b>Geschafft!</b> <gray>{course} <gray>in <aqua>{time}</aqua> <dark_gray>(Platz #{rank})");
@@ -1498,7 +1503,7 @@ public class PluginConfig {
         m.put("parkour_top_header", "<gray>Bestenliste {course}<gray>:");
         m.put("parkour_top_empty", "<gray>Noch keine Zeiten.");
         m.put("parkour_help", "<gray>/parkour list <dark_gray>|</dark_gray> top [Kurs] <dark_gray>|</dark_gray> leave");
-        m.put("parkour_admin_help", "<gray>/parkour generate <id> [Sprünge] [leicht|mittel|schwer] <dark_gray>(baut automatisch ab deiner Position in Blickrichtung)</dark_gray> · undo <id> · create <id> [Name] · setstart|addcp|removecp|setfinish|delete <id> · setreward <id> <Coins> [Bestzeit-Coins] · setname <id> <Name> · setcorridor <id> <Blöcke> <dark_gray>(Anti-Abkürzung, 0 = aus)</dark_gray>");
+        m.put("parkour_admin_help", "<gray>/parkour generate <id> [Sprünge] [leicht|mittel|schwer|extrem] <dark_gray>(baut automatisch ab deiner Position in Blickrichtung)</dark_gray> · levels <id> [Sprünge je Level] <dark_gray>(Strecke ab dem Ziel um Level 2–4 erweitern)</dark_gray> · undo <id> · create <id> [Name] · setstart|addcp|removecp|setfinish|delete <id> · setreward <id> <Coins> [Bestzeit-Coins] · setname <id> <Name> · setcorridor <id> <Blöcke> <dark_gray>(Anti-Abkürzung, 0 = aus)</dark_gray>");
         m.put("parkour_offtrack", "<red>Abkürzung! <gray>Bleib auf der Strecke – zurück zum Checkpoint.");
         m.put("parkour_generated", "<green>Parkour <white>{course}</white> <green>gebaut: <white>{jumps}</white> <green>Sprünge, <white>{checkpoints}</white> <green>Checkpoints. <gray>Rückgängig: /parkour undo {course}");
         m.put("parkour_no_space", "<red>Hier ist nicht genug Platz für einen Parkour. <gray>Stell dich an eine freiere Stelle und schau in die gewünschte Richtung.");

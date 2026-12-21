@@ -79,7 +79,7 @@ public final class GameNpcManager implements Listener {
         if (!cfg().enabled) return;
         SLoc s = plugin.configs().locations().gameNpcs.get(npc.id);
         Location loc = s == null ? null : s.toLocation();
-        if (loc == null) return;
+        if (loc == null || !loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;  // Performance: nie Chunks zum Spawnen laden
         World w = loc.getWorld();
         if (!w.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
         Mannequin m = w.spawn(loc, Mannequin.class, e -> {

@@ -83,6 +83,8 @@ public final class CrateOpenMenu extends Menu {
         if (r == Rarity.LEGENDARY) {
             plugin.configs().broadcast("crate_legendary", "name", player.getName(), "item", drop.name());
         }
+        // Für alle sichtbar: Gewinn schwebt über der Kisten-Station
+        if (plugin.crateWorld() != null) plugin.crateWorld().showWin(player, item(WIN_INDEX), r, drop.name());
     }
 
     private String gameName(String game) {

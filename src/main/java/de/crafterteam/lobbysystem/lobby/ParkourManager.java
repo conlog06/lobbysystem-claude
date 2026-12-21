@@ -68,6 +68,13 @@ public final class ParkourManager implements Listener, TabExecutor {
          * Bei generierten Strecken zählen nur die gebauten Blöcke.
          */
         public int corridor = 4;
+        /** Level: Checkpoint-Index, an dem Level 2, 3, 4 … beginnt (nur bei Level-Strecken) */
+        public List<Integer> levelCheckpoints = new ArrayList<>();
+        public List<String> levelNames = new ArrayList<>();
+        /** Coins beim ersten Erreichen eines Levels (× Level-1) */
+        public long levelReward = 75;
+        /** Automatische Level-Erweiterung schon versucht (nicht bei jedem Start erneut) */
+        public boolean levelsTried;
         public transient double minY;
         /** gebaute Blöcke ("x,y,z") – nur generierte Strecken */
         public transient java.util.Set<String> blocks = java.util.Set.of();
@@ -309,9 +316,13 @@ public final class ParkourManager implements Listener, TabExecutor {
                     Location cp = c.checkpoints.get(m.index()).toLocation();
                     run.respawn = (cp != null ? cp : p.getLocation()).getBlock().getLocation().add(0.5, 0.1, 0.5);
                     run.respawn.setYaw(p.getLocation().getYaw());
-                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
-                    send(p, "parkour_checkpoint", "number", Integer.toString(run.reached), "total", Integer.toString(c.checkpoints.size()),
-                            "time", format(run.time()));
+                    int lvl = c.levelCheckpoints.indexOf(m.index());
+                    if (lvl >= 0) levelUp(p, run, c, lvl + 2);
+                    else {
+                        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
+                        send(p, "parkour_checkpoint", "number", Integer.toString(run.reached), "total", Integer.toString(c.checkpoints.size()),
+                                "time", format(run.time()));
+                    }
                 } else if (m.index() > run.reached) {
                     send(p, "parkour_skipped", "number", Integer.toString(run.reached + 1));
                 }
@@ -354,6 +365,94 @@ public final class ParkourManager implements Listener, TabExecutor {
         }
         p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
         send(p, old == null ? "parkour_start" : "parkour_restart", "course", c.display);
+    }
+
+    /** Neues Level erreicht: Titel, Sound, beim ersten Mal Bonus-Coins */
+    private void levelUp(Player p, Run run, Course c, int level) {
+        String name = level - 2 < c.levelNames.size() ? c.levelNames.get(level - 2) : "";
+        p.showTitle(net.kyori.adventure.title.Title.title(Text.parse("<gold><b>Level " + level + "</b>"), Text.parse(name),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(1800), java.time.Duration.ofMillis(400))));
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.2f);
+        send(p, "parkour_level", "level", Integer.toString(level), "name", Text.trusted(name), "time", format(run.time()));
+        var d = plugin.data().get(p);
+        String key = "parkour." + run.course + ".level";
+        if (d != null && d.extra(key) < level) {
+            d.extra(key, level);
+            long coins = c.levelReward * (level - 1);
+            if (coins > 0) {
+                plugin.coins().change(p.getUniqueId(), coins, "parkour");
+                send(p, "parkour_level_bonus", "level", Integer.toString(level), "coins", Long.toString(coins));
+            }
+        }
+    }
+
+    /** Level-Namen je Schwierigkeit */
+    private static String levelName(ParkourGenerator.Difficulty d) {
+        return switch (d) {
+            case EASY -> "<green>Leicht";
+            case MEDIUM -> "<yellow>Mittel";
+            case HARD -> "<red>Schwer";
+            case EXTREME -> "<dark_red><b>Extrem</b>";
+        };
+    }
+
+    /**
+     * Generierte Strecke ab ihrem Ziel um Level erweitern (Level 2 Mittel → 3 Schwer → 4 Extrem).
+     * Alte Bestzeiten bleiben unter „<id>_alt“ erhalten, die Bestenliste startet neu.
+     */
+    public boolean extendLevels(org.bukkit.command.CommandSender sender, String id, int jumpsPerLevel) {
+        Course c = courses.get(id);
+        if (c == null || !c.generated || c.finish == null) {
+            if (sender != null) plugin.configs().send(sender, "parkour_unknown", "course", id);
+            return false;
+        }
+        List<ParkourGenerator.Difficulty> levels = List.of(ParkourGenerator.Difficulty.MEDIUM, ParkourGenerator.Difficulty.HARD, ParkourGenerator.Difficulty.EXTREME);
+        SLoc before = c.checkpoints.isEmpty() ? c.start : c.checkpoints.get(c.checkpoints.size() - 1);
+        ParkourGenerator.Extension ext = new ParkourGenerator(plugin).extend(c.finish, before, c.start, levels, jumpsPerLevel,
+                Math.max(4, jumpsPerLevel / 3), undoFile(id));
+        c.levelsTried = true;
+        if (ext == null || ext.jumps() < 6) {
+            save();
+            if (sender != null) plugin.configs().send(sender, "parkour_no_space");
+            return false;
+        }
+        int base = c.checkpoints.size();
+        c.checkpoints.add(c.finish);                         // altes Ziel = Start von Level 2
+        c.levelCheckpoints.add(base);
+        for (int idx : ext.levelStarts()) c.levelCheckpoints.add(base + 1 + idx);
+        c.checkpoints.addAll(ext.checkpoints());
+        c.finish = ext.finish();
+        c.levelNames = new ArrayList<>();
+        for (var d : levels) c.levelNames.add(levelName(d));
+        c.display = "<gradient:#a1c4fd:#c2e9fb><b>ᴡɪɴᴛᴇʀ-ᴘᴀʀᴋᴏᴜʀ</b></gradient> <dark_gray>(" + (levels.size() + 1) + " Level)";
+        c.reward = Math.max(c.reward, 750);
+        save();
+        // Bestzeiten der kürzeren Strecke aufheben, Bestenliste neu
+        plugin.database().submit(con -> {
+            try (PreparedStatement ps = con.prepareStatement("delete from ls_parkour_times where course = ?")) {
+                ps.setString(1, id + "_alt");
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = con.prepareStatement("update ls_parkour_times set course = ? where course = ?")) {
+                ps.setString(1, id + "_alt");
+                ps.setString(2, id);
+                ps.executeUpdate();
+            }
+            return null;
+        });
+        plugin.getLogger().info("Parkour " + id + " um " + levels.size() + " Level erweitert (" + ext.jumps() + " Sprünge, " + c.checkpoints.size() + " Checkpoints).");
+        if (sender != null) plugin.configs().send(sender, "parkour_extended", "course", id, "levels", Integer.toString(levels.size() + 1),
+                "jumps", Integer.toString(ext.jumps()));
+        return true;
+    }
+
+    /** Beim Start einmalig: generierte Winter-Strecke ohne Level automatisch erweitern */
+    public void autoLevels() {
+        if (!plugin.configs().cfg().parkour.autoLevels) return;
+        for (var e : new ArrayList<>(courses.entrySet())) {
+            Course c = e.getValue();
+            if (c.generated && c.levelCheckpoints.isEmpty() && !c.levelsTried) extendLevels(null, e.getKey(), 18);
+        }
     }
 
     private void toCheckpoint(Player p, Run run) {
@@ -596,6 +695,24 @@ public final class ParkourManager implements Listener, TabExecutor {
                 var diff = ParkourGenerator.Difficulty.parse(args.length > 3 ? args[3] : null);
                 generate(p, args[1].toLowerCase(Locale.ROOT), p.getLocation(), p.getLocation().getYaw(), jumps, diff);
             }
+            case "levels", "level", "extend", "erweitern" -> {
+                if (!admin) {
+                    plugin.configs().send(sender, "no_permission");
+                    return true;
+                }
+                if (args.length < 2) {
+                    plugin.configs().send(sender, "parkour_admin_help");
+                    return true;
+                }
+                int per = 18;
+                try {
+                    if (args.length > 2) per = Math.max(6, Math.min(60, Integer.parseInt(args[2])));
+                } catch (NumberFormatException e) {
+                    plugin.configs().send(sender, "invalid_number");
+                    return true;
+                }
+                extendLevels(sender, args[1].toLowerCase(Locale.ROOT), per);
+            }
             case "undo" -> {
                 if (!admin) {
                     plugin.configs().send(sender, "no_permission");
@@ -711,6 +828,7 @@ public final class ParkourManager implements Listener, TabExecutor {
             case EASY -> "<green>leicht";
             case MEDIUM -> "<yellow>mittel";
             case HARD -> "<red>schwer";
+            case EXTREME -> "<dark_red>extrem";
         } + "<dark_gray>)";
         c.start = r.start();
         c.checkpoints = new ArrayList<>(r.checkpoints());
@@ -720,6 +838,7 @@ public final class ParkourManager implements Listener, TabExecutor {
             case EASY -> 150;
             case MEDIUM -> 300;
             case HARD -> 600;
+            case EXTREME -> 900;
         };
         courses.put(id, c);
         save();
@@ -759,7 +878,7 @@ public final class ParkourManager implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
         List<String> subs = new ArrayList<>(List.of("list", "top", "leave", "tp"));
-        if (plugin.configs().has(sender, "parkour_admin")) subs.addAll(List.of("create", "setstart", "addcp", "removecp", "setfinish", "setreward", "setname", "setcorridor", "delete", "generate", "undo"));
+        if (plugin.configs().has(sender, "parkour_admin")) subs.addAll(List.of("create", "setstart", "addcp", "removecp", "setfinish", "setreward", "setname", "setcorridor", "delete", "generate", "levels", "undo"));
         if (args.length == 1) return subs.stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (args[0].equalsIgnoreCase("generate")) {
             if (args.length == 2) return List.of("winter");

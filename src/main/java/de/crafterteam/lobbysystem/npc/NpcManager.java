@@ -76,7 +76,7 @@ public final class NpcManager implements Listener {
     private void spawn(Type type) {
         SLoc s = location(type);
         Location loc = s == null ? null : s.toLocation();
-        if (loc == null) return;
+        if (loc == null || !loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;  // Performance: nie Chunks zum Spawnen laden
         World world = loc.getWorld();
         if (!world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
         despawn(type);

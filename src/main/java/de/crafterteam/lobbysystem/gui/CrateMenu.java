@@ -36,7 +36,7 @@ public final class CrateMenu extends Menu {
                             "<dark_gray>↪</dark_gray> " + CrateManager.Rarity.EPIC.label + " <gray>" + pct(t.epic, total),
                             "<dark_gray>↪</dark_gray> " + CrateManager.Rarity.LEGENDARY.label + " <gray>" + pct(t.legendary, total),
                             "",
-                            keys > 0 ? "<dark_gray>»</dark_gray> <green>Linksklick: Öffnen" : "<dark_gray>»</dark_gray> <red>Kein Schlüssel",
+                            keys > 0 ? "<dark_gray>»</dark_gray> <green>Linksklick: Öffnen" : "<dark_gray>»</dark_gray> <gray>Kein Schlüssel – Linksklick: Inhalt ansehen",
                             t.keyPrice > 0 ? "<dark_gray>»</dark_gray> <yellow>Rechtsklick: Schlüssel kaufen (" + Text.formatNumber(t.keyPrice) + " Coins)" : "",
                             "<dark_gray>»</dark_gray> <aqua>Shift-Klick: Inhalt ansehen")
                     .amount((int) Math.max(1, Math.min(64, keys))).glow(keys > 0).hideFlags().build(), e -> {
@@ -58,11 +58,22 @@ public final class CrateMenu extends Menu {
                     return;
                 }
                 if (cm.keys(player, t.id) <= 0) {
-                    deny();
-                    plugin.configs().send(player, "crate_no_key");
+                    // ohne Schlüssel: zumindest anschauen, was drin ist
+                    click();
+                    new CratePreviewMenu(plugin, player, t).open();
                     return;
                 }
                 new CrateOpenMenu(plugin, player, t).open();
+            });
+        }
+        // eigene „Inhalt ansehen“-Knöpfe in der untersten Reihe
+        int[] previewSlots = {29, 31, 33, 28, 30, 32};
+        for (int i = 0; types.size() <= 3 && i < types.size(); i++) {
+            PluginConfig.CrateType t = types.get(i);
+            set(previewSlots[i], new ItemBuilder(Material.SPYGLASS).name("<aqua>Inhalt: " + t.name)
+                    .lore("<dark_gray>↪</dark_gray> <gray>Alle möglichen Gewinne mit Chance", "", "<dark_gray>»</dark_gray> <yellow>Klicke zum Ansehen").build(), e -> {
+                click();
+                new CratePreviewMenu(plugin, player, t).open();
             });
         }
         fill(Material.GRAY_STAINED_GLASS_PANE);

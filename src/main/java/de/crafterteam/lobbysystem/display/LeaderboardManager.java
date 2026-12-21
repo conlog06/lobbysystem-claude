@@ -161,7 +161,7 @@ public final class LeaderboardManager implements Listener {
     private void spawn(String type) {
         SLoc s = c().locations().leaderboards.get(type);
         Location loc = s == null ? null : s.toLocation();
-        if (loc == null) return;
+        if (loc == null || !loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;  // Performance: nie Chunks zum Spawnen laden
         World w = loc.getWorld();
         if (!w.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
         despawn(type);

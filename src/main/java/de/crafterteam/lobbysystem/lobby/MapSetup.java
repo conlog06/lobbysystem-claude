@@ -114,7 +114,10 @@ public final class MapSetup {
             if (plugin.parkour().courses().containsKey("winter")) done.add("Parkour existiert schon (neu bauen: /parkour undo winter)");
             else {
                 int jumps = plugin.parkour().generate(p, "winter", new Location(w, -180.5, 72, 805.5), 0f, 40, ParkourGenerator.Difficulty.MEDIUM);
-                if (jumps > 0) done.add("Himmels-Parkour (" + jumps + " Sprünge, Start über der Marktstraße)");
+                if (jumps > 0) {
+                    done.add("Himmels-Parkour (" + jumps + " Sprünge, Start über der Marktstraße)");
+                    if (plugin.parkour().extendLevels(null, "winter", 18)) done.add("Parkour-Level 2–4 (Mittel, Schwer, Extrem)");
+                }
             }
         }
         // Kit-Schmiede für eigene Duell-Kits (eigene Plattform in der Duell-Welt – die Lobby-Map hat keinen freien, ebenen Platz)

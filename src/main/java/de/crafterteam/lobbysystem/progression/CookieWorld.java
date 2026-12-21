@@ -142,6 +142,7 @@ public final class CookieWorld implements Listener {
     public void tick() {
         if (location() == null || !cfg().enabled) return;
         if (head == null || !head.isValid()) {
+            if (plugin.getServer().getCurrentTick() % 20 != 0) return;   // nicht jeden Tick neu versuchen
             despawn();
             spawn();
             return;

@@ -8,6 +8,8 @@ import de.crafterteam.lobbysystem.util.Text;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Sound;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
@@ -56,6 +58,8 @@ public final class CrateWorld implements Listener {
         SLoc s = plugin.configs().locations().crate;
         Location base = s == null ? null : s.toLocation();
         if (base == null || !plugin.configs().cfg().crates.enabled) return;
+        // Performance: Chunk nicht laden, nur spawnen, wenn er ohnehin geladen ist (sonst jeden Tick Chunk-Laden + Neuspawn)
+        if (base.getWorld() == null || !base.getWorld().isChunkLoaded(base.getBlockX() >> 4, base.getBlockZ() >> 4)) return;
         World w = base.getWorld();
         if (!w.isChunkLoaded(base.getBlockX() >> 4, base.getBlockZ() >> 4)) return;
         Location center = base.clone().add(0, 1.1, 0);
@@ -96,6 +100,8 @@ public final class CrateWorld implements Listener {
     public void tick() {
         if (plugin.configs().locations().crate == null) return;
         if (chest == null || !chest.isValid()) {
+            // höchstens jede Sekunde neu versuchen
+            if (plugin.getServer().getCurrentTick() % 20 != 0) return;
             despawn();
             spawn();
             return;
@@ -118,6 +124,55 @@ public final class CrateWorld implements Listener {
                     new Quaternionf(new AxisAngle4f((float) Math.toRadians(rotation), 0, 1, 0)), new Vector3f(1.4f), new Quaternionf()));
         }
         chest.getWorld().spawnParticle(Particle.PORTAL, chest.getLocation(), 6, 0.4, 0.4, 0.4, 0.3);
+    }
+
+    /**
+     * Gewinn für alle sichtbar machen: Item + Name schweben 4 s über der Kisten-Station, Partikel je Seltenheit.
+     * Nur wenn der Spieler in der Nähe der Station ist (sonst sieht es eh keiner).
+     */
+    public void showWin(Player p, org.bukkit.inventory.ItemStack icon, CrateManager.Rarity r, String itemName) {
+        if (chest == null || !chest.isValid() || !p.getWorld().equals(chest.getWorld())) return;
+        if (p.getLocation().distanceSquared(chest.getLocation()) > 32 * 32) return;
+        Location top = chest.getLocation().clone().add(0, 1.3, 0);
+        World w = top.getWorld();
+        ItemDisplay item = w.spawn(top, ItemDisplay.class, d -> {
+            d.setItemStack(icon);
+            d.setBillboard(Display.Billboard.CENTER);
+            d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.8f), new Quaternionf()));
+            d.setBrightness(new Display.Brightness(15, 15));
+            d.setPersistent(false);
+            d.setTeleportDuration(3);
+        });
+        TextDisplay text = w.spawn(top.clone().add(0, 0.75, 0), TextDisplay.class, t -> {
+            t.text(Text.parse("<white>" + Text.escape(p.getName()) + "</white> <gray>gewinnt<newline>" + itemName + "<newline>" + r.label));
+            t.setBillboard(Display.Billboard.CENTER);
+            t.setPersistent(false);
+            t.setShadowed(true);
+            t.setTeleportDuration(3);
+        });
+        Particle part = switch (r) {
+            case LEGENDARY -> Particle.TOTEM_OF_UNDYING;
+            case EPIC -> Particle.WITCH;
+            case RARE -> Particle.GLOW;
+            default -> Particle.HAPPY_VILLAGER;
+        };
+        w.spawnParticle(part, top, r == CrateManager.Rarity.LEGENDARY ? 60 : 25, 0.5, 0.5, 0.5, 0.15);
+        if (r == CrateManager.Rarity.LEGENDARY || r == CrateManager.Rarity.EPIC)
+            w.playSound(top, r == CrateManager.Rarity.LEGENDARY ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.2f);
+        int[] t = {0};
+        org.bukkit.scheduler.BukkitTask[] task = new org.bukkit.scheduler.BukkitTask[1];
+        task[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            t[0] += 2;
+            if (t[0] > 80 || !item.isValid()) {
+                item.remove();
+                text.remove();
+                task[0].cancel();
+                return;
+            }
+            double rise = Math.min(0.6, t[0] * 0.012);
+            item.teleport(top.clone().add(0, rise, 0));
+            text.teleport(top.clone().add(0, 0.75 + rise, 0));
+        }, 2L, 2L);
     }
 
     private boolean handle(Player p, Entity e) {

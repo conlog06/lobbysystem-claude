@@ -116,7 +116,7 @@ public final class PresentHunt implements Listener {
     private void spawn(int i) {
         if (!cfg().enabled) return;
         Location base = spots().get(i).toLocation();
-        if (base == null) return;
+        if (base == null || base.getWorld() == null || !base.getWorld().isChunkLoaded(base.getBlockX() >> 4, base.getBlockZ() >> 4)) return;
         World w = base.getWorld();
         if (!w.isChunkLoaded(base.getBlockX() >> 4, base.getBlockZ() >> 4)) return;
         Location c = new Location(w, base.getBlockX() + 0.5, base.getY(), base.getBlockZ() + 0.5);
