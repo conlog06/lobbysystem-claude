@@ -1375,10 +1375,31 @@ public class PluginConfig {
                 modeEntry(25, "GRASS_BLOCK", "mode_worldevolution", "WorldEvolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "Skyblock oder Citybuild – du entscheidest")
                         .replace(";connect-best:WorldEvolution;", ";" + WORLDEVOLUTION_TARGET + ";")
                         .replace("Klicke zum Spielen", "Klicke für Skyblock/Citybuild"),
-                cookiesNavEntry(31),
-                "40;CHEST@mode_lobby;spawn;<dark_gray>»</dark_gray> <yellow><b>ꜱᴘᴀᴡɴ</b>;<dark_gray>»</dark_gray> <gray>Zurück zum Spawn"
+                cookiesNavEntry(29),
+                monopolyNavEntry(31),
+                partyNavEntry(33),
+                DUELS_NAV,
+                "40;CHEST@mode_lobby;spawn;<dark_gray>»</dark_gray> <yellow><b>ꜱᴘᴀᴡɴ</b>;<dark_gray>»</dark_gray> <gray>Zurück zum Spawn",
+                MINIGAMES_NAV
         ));
     }
+
+    /** Monopoly: mehrere Bretter → Brett-Auswahl wie bei MissileWars */
+    public static String monopolyNavEntry(int slot) {
+        return modeEntry(slot, "GOLD_INGOT", "mode_monopoly", "Monopoly", "<gold><b>ᴍᴏɴᴏᴘᴏʟʏ</b>", "Kaufen, bauen, abkassieren – 2 bis 6 Spieler")
+                .replace(";connect-best:Monopoly;", ";lobbies:monopoly:Monopoly:<gold>Monopoly – Brett wählen;")
+                .replace("Klicke zum Spielen", "Klicke für die Brett-Auswahl");
+    }
+
+    public static String partyNavEntry(int slot) {
+        return modeEntry(slot, "CAKE", "mode_marioparty", "MarioParty", "<gradient:#ff6a88:#ffd86f><b>ᴍɪɴᴇᴄʀᴀꜰᴛ ᴘᴀʀᴛʏ</b></gradient>",
+                "Brettspiel mit Minigames – sammle die meisten Sterne!");
+    }
+
+    public static final String DUELS_NAV = "38;DIAMOND_SWORD;command:duel;<dark_gray>»</dark_gray> <red><b>ᴅᴜᴇʟʟᴇ</b>;"
+            + "<dark_gray>»</dark_gray> <gray>Ranked, 2v2, Party-Duelle & Turniere\n<dark_gray>»</dark_gray> <gray>Direkt hier in der Lobby\n\n<dark_gray>»</dark_gray> <yellow>Klicke zum Öffnen";
+    public static final String MINIGAMES_NAV = "42;SNOWBALL;command:minigame;<dark_gray>»</dark_gray> <gradient:#43cea2:#185a9d><b>ʟᴏʙʙʏ-ᴍɪɴɪꜱᴘɪᴇʟᴇ</b></gradient>;"
+            + "<dark_gray>»</dark_gray> <gray>Spleef, TNT-Run, Sumo, Schneeballschlacht\n<dark_gray>»</dark_gray> <gray>Direkt hier in der Lobby\n\n<dark_gray>»</dark_gray> <yellow>Klicke zum Öffnen";
 
     /** Aufgeräumte Hotbar (2.7): Silent-Lobby → Sichtbarkeits-Menü, Lobby-Switcher & Lotterie → Profil. */
     private static HotbarItem icon(String icon, HotbarItem h) {

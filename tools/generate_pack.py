@@ -363,10 +363,39 @@ def starmenu():
     d.polygon([(7.5, 4), (9, 8), (7.5, 11), (6, 8)], fill=(230, 245, 255, 255))
     return outline(im)
 
+def _pixel_art(rows, pal):
+    im = img()
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch in pal:
+                im.putpixel((x, y), pal[ch])
+    return outline(im)
+
+def monopoly_icon():
+    # Haus mit Hotel-Dach + Goldmünze
+    return _pixel_art([
+        "................", "......rrrr......", ".....rrrrrr.....", "....rrrrrrrr....",
+        "...rRRRRRRRRr...", "....gGGGGGGg....", "....gGwwGGGg....", "....gGwwGddg....",
+        "....gGGGGddg....", "....gggggddg....", "..........yyy...", ".........yYYYy..",
+        ".........yY$Yy..", ".........yYYYy..", "..........yyy...", "................"],
+        {'r': (150, 20, 20, 255), 'R': (220, 50, 40, 255), 'g': (20, 100, 40, 255), 'G': (50, 170, 70, 255),
+         'w': (190, 230, 255, 255), 'd': (110, 70, 35, 255), 'y': (170, 120, 10, 255), 'Y': (250, 200, 40, 255), '$': (130, 90, 0, 255)})
+
+def party_icon():
+    # Stern mit Konfetti (Minecraft Party)
+    return _pixel_art([
+        "................", "..p.....Y....c..", "........Y.......", ".......YoY......",
+        ".......YoY..l...", "..YYYYYYoYYYYY..", "...YoooooooooY..", "....YoooWoWoY...",
+        ".....YoooooY....", "....YooYYooY..p.", "....YoY..YoY....", "...YoY....YoY...",
+        "...YY......YY...", ".c..............", "........l....c..", "................"],
+        {'Y': (255, 180, 0, 255), 'o': (255, 225, 60, 255), 'W': (60, 40, 10, 255), 'p': (255, 90, 160, 255),
+         'c': (80, 200, 255, 255), 'l': (120, 230, 90, 255)})
+
 ITEMS = [
     # Spielmodi
     ("mode_missilewars", rocket()), ("mode_hideandseek", magnifier()), ("mode_zombies", zombie()),
     ("mode_worldevolution", globe()), ("mode_lobby", house()), ("mode_cookies", outline(cookie_icon())),
+    ("mode_monopoly", monopoly_icon()), ("mode_marioparty", party_icon()),
     # Lobby-Menüs & Hotbar
     ("navigator", compass()), ("visibility", eye()), ("cosmetics", wand()), ("settings", gear()),
     ("daily", gift()), ("lottery", outline(ticket())), ("switcher", portal()), ("coins", outline(coin())),

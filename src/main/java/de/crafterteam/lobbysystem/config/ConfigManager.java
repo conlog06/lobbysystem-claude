@@ -58,6 +58,26 @@ public final class ConfigManager {
     private void migrate() {
         boolean changed = false;
         if (config.migrations == null) config.migrations = new ArrayList<>();
+        if (!config.migrations.contains("navigator_2_31")) {
+            // Navigator: Monopoly, Minecraft Party, Duelle & Lobby-Minispiele ergänzen (nur fehlende, nur auf freie Plätze)
+            List<String> nav = config.navigatorItems;
+            java.util.function.Predicate<String> has = k -> nav.stream().anyMatch(l -> l.toLowerCase(java.util.Locale.ROOT).contains(k));
+            java.util.function.IntPredicate free = slot -> nav.stream().noneMatch(l -> l.startsWith(slot + ";"));
+            // Cookies von 31 auf 29 schieben, damit die zweite Reihe passt
+            for (int i = 0; i < nav.size(); i++)
+                if (nav.get(i).startsWith("31;") && nav.get(i).contains("Cookies") && free.test(29)) nav.set(i, "29" + nav.get(i).substring(2));
+            if (!has.test("monopoly")) {
+                for (int s : new int[]{31, 33, 29, 37, 43, 10, 12, 14, 16}) if (free.test(s)) { nav.add(PluginConfig.monopolyNavEntry(s)); break; }
+            }
+            if (!has.test("marioparty")) {
+                for (int s : new int[]{33, 31, 29, 37, 43, 10, 12, 14, 16}) if (free.test(s)) { nav.add(PluginConfig.partyNavEntry(s)); break; }
+            }
+            if (!has.test("command:duel") && free.test(38)) nav.add(PluginConfig.DUELS_NAV);
+            if (!has.test("command:minigame") && free.test(42)) nav.add(PluginConfig.MINIGAMES_NAV);
+            if (config.navigatorRows < 6) config.navigatorRows = 6;
+            config.migrations.add("navigator_2_31");
+            changed = true;
+        }
         if (!config.migrations.contains("navigator_missilewars")) {
             boolean has = config.navigatorItems.stream().anyMatch(l -> l.toLowerCase().contains("missilewars"));
             if (!has) {

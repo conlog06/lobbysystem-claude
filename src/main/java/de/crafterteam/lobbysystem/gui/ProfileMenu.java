@@ -201,6 +201,8 @@ public final class ProfileMenu extends Menu {
             case "connect4" -> "<red>4 Gewinnt";
             case "worldevolution" -> "<green>World Evolution";
             case "duels" -> "<red>Duelle";
+            case "monopoly" -> "<gold>Monopoly";
+            case "marioparty" -> "<gradient:#ff6a88:#ffd86f>Minecraft Party</gradient>";
             case "duels_tournament" -> "<gold>Turniersiege";
             case "spleef" -> "<aqua>Spleef";
             case "tntrun" -> "<red>TNT-Run";
@@ -225,6 +227,8 @@ public final class ProfileMenu extends Menu {
             case "connect4" -> Material.RED_CONCRETE;
             case "cookies" -> Material.COOKIE;
             case "duels" -> Material.DIAMOND_SWORD;
+            case "monopoly" -> Material.GOLD_INGOT;
+            case "marioparty" -> Material.CAKE;
             case "duels_tournament" -> Material.GOLDEN_HELMET;
             case "spleef" -> Material.DIAMOND_SHOVEL;
             case "tntrun" -> Material.TNT_MINECART;
