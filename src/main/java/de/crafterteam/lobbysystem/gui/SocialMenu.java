@@ -201,6 +201,19 @@ public final class SocialMenu extends Menu {
                     .lore("<dark_gray>↪</dark_gray> <white>/clan create <Name> <Tag>",
                             "<dark_gray>↪</dark_gray> <gray>Kosten: <yellow>" + Text.formatNumber(plugin.configs().cfg().social.clanCreateCost) + " Coins").build(),
                     e -> suggest("/clan create "));
+            // Offene Einladungen per Klick annehmen/ablehnen
+            plugin.clans().invites(player.getUniqueId()).thenAccept(inv -> Bukkit.getScheduler().runTask(plugin, () -> {
+                int[] slots = {30, 31, 32, 39, 40, 41};
+                for (int i = 0; i < inv.size() && i < slots.length; i++) {
+                    String[] c = inv.get(i);
+                    set(slots[i], new ItemBuilder(Material.WRITABLE_BOOK).name("<dark_gray>»</dark_gray> <gold>Einladung: [" + Text.escape(c[0]) + "] " + Text.escape(c[1]))
+                            .lore("<dark_gray>↪</dark_gray> <green>Linksklick: annehmen", "<dark_gray>↪</dark_gray> <red>Rechtsklick: ablehnen").build(), e -> {
+                        if (e.isRightClick()) plugin.clans().deny(player, c[0]);
+                        else plugin.clans().accept(player, c[0]);
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> reopen(Tab.CLAN), 15L);
+                    });
+                }
+            }));
             return;
         }
         int myRole = clan.role(player.getUniqueId());

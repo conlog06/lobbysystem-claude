@@ -421,6 +421,21 @@ public final class ClanManager {
                 ConfigManager.map("tag", clan.tag(), "name", p.getName(), "message", message))));
     }
 
+    /** Offene Clan-Einladungen: [tag, name] */
+    public CompletableFuture<List<String[]>> invites(UUID uuid) {
+        return db(con -> {
+            List<String[]> l = new java.util.ArrayList<>();
+            try (var ps = con.prepareStatement("select c.tag, c.name from ls_clan_invites i join ls_clans c on c.id = i.clan_id where i.uuid = ? and i.expires > ?")) {
+                ps.setString(1, uuid.toString());
+                ps.setLong(2, System.currentTimeMillis());
+                try (var rs = ps.executeQuery()) {
+                    while (rs.next()) l.add(new String[]{rs.getString(1), rs.getString(2)});
+                }
+            }
+            return l;
+        });
+    }
+
     public CompletableFuture<Clan> clanOf(UUID uuid) {
         return db(con -> loadByMember(con, uuid));
     }
