@@ -110,8 +110,11 @@ public final class ParkourManager implements Listener, TabExecutor {
     /** eigene Teleports (Checkpoint/Neustart) beenden den Lauf nicht */
     private final java.util.Set<UUID> ownTeleport = new java.util.HashSet<>();
 
+    private final ParkourGhosts ghosts;
+
     public ParkourManager(LobbySystem plugin) {
         this.plugin = plugin;
+        this.ghosts = new ParkourGhosts(plugin);
         this.file = plugin.getDataFolder().toPath().resolve("parkour.json");
         load();
     }
@@ -250,6 +253,7 @@ public final class ParkourManager implements Listener, TabExecutor {
 
     public void shutdown() {
         despawn();
+        ghosts.cleanup(java.util.Set.of());
         for (UUID id : new ArrayList<>(runs.keySet())) {
             Player p = Bukkit.getPlayer(id);
             if (p != null) stop(p, false);
@@ -360,6 +364,8 @@ public final class ParkourManager implements Listener, TabExecutor {
             inv.setItem(3, new ItemBuilder(Material.LIGHT_WEIGHTED_PRESSURE_PLATE).name("<yellow>Zum Checkpoint").tag("parkour_cp").build());
             inv.setItem(4, new ItemBuilder(Material.SLIME_BALL).name("<aqua>Neu starten").tag("parkour_restart").build());
             inv.setItem(5, new ItemBuilder(Material.RED_BED).name("<red>Parkour verlassen").tag("parkour_leave").build());
+            if (ghosts.enabled()) inv.setItem(6, new ItemBuilder(Material.PHANTOM_MEMBRANE).name("<aqua>Geist an/aus")
+                    .lore("<gray>Lauf gegen deine Bestzeit").tag("parkour_ghost").build());
             inv.setHeldItemSlot(4);
             plugin.cosmetics().hidePet(p, true);
         }
@@ -427,6 +433,7 @@ public final class ParkourManager implements Listener, TabExecutor {
         c.display = "<gradient:#a1c4fd:#c2e9fb><b>ᴡɪɴᴛᴇʀ-ᴘᴀʀᴋᴏᴜʀ</b></gradient> <dark_gray>(" + (levels.size() + 1) + " Level)";
         c.reward = Math.max(c.reward, 750);
         save();
+        ghosts.forget(id);
         // Bestzeiten der kürzeren Strecke aufheben, Bestenliste neu
         plugin.database().submit(con -> {
             try (PreparedStatement ps = con.prepareStatement("delete from ls_parkour_times where course = ?")) {
@@ -483,6 +490,7 @@ public final class ParkourManager implements Listener, TabExecutor {
         plugin.lobby().spawnFirework(p.getLocation(), false);
         UUID id = p.getUniqueId();
         String name = p.getName(), course = run.course;
+        ParkourGhosts.Track track = ghosts.take(id, run);
         plugin.database().submit(con -> {
             long best = -1;
             try (PreparedStatement ps = con.prepareStatement("select best_ms from ls_parkour_times where uuid = ? and course = ?")) {
@@ -533,6 +541,7 @@ public final class ParkourManager implements Listener, TabExecutor {
         }).thenAccept(r -> Bukkit.getScheduler().runTask(plugin, () -> {
             long best = r[0], record = r[1];
             boolean first = best < 0, newBest = !first && time < best;
+            if (first || newBest) ghosts.save(id, name, course, time, track);
             send(p, "parkour_finish", "course", c.display, "time", format(time), "rank", Long.toString(r[2]));
             if (first) {
                 if (c.reward > 0) plugin.coins().change(id, c.reward, "parkour");
@@ -551,6 +560,7 @@ public final class ParkourManager implements Listener, TabExecutor {
 
     /** Actionbar mit laufender Zeit – alle 2 Ticks vom Cosmetics-Tick aus. */
     public void tick() {
+        ghosts.cleanup(runs.keySet());
         if (runs.isEmpty()) return;
         for (Map.Entry<UUID, Run> e : runs.entrySet()) {
             Player p = Bukkit.getPlayer(e.getKey());
@@ -558,6 +568,7 @@ public final class ParkourManager implements Listener, TabExecutor {
             Run run = e.getValue();
             Course c = courses.get(run.course);
             int total = c == null ? 0 : c.checkpoints.size();
+            ghosts.tick(p, run.course, run, run.time());
             p.sendActionBar(Text.parse("<gray>⏱ <white>" + format(run.time()) + " <dark_gray>|</dark_gray> <yellow>Checkpoint " + run.reached + "/" + total));
         }
     }
@@ -595,6 +606,7 @@ public final class ParkourManager implements Listener, TabExecutor {
                 runs.put(p.getUniqueId(), new Run(run.course, respawn));
                 send(p, "parkour_restart", "course", c.display);
             }
+            case "parkour_ghost" -> ghosts.toggle(p);
             case "parkour_leave" -> stop(p, true);
             default -> {
             }
@@ -840,6 +852,7 @@ public final class ParkourManager implements Listener, TabExecutor {
             case HARD -> 600;
             case EXTREME -> 900;
         };
+        ghosts.forget(id);
         courses.put(id, c);
         save();
         plugin.configs().send(sender, "parkour_generated", "course", id, "jumps", Integer.toString(r.jumps()),

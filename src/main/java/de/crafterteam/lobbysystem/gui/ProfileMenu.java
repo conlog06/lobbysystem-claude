@@ -155,12 +155,12 @@ public final class ProfileMenu extends Menu {
                             "<dark_gray>↪</dark_gray> <gray>K/D: <aqua>" + String.format(Locale.GERMANY, "%.2f", kd)).build());
         }
         // ---- Wochen-Challenges, Parkour, Elo-Bestenliste
-        if (plugin.configs().cfg().weekly.enabled) {
-            set(28, new ItemBuilder(Material.WRITABLE_BOOK).name("<dark_gray>»</dark_gray> <gradient:#f7971e:#ffd200>Wochen-Challenges</gradient>")
-                    .lore("<dark_gray>↪</dark_gray> <gray>Jede Woche neue Ziele & Coins", "",
+        if (plugin.configs().cfg().weekly.enabled || plugin.configs().cfg().daily.enabled) {
+            set(28, new ItemBuilder(Material.WRITABLE_BOOK).name("<dark_gray>»</dark_gray> <gradient:#f7971e:#ffd200>Quests & Challenges</gradient>")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Täglich und wöchentlich neue Ziele", "",
                             "<dark_gray>»</dark_gray> <yellow>Klicke zum Öffnen").build(), e -> {
                 click();
-                WeeklyMenu.open(plugin, player);
+                WeeklyMenu.open(plugin, player, true);
             });
         }
         if (plugin.parkour() != null && !plugin.parkour().courses().isEmpty()) {

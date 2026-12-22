@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistiken</title>
+<style>
+:root{--bg:#14171c;--panel:#1c2027;--line:#2c323c;--text:#eceff3;--mute:#98a1af;--accent:#ffb52e;--on:#4ccf7d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{border-bottom:4px solid var(--accent)}
+.head{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding-top:22px;padding-bottom:18px}
+h1{margin:0;font-size:1.6rem;letter-spacing:-.01em}
+h1 a{color:inherit;text-decoration:none}
+.nums{color:var(--mute);font-size:.95rem}
+form{display:flex;flex:0 1 320px}
+input{flex:1;min-width:0;padding:10px 12px;background:var(--panel);border:2px solid var(--line);border-right:0;color:var(--text);font:inherit}
+button{font:inherit;cursor:pointer}
+form button{padding:10px 16px;border:2px solid var(--accent);background:var(--accent);color:#1b1300;font-weight:600}
+:focus-visible{outline:3px solid #7fb8ff;outline-offset:2px}
+main{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;padding-top:28px;padding-bottom:60px}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{padding:8px 12px;color:var(--mute);text-decoration:none;border-left:4px solid transparent}
+nav a:hover{color:var(--text);background:var(--panel)}
+nav a[aria-current]{color:var(--text);border-color:var(--accent);background:var(--panel);font-weight:600}
+h2{margin:0 0 14px;font-size:1.3rem}
+h3{margin:28px 0 8px;font-size:1.05rem}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:.9rem}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.p{width:3rem;color:var(--mute);font-variant-numeric:tabular-nums}
+tr:nth-child(-n+3) td.p{color:var(--accent);font-weight:700}
+.who{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+.who:hover{text-decoration:underline}
+img{image-rendering:pixelated;background:var(--line);display:block}
+.profile{display:flex;gap:18px;align-items:center;margin-bottom:20px}
+.profile h2{margin:0;font-size:1.7rem;overflow-wrap:anywhere}
+.on{color:var(--on)}.mute{color:var(--mute)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);margin:0;border:1px solid var(--line)}
+dl div{background:var(--panel);padding:12px 14px}
+dt{color:var(--mute);font-size:.88rem}dd{margin:0;font-size:1.2rem;font-weight:600;font-variant-numeric:tabular-nums}
+.msg{padding:28px 0;color:var(--mute)}
+@media(max-width:760px){
+ main{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:16px}
+ nav{flex-direction:row;overflow-x:auto;padding-bottom:6px}
+ nav a{white-space:nowrap;border-left:0;border-bottom:4px solid transparent}
+ form{flex:1 1 100%}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap head">
+  <div><h1><a href="#top/level" id="title">Statistiken</a></h1><div class="nums" id="nums"></div></div>
+  <form id="search" role="search"><input id="q" aria-label="Spielername" placeholder="Spielername" maxlength="17" autocomplete="off" spellcheck="false"><button>Suchen</button></form>
+</div></header>
+<main class="wrap"><nav id="nav" aria-label="Bestenlisten"></nav><section id="view" aria-live="polite"></section></main>
+<script>
+const $=id=>document.getElementById(id),nf=new Intl.NumberFormat('de-DE');
+let seq=0;
+function el(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{})k==='class'?e.className=props[k]:e.setAttribute(k,props[k]);for(const c of kids)if(c!=null)e.append(c);return e}
+function dur(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?nf.format(h)+' Std. '+m+' Min.':m+' Min.'}
+function ms(t){return Math.floor(t/60000)+':'+String(Math.floor(t/1000)%60).padStart(2,'0')+'.'+String(t%1000).padStart(3,'0')}
+const fmt={number:nf.format,level:nf.format,seconds:dur,ms,elo:nf.format};
+function head(uuid,size){const i=el('img',{src:'https://mc-heads.net/avatar/'+encodeURIComponent(uuid)+'/'+size*2,width:size,height:size,alt:'',loading:'lazy'});i.onerror=()=>i.style.visibility='hidden';return i}
+function who(r){return el('a',{class:'who',href:'#player/'+encodeURIComponent(r.name)},head(r.uuid,28),r.name)}
+function table(cols,rows){return el('div',{class:'scroll'},el('table',{},el('thead',{},el('tr',{},...cols.map(c=>el('th',{class:c[1]||''},c[0])))),el('tbody',{},...rows.map(r=>el('tr',{},...r.map((v,i)=>el('td',{class:cols[i][1]||''},v)))))))}
+async function get(p){const r=await fetch('api/'+p);if(r.status===404)return null;if(!r.ok)throw new Error(r.status);return r.json()}
+function show(...n){$('view').replaceChildren(...n)}
+function msg(t){show(el('p',{class:'msg'},t))}
+async function route(){
+  const my=++seq,h=location.hash.slice(1)||'top/level',i=h.indexOf('/'),kind=i<0?h:h.slice(0,i);let arg='';
+  try{arg=i<0?'':decodeURIComponent(h.slice(i+1))}catch(e){}
+  for(const a of $('nav').children)a.getAttribute('href')==='#'+h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  try{
+    if(kind==='player'){
+      const p=await get('player?name='+encodeURIComponent(arg));if(my!==seq)return;
+      if(!p)return msg('Kein Spieler mit dem Namen „'+arg+'“ gefunden.');
+      const stat=(k,v)=>el('div',{},el('dt',{},k),el('dd',{},v)),out=[
+        el('div',{class:'profile'},head(p.uuid,72),el('div',{},el('h2',{},p.name),el('div',{class:p.online?'on':'mute'},p.online?'Online':'Offline'),p.clan?el('div',{class:'mute'},'Clan '+p.clan.name+' [#'+p.clan.tag+']'):null)),
+        el('dl',{},stat('Level',nf.format(p.level)),stat('Coins',nf.format(p.coins)),stat('Spielzeit',dur(p.playtime)),stat('Login-Serie',p.streak+(p.streak===1?' Tag':' Tage')))];
+      if(p.games.length)out.push(el('h3',{},'Spielmodi'),table([['Modus'],['Runden','n'],['Siege','n'],['Kills','n'],['Tode','n'],['Elo','n']],p.games.map(g=>[g.title,nf.format(g.games),nf.format(g.wins),nf.format(g.kills),nf.format(g.deaths),g.elo?g.elo+' '+g.tier:'–'])));
+      if(p.parkour.length)out.push(el('h3',{},'Parkour'),table([['Strecke'],['Bestzeit','n'],['Läufe','n']],p.parkour.map(c=>[c.title,ms(c.best),nf.format(c.runs)])));
+      if(p.seasons.length)out.push(el('h3',{},'Ranked-Saisons'),table([['Saison'],['Platz','n'],['Elo','n']],p.seasons.map(s=>[s.season,'#'+s.place,nf.format(s.elo)])));
+      return show(...out);
+    }
+    if(kind==='clans'){
+      const c=await get('clans');if(my!==seq)return;
+      if(!c.rows.length)return msg('Es gibt noch keine Clans.');
+      return show(el('h2',{},'Clans'),table([['Platz','p'],['Clan'],['Mitglieder','n'],['Spielzeit','n'],['XP','n']],c.rows.map((r,i)=>[i+1,r.name+' [#'+r.tag+']',r.members,dur(r.playtime),nf.format(r.xp)])));
+    }
+    const t=await get('top?board='+encodeURIComponent(arg||'level'));if(my!==seq)return;
+    if(!t)return msg('Diese Bestenliste gibt es nicht.');
+    if(!t.rows.length)return show(el('h2',{},t.title),el('p',{class:'msg'},'Noch keine Einträge.'));
+    show(el('h2',{},t.title),table([['Platz','p'],['Spieler'],[t.title,'n']],t.rows.map((r,i)=>[i+1,who(r),fmt[t.unit](r.value)+(r.tier?' '+r.tier:'')])));
+  }catch(e){if(my===seq)msg('Die Statistiken sind gerade nicht erreichbar. Lade die Seite in ein paar Sekunden neu.')}
+}
+$('search').onsubmit=e=>{e.preventDefault();const n=$('q').value.trim();if(n)location.hash='player/'+encodeURIComponent(n)};
+addEventListener('hashchange',route);
+(async()=>{
+  try{
+    const o=await get('overview');document.title=o.title+' Statistiken';$('title').textContent=o.title+' Statistiken';
+    $('nums').textContent=nf.format(o.online)+' online, '+nf.format(o.players)+' Spieler, '+nf.format(o.clans)+' Clans';
+    $('nav').append(...o.boards.map(b=>el('a',{href:'#top/'+b.id},b.title)),el('a',{href:'#clans'},'Clans'));
+  }catch(e){}
+  route();
+})();
+</script>
+</body>
+</html>

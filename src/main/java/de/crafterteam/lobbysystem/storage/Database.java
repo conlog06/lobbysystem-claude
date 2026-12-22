@@ -146,6 +146,12 @@ public final class Database {
                 st.executeUpdate("create table if not exists ls_parkour_times (uuid varchar(36) not null, course varchar(32) not null, "
                         + "name varchar(16) not null, best_ms bigint not null, runs int not null default 0, updated bigint not null default 0, "
                         + "primary key (uuid, course))");
+                st.executeUpdate("create table if not exists ls_parkour_ghosts (uuid varchar(36) not null, course varchar(32) not null, "
+                        + "name varchar(16) not null, time_ms bigint not null, data mediumtext not null, primary key (uuid, course))");
+                st.executeUpdate("create table if not exists ls_ranked_state (id int not null primary key, season varchar(7) not null)");
+                st.executeUpdate("create table if not exists ls_elo_seasons (season varchar(7) not null, uuid varchar(36) not null, "
+                        + "name varchar(16) not null, elo int not null, place int not null, claimed int not null default 0, primary key (season, uuid))");
+                st.executeUpdate("create table if not exists ls_event_log (id varchar(64) not null primary key, created bigint not null)");
                 st.executeUpdate("create table if not exists ls_weekly (uuid varchar(36) not null, week varchar(10) not null, "
                         + "challenge varchar(32) not null, baseline bigint not null default 0, claimed int not null default 0, "
                         + "primary key (uuid, week, challenge))");

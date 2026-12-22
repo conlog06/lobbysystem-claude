@@ -99,6 +99,11 @@ public class PluginConfig {
     public RankShop rankShop = new RankShop();
     public Parkour parkour = new Parkour();
     public Weekly weekly = new Weekly();
+    public Daily daily = new Daily();
+    /** Lobby-Events mit Zeitplan (/event) */
+    public Events events = new Events();
+    /** Statistik-Webseite (Bestenlisten, Profile, Clans) */
+    public Web web = new Web();
     public Achievements achievements = new Achievements();
     /** Übersetzte Chat-Nachrichten (Englisch, Italienisch, Chinesisch – messages_<code>.json). Sprache kommt vom BungeeSystem (/language), sonst Client-Sprache */
     public boolean englishForOtherLocales = true;
@@ -283,6 +288,8 @@ public class PluginConfig {
         public int maxMinutes = 30;
         /** Generierte Strecken einmalig automatisch um Level 2–4 (Mittel/Schwer/Extrem) erweitern */
         public boolean autoLevels = true;
+        /** Geist der eigenen Bestzeit (oder des Rekords) läuft mit */
+        public boolean ghosts = true;
     }
 
     public static Challenge cookiesChallenge() {
@@ -352,6 +359,105 @@ public class PluginConfig {
             this.rewards = rewards;
             this.rare = rare;
         }
+    }
+
+    /** Tages-Quests: jeden Tag eine Auswahl aus dem Pool, für alle Spieler gleich */
+    public static class Daily {
+        public boolean enabled = true;
+        public int perDay = 3;
+        /** Bonus, wenn alle Quests des Tages abgeholt sind */
+        public String bonus = "keys:normal:1,xp:150";
+        public long seasonPoints = 150;
+        /** game "lobby": playtime (Minuten) | parkour | minigames | pvp | votes – sonst wie bei den Wochen-Challenges */
+        public List<Challenge> pool = new ArrayList<>(List.of(
+                new Challenge("d_playtime", "<green>30 Minuten online", "CLOCK", "lobby", "playtime", 30, 100),
+                new Challenge("d_parkour", "<yellow>1 Parkour-Lauf", "LIGHT_WEIGHTED_PRESSURE_PLATE", "lobby", "parkour", 1, 120),
+                new Challenge("d_minigames", "<aqua>3 Lobby-Minispiele spielen", "SNOWBALL", "lobby", "minigames", 3, 150),
+                new Challenge("d_pvp", "<red>3 PvP-Kills in der Lobby", "IRON_SWORD", "lobby", "pvp", 3, 120),
+                new Challenge("d_vote", "<green>Einmal voten", "PAPER", "lobby", "votes", 1, 150),
+                new Challenge("d_duel_play", "<gold>2 Duelle spielen", "DIAMOND_SWORD", "duels", "games", 2, 120),
+                new Challenge("d_duel_win", "<gold>1 Duell gewinnen", "GOLDEN_SWORD", "duels", "wins", 1, 150),
+                new Challenge("d_games", "<aqua>5 Runden in beliebigen Modi", "COMPASS", "any", "games", 5, 200),
+                new Challenge("d_wins", "<light_purple>2 Siege in beliebigen Modi", "NETHER_STAR", "any", "wins", 2, 200),
+                new Challenge("d_mw", "<red>1 Runde MissileWars", "TNT", "missilewars", "games", 1, 150)));
+    }
+
+    public static class Events {
+        public boolean enabled = true;
+        /** "Wann Uhrzeit Event": Wann = DAILY | MO,DI,MI,DO,FR,SA,SO | MM-dd · Uhrzeit = HH:mm oder *:mm (stündlich)
+         *  Event = presents | boss | tournament[:kit] | minigame[:spleef|tntrun|sumo|snowball] */
+        public List<String> schedule = new ArrayList<>(List.of(
+                "12-24 *:00 presents", "12-25 *:00 presents",
+                "12-23 20:00 boss", "12-24 16:30 boss", "12-24 20:30 boss", "12-25 19:30 boss", "12-26 19:30 boss",
+                "SA 20:00 tournament", "DAILY 18:30 minigame"));
+        /** so viele Minuten vorher ankündigen (nicht bei stündlichen Events) */
+        public int leadMinutes = 10;
+        /** Webhook-URL eines Discord-Kanals (leer = aus) */
+        public String discordWebhook = "";
+        public int minigameCoinFactor = 2;
+        public int minigameBonusMinutes = 15;
+        public PresentRainCfg presentRain = new PresentRainCfg();
+        public SnowBossCfg snowBoss = new SnowBossCfg();
+        public NewYearCfg newYear = new NewYearCfg();
+    }
+
+    public static class PresentRainCfg {
+        public int seconds = 90;
+        public int maxPerPlayer = 25;
+        /** Belohnung → Gewicht */
+        public Map<String, Integer> rewards = defaultRain();
+    }
+
+    private static Map<String, Integer> defaultRain() {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        m.put("coins:25", 40);
+        m.put("coins:75", 20);
+        m.put("cookies:5000", 20);
+        m.put("xp:25", 15);
+        m.put("lose:1", 4);
+        m.put("keys:normal:1", 2);
+        m.put("keys:epic:1", 1);
+        return m;
+    }
+
+    public static class SnowBossCfg {
+        public double size = 4;
+        /** Leben in Treffern: Grundwert + je Spieler online */
+        public int baseHits = 120;
+        public int hitsPerPlayer = 60;
+        public int maxSeconds = 300;
+        /** Mindest-Treffer für die Belohnung */
+        public int minHits = 10;
+        public String reward = "coins:400,xp:150,keys:normal:1";
+        public String topReward = "coins:600,keys:epic:1";
+    }
+
+    public static class NewYearCfg {
+        public boolean enabled = true;
+        public int countdownMinutes = 10;
+        public int fireworkSeconds = 120;
+        /** am 1. Januar einmal pro Spieler */
+        public String reward = "coins:2027,keys:epic:1,booster:coins:1";
+    }
+
+    public static class Web {
+        public boolean enabled = false;
+        public int port = 8085;
+        /** 127.0.0.1 = nur über einen Reverse-Proxy (nginx) erreichbar */
+        public String bind = "0.0.0.0";
+        public String title = "CrafterTeam";
+        public int cacheSeconds = 30;
+    }
+
+    /** Ranked-Saison: ein Kalendermonat, danach Belohnungen und teilweiser Elo-Reset */
+    public static class RankedSeasonCfg {
+        public boolean enabled = true;
+        /** so viel Prozent des Abstands zur Start-Elo bleibt erhalten (0 = kompletter Reset) */
+        public int keepPercent = 50;
+        public String first = "coins:10000,keys:legendary:1,booster:coins:1";
+        public String second = "coins:6000,keys:epic:2";
+        public String third = "coins:4000,keys:epic:1";
+        public String top10 = "coins:1500,keys:normal:2";
     }
 
     public static class Challenge {
@@ -752,6 +858,7 @@ public class PluginConfig {
     public static class Ranked {
         public boolean enabled = true;
         public int startElo = 1000;
+        public RankedSeasonCfg season = new RankedSeasonCfg();
         /** Elo-Änderung pro Spiel (höher = schneller auf/ab) */
         public int kFactor = 32;
         /** anfänglicher Elo-Abstand beim Matchmaking, wächst alle 10 s um 50 */
@@ -1637,6 +1744,30 @@ public class PluginConfig {
         m.put("mg_announce", "<gold>»</gold> {game} <gray>startet in <white>{seconds}s</white> <dark_gray>({count} Spieler)</dark_gray> <green><click:run_command:'/minigame join {id}'><hover:show_text:'Mitspielen'>[Mitspielen]</hover></click>");
         m.put("mg_announce_soon", "<gold>»</gold> {game} <gray>startet in <white>10s</white> – noch schnell <green><click:run_command:'/minigame join {id}'><hover:show_text:'Mitspielen'>[Mitspielen]</hover></click>");
         m.put("mg_team", "<gray>Dein Team: {team}");
+        m.put("event_soon", "<gold>»</gold> {event} <gray>startet in <white>{minutes} Minuten</white><gray>!");
+        m.put("event_rain_start", "<red><b>Geschenke-Regen!</b></red> <gray>Sammle die Geschenke ein, bevor sie weg sind.");
+        m.put("event_rain_end", "<gray>Du hast <white>{count}</white> <gray>Geschenke gefangen.");
+        m.put("event_boss_start", "<aqua>Frostbart</aqua> <gray>ist in der Lobby aufgetaucht – besiegt ihn gemeinsam!");
+        m.put("event_boss_escaped", "<aqua>Frostbart</aqua> <gray>ist entkommen. Beim nächsten Mal klappt es!");
+        m.put("event_boss_win", "<aqua>Frostbart</aqua> <green>ist besiegt!");
+        m.put("event_boss_top", "<dark_gray>»</dark_gray> <gold>Platz {place}:</gold> <white>{name}</white> <gray>({hits} Treffer)");
+        m.put("event_boss_few", "<gray>Für die Belohnung brauchst du mindestens <white>{min}</white> <gray>Treffer.");
+        m.put("event_boss_set", "<green>Platz für den Schneemann-Boss gesetzt.");
+        m.put("event_reward", "<gray>Deine Belohnung: {reward}");
+        m.put("event_minigame", "<gold>»</gold> {game} <gray>– <white>{factor}× Coins</white> für jeden Sieg in den nächsten {minutes} Minuten! <green><click:run_command:'/minigame join {id}'><hover:show_text:'Mitspielen'>[Mitspielen]</hover></click>");
+        m.put("event_newyear", "<gradient:#ffd200:#f7971e><b>Frohes neues Jahr {year}!</b></gradient>");
+        m.put("event_newyear_reward", "<gold>Dein Neujahrsgeschenk:</gold> {reward}");
+        m.put("event_list", "<gold>Nächste Events:");
+        m.put("event_started", "<green>Event gestartet.");
+        m.put("event_failed", "<red>Das Event konnte nicht starten (läuft schon oder ist nicht verfügbar).");
+        m.put("event_stopped", "<gray>Laufende Events beendet.");
+        m.put("event_usage", "<gray>/event start <white>presents</white> | <white>boss</white> | <white>tournament[:kit]</white> | <white>minigame[:spiel]</white> | <white>silvester</white> (Probelauf) · /event stop · /event setboss");
+        m.put("daily_all", "<green>Alle Tages-Quests geschafft!</green> <gray>Bonus: {reward}");
+        m.put("quests_ready", "<green>{count} Quest(s) geschafft!</green> <yellow><click:run_command:'/quests'><hover:show_text:'Öffnen'>[Belohnung abholen]</hover></click>");
+        m.put("ranked_season_new", "<gradient:#c471ed:#f64f59><b>Neue Ranked-Saison!</b></gradient> <gray>Die Elo wurde teilweise zurückgesetzt. <white>/duel ranked");
+        m.put("ranked_season_result", "<gradient:#c471ed:#f64f59>Ranked-Saison {season}</gradient><gray>: <white>Platz {place}</white> <gray>mit {elo} Elo.");
+        m.put("parkour_ghost_on", "<aqua>Geist an.");
+        m.put("parkour_ghost_off", "<gray>Geist aus.");
         m.put("emote_premium", "<red>Dieses Emote gibt es ab <gold>Premium</gold><red>. <gray>(/rankshop)");
         m.put("emote_cooldown", "<red>Warte noch <white>{seconds}s</white><red>, bevor du wieder ein Emote machst.");
         m.put("emote_unknown", "<red>Unbekanntes Emote. <gray>/emote für die Liste");

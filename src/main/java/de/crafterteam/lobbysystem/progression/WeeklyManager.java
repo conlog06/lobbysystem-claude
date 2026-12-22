@@ -46,6 +46,34 @@ public final class WeeklyManager {
         return d.get(IsoFields.WEEK_BASED_YEAR) + "-W" + String.format("%02d", d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
     }
 
+    /** Zeitraum-Schlüssel der Tages-Quests (passt in dieselbe Spalte wie die Woche) */
+    public static String day() {
+        return LocalDate.now().toString();
+    }
+
+    public static long secondsUntilMidnight() {
+        LocalDateTime now = LocalDateTime.now();
+        return java.time.Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).getSeconds();
+    }
+
+    /** Tages-Quests: für alle Spieler gleich, wechseln täglich */
+    public List<PluginConfig.Challenge> dailyQuests() {
+        PluginConfig.Daily cfg = plugin.configs().cfg().daily;
+        List<PluginConfig.Challenge> pool = new ArrayList<>(cfg.pool);
+        java.util.Collections.shuffle(pool, new java.util.Random(LocalDate.now().toEpochDay() * 7919L));
+        return new ArrayList<>(pool.subList(0, Math.min(pool.size(), Math.max(1, Math.min(7, cfg.perDay)))));
+    }
+
+    private String lastDay = day();
+
+    /** jede Minute: nach Mitternacht neue Startwerte für alle Online-Spieler */
+    public void minute() {
+        String now = day();
+        if (now.equals(lastDay)) return;
+        lastDay = now;
+        for (Player p : org.bukkit.Bukkit.getOnlinePlayers()) join(p);
+    }
+
     /** Sekunden bis Montag 00:00 */
     public static long secondsUntilReset() {
         LocalDateTime now = LocalDateTime.now();
@@ -57,10 +85,17 @@ public final class WeeklyManager {
         return plugin.configs().cfg().weekly.challenges;
     }
 
-    private static long value(Connection con, UUID id, PluginConfig.Challenge c, long playtimeMinutes) throws SQLException {
+    /** Zählerstände, die im Speicher liegen (nicht in ls_game_stats) */
+    private record Live(long playtime, long votes, long pvpKills) {
+    }
+
+    private static long value(Connection con, UUID id, PluginConfig.Challenge c, Live live) throws SQLException {
         if ("lobby".equalsIgnoreCase(c.game)) {
             return switch (c.stat.toLowerCase()) {
-                case "playtime" -> playtimeMinutes;
+                case "playtime" -> live.playtime();
+                case "votes" -> live.votes();
+                case "pvp" -> live.pvpKills();
+                case "minigames" -> single(con, "select coalesce(sum(games), 0) from ls_game_stats where uuid = ? and game in ('spleef', 'tntrun', 'sumo', 'snowball')", id.toString());
                 case "parkour" -> single(con, "select coalesce(sum(runs), 0) from ls_parkour_times where uuid = ?", id.toString());
                 default -> 0;
             };
@@ -81,11 +116,13 @@ public final class WeeklyManager {
     }
 
     /** Fortschritt laden – legt fehlende Baselines (erster Besuch der Woche) gleich an. Im Main-Thread aufrufen. */
-    public CompletableFuture<List<Progress>> load(Player p) {
+    public CompletableFuture<List<Progress>> load(Player p, boolean daily) {
         UUID id = p.getUniqueId();
-        long playtime = plugin.data().get(p).playtime() / 60;
-        List<PluginConfig.Challenge> list = new ArrayList<>(challenges());
-        String week = week();
+        var d = plugin.data().get(p);
+        Live playtime = new Live(d.playtime() / 60, d.extra("votes"), d.extra("pvp.kills"));
+        List<PluginConfig.Challenge> list = daily ? dailyQuests() : new ArrayList<>(challenges());
+        String thisWeek = week(), today = day();
+        String week = daily ? today : thisWeek;
         return plugin.database().submit(con -> {
             Map<String, long[]> stored = new HashMap<>();
             try (PreparedStatement ps = con.prepareStatement("select challenge, baseline, claimed from ls_weekly where uuid = ? and week = ?")) {
@@ -112,9 +149,10 @@ public final class WeeklyManager {
                 out.add(new Progress(c, Math.max(0, now - s[0]), s[1] != 0));
             }
             // alte Wochen aufräumen (einmal pro Laden reicht, ist indexiert über den Primärschlüssel)
-            try (PreparedStatement ps = con.prepareStatement("delete from ls_weekly where uuid = ? and week <> ?")) {
+            try (PreparedStatement ps = con.prepareStatement("delete from ls_weekly where uuid = ? and week <> ? and week <> ?")) {
                 ps.setString(1, id.toString());
-                ps.setString(2, week);
+                ps.setString(2, thisWeek);
+                ps.setString(3, today);
                 ps.executeUpdate();
             }
             return out;
@@ -122,28 +160,48 @@ public final class WeeklyManager {
     }
 
     /** Belohnung abholen. true = ausgezahlt. */
-    public CompletableFuture<Boolean> claim(Player p, Progress pr) {
+    public CompletableFuture<Boolean> claim(Player p, Progress pr, boolean daily) {
         if (!pr.done() || pr.claimed()) return CompletableFuture.completedFuture(false);
         UUID id = p.getUniqueId();
-        String week = week();
+        String week = daily ? day() : week();
+        int all = daily ? dailyQuests().size() : 0;
+        // Ergebnis: 0 = nicht abgeholt, 1 = abgeholt, 2 = abgeholt und damit alle Tages-Quests geschafft
         return plugin.database().submit(con -> {
             try (PreparedStatement ps = con.prepareStatement("update ls_weekly set claimed = 1 where uuid = ? and week = ? and challenge = ? and claimed = 0")) {
                 ps.setString(1, id.toString());
                 ps.setString(2, week);
                 ps.setString(3, pr.challenge().id);
-                return ps.executeUpdate() == 1;
+                if (ps.executeUpdate() != 1) return 0;
             }
-        }).thenApply(ok -> {
-            if (ok) org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+            return daily && single(con, "select count(*) from ls_weekly where uuid = ? and week = ? and claimed = 1", id.toString(), week) == all ? 2 : 1;
+        }).thenApply(res -> {
+            if (res > 0) org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
                 plugin.coins().change(id, pr.challenge().reward, "weekly");
-                if (plugin.season() != null && p.isOnline()) plugin.season().addPoints(p, plugin.configs().cfg().season.pointsPerChallenge);
+                if (!p.isOnline()) return;
+                PluginConfig.Daily dc = plugin.configs().cfg().daily;
+                if (plugin.season() != null) plugin.season().addPoints(p, daily ? dc.seasonPoints : plugin.configs().cfg().season.pointsPerChallenge);
+                if (res == 2 && dc.bonus != null && !dc.bonus.isBlank()) {
+                    Rewards.give(plugin, p, dc.bonus, "daily_quests");
+                    plugin.configs().send(p, "daily_all", "reward", Rewards.inline(plugin, dc.bonus));
+                }
             });
-            return ok;
+            return res > 0;
         });
     }
 
     /** Beim Join: Baselines für die neue Woche anlegen, damit der Fortschritt ab Wochenstart zählt. */
     public void join(Player p) {
-        if (plugin.configs().cfg().weekly.enabled) load(p);
+        if (plugin.configs().cfg().weekly.enabled) remind(p, load(p, false));
+        if (plugin.configs().cfg().daily.enabled) remind(p, load(p, true));
+    }
+
+    /** Hinweis, wenn geschaffte Quests noch nicht abgeholt sind (z. B. nach einer Runde MissileWars) */
+    private void remind(Player p, CompletableFuture<List<Progress>> f) {
+        f.thenAccept(l -> {
+            long ready = l.stream().filter(x -> x.done() && !x.claimed()).count();
+            if (ready > 0) org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline() && plugin.lobbyMode()) plugin.configs().send(p, "quests_ready", "count", Long.toString(ready));
+            }, 70L);
+        });
     }
 }

@@ -62,7 +62,7 @@ public final class DuelTournament {
 
     public void open(Player starter, String kitId) {
         if (active()) {
-            plugin.configs().send(starter, "tournament_running");
+            if (starter != null) plugin.configs().send(starter, "tournament_running");
             return;
         }
         var kits = plugin.combat().kits();

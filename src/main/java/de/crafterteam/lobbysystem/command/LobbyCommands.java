@@ -78,6 +78,9 @@ public final class LobbyCommands implements TabExecutor {
             }
             case "givecookies" -> giveCookies(sender, args);
             case "geschenke" -> presents(sender, args);
+            case "quests" -> {
+                if (sender instanceof Player qp) de.crafterteam.lobbysystem.gui.WeeklyMenu.open(plugin, qp, args.length == 0 || !args[0].toLowerCase().startsWith("w"));
+            }
             case "advent" -> {
                 Player p = player(sender);
                 if (p != null) plugin.advent().open(p);

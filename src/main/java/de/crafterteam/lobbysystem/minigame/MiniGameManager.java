@@ -130,6 +130,11 @@ public final class MiniGameManager implements Listener, TabExecutor {
         return plugin.configs().cfg().minigames;
     }
 
+    /** Coins für einen Sieg – während eines Minispiel-Events mehr */
+    private long winCoins(Game g) {
+        return cfg().winCoins * (plugin.events() == null ? 1 : plugin.events().coinFactor(g));
+    }
+
     public Round round(Game g) {
         return rounds.get(g);
     }
@@ -558,7 +563,7 @@ public final class MiniGameManager implements Listener, TabExecutor {
             Player w = Bukkit.getPlayer(id);
             if (w == null) continue;
             names.add(w.getName());
-            plugin.coins().change(id, cfg().winCoins, "minigame");
+            plugin.coins().change(id, winCoins(r.game), "minigame");
             plugin.levels().addXp(w, cfg().winXp);
             // Gewinner der Schneeballschlacht, die noch leben: Runde zählen (Ausgeschiedene sind schon gezählt)
             plugin.gameStats().addStatsFor(r.game.id, id, w.getName(), 1, 0, 0, r.alive.contains(id) ? 1 : 0);
@@ -576,7 +581,7 @@ public final class MiniGameManager implements Listener, TabExecutor {
             p.showTitle(Title.title(Text.parse(won ? "<gold><b>ɢᴇᴡᴏɴɴᴇɴ!</b>" : "<gray>Runde vorbei"), Text.parse("<gray>Sieger: " + winText),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2500), Duration.ofMillis(400))));
             if (won) {
-                plugin.configs().send(p, "mg_win", "game", r.game.title, "coins", Long.toString(cfg().winCoins));
+                plugin.configs().send(p, "mg_win", "game", r.game.title, "coins", Long.toString(winCoins(r.game)));
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
             }
         }

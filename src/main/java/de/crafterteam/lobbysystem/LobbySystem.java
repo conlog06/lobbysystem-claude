@@ -73,6 +73,9 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.lobby.CombatManager combat;
     private de.crafterteam.lobbysystem.lobby.EmoteManager emotes;
     private de.crafterteam.lobbysystem.lobby.DuelQueue duelQueue;
+    private de.crafterteam.lobbysystem.event.EventManager events;
+    private de.crafterteam.lobbysystem.progression.RankedSeason ranked;
+    private de.crafterteam.lobbysystem.web.WebServer web;
     private de.crafterteam.lobbysystem.minigame.MiniGameManager minigames;
     private de.crafterteam.lobbysystem.social.DiscordReward discord;
     private de.crafterteam.lobbysystem.lobby.DuelTournament tournament;
@@ -194,6 +197,12 @@ public final class LobbySystem extends JavaPlugin {
                 pm.registerEvents(minigames, this);
                 register("minigame", minigames);
             }
+            events = new de.crafterteam.lobbysystem.event.EventManager(this);
+            register("event", events);
+            ranked = new de.crafterteam.lobbysystem.progression.RankedSeason(this);
+            web = new de.crafterteam.lobbysystem.web.WebServer(this);
+            web.start();
+            pm.registerEvents(new de.crafterteam.lobbysystem.command.AliasFix(this), this);
             discord = new de.crafterteam.lobbysystem.social.DiscordReward(this);
             tutorial = new de.crafterteam.lobbysystem.lobby.Tutorial(this);
             pm.registerEvents(tutorial, this);
@@ -207,7 +216,7 @@ public final class LobbySystem extends JavaPlugin {
             }
             for (String cmd : new String[]{"build", "lobbycoins", "setreward", "setsettings", "setspawn", "setwarp", "warp", "spawn",
                     "tpcoord", "setleaderboard", "cookie", "setcookie", "minigames", "season", "crates", "setcrate",
-                    "setgamenpc", "duel", "setduel", "tictactoe", "viergewinnt", "booster", "vote", "givecookies", "advent", "geschenke"}) {
+                    "setgamenpc", "duel", "setduel", "tictactoe", "viergewinnt", "booster", "vote", "givecookies", "advent", "geschenke", "quests"}) {
                 register(cmd, commands);
             }
         } else {
@@ -341,6 +350,7 @@ public final class LobbySystem extends JavaPlugin {
                 });
                 safe("Ambience", this::ambience);
                 if (presents != null) safe("Geschenke", presents::second);
+                if (events != null) safe("Events", events::second);
                 // Duell-Welt: immer Tag (ohne GameRules – versionssicher)
                 if (configs.cfg().duels.enabled) {
                     World dw = Bukkit.getWorld(configs.cfg().duels.world);
@@ -368,7 +378,11 @@ public final class LobbySystem extends JavaPlugin {
         // jede Minute: Spielzeit, Level-XP, Freunde-Zähler, Clan-Cache, Party-Aufräumen
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             for (Player p : Bukkit.getOnlinePlayers()) data.get(p).addPlaytime(60);
-            if (lobbyMode) levels.minute();
+            if (lobbyMode) {
+                levels.minute();
+                safe("Quests (Tageswechsel)", weekly::minute);
+                if (ranked != null) safe("Ranked-Saison", ranked::minute);
+            }
             friends.refreshAll();
             clans.refreshAll();
             parties.cleanup();
@@ -445,6 +459,8 @@ public final class LobbySystem extends JavaPlugin {
         }, 100L);
         if (votes != null) votes.join(p);
         if (advent != null) advent.join(p);
+        if (events != null) events.join(p);
+        if (ranked != null) ranked.join(p);
         sidebar.create(p);
         bars.show(p);
         lobby.updateVisibility();
@@ -465,6 +481,7 @@ public final class LobbySystem extends JavaPlugin {
         leaderboards.refresh();
         bars.reload();
         pack.start();
+        if (web != null) web.start();
         applyWorldRules();
         npcs.despawnAll();
         npcs.tick();
@@ -484,6 +501,8 @@ public final class LobbySystem extends JavaPlugin {
         }
         Bukkit.getScheduler().cancelTasks(this);
         if (parkour != null) parkour.shutdown();
+        if (events != null) events.shutdown();
+        if (web != null) web.stop();
         if (emotes != null) emotes.shutdown();
         if (minigames != null) minigames.shutdown();
         if (tutorial != null) tutorial.shutdown();
@@ -533,6 +552,14 @@ public final class LobbySystem extends JavaPlugin {
 
     public SidebarManager sidebar() {
         return sidebar;
+    }
+
+    public de.crafterteam.lobbysystem.event.EventManager events() {
+        return events;
+    }
+
+    public de.crafterteam.lobbysystem.progression.RankedSeason ranked() {
+        return ranked;
     }
 
     public BarManager bars() {

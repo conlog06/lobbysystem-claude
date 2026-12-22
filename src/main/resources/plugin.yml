@@ -139,6 +139,12 @@ commands:
   emote:
     description: Emotes abspielen
     aliases: [emotes]
+  event:
+    description: Nächste Lobby-Events (Team - starten & stoppen)
+    aliases: [lobbyevent]
+  quests:
+    description: Tages-Quests & Wochen-Challenges
+    aliases: [quest, aufgaben, challenges]
   minigame:
     description: Lobby-Minispiele
     aliases: [mg, minispiele, spleef, tntrun, sumo]

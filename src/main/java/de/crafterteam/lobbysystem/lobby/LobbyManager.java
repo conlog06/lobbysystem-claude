@@ -111,6 +111,7 @@ public final class LobbyManager {
         if (plugin.combat() != null && plugin.combat().kits().editing(player)) return;
         if (plugin.tutorial() != null && plugin.tutorial().active(player)) return;
         if (plugin.minigames() != null && plugin.minigames().playing(player)) return;
+        if (plugin.parkour() != null && plugin.parkour().running(player)) return; // Parkour-Items behalten
         if (plugin.combat() != null && plugin.combat().inDuel(player)) return; // Duell-Kit nicht überschreiben
         PlayerData data = plugin.data().get(player);
         PlayerInventory inv = player.getInventory();

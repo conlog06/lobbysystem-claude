@@ -83,6 +83,10 @@ public final class EloTopMenu extends Menu {
         }));
     }
 
+    private String inline(String reward) {
+        return de.crafterteam.lobbysystem.progression.Rewards.inline(plugin, reward);
+    }
+
     @Override
     protected void build() {
         for (int i = 0; i < rows.size() && i < SLOTS.length; i++) {
@@ -99,6 +103,14 @@ public final class EloTopMenu extends Menu {
         set(49, new ItemBuilder(Material.NETHER_STAR).name("<dark_gray>»</dark_gray> <white>Dein Platz")
                 .lore(ownElo <= 0 ? "<dark_gray>↪</dark_gray> <gray>Noch nicht gewertet"
                         : "<dark_gray>↪</dark_gray> <gray>Platz <white>#" + ownRank + " <dark_gray>·</dark_gray> <gray>Elo <white>" + ownElo + " " + tier(ownElo)).build());
+        if ("duels".equals(game) && plugin.ranked() != null && plugin.ranked().enabled()) {
+            var rs = plugin.ranked();
+            set(53, new ItemBuilder(Material.CLOCK).name("<gradient:#c471ed:#f64f59>Ranked-Saison</gradient>")
+                    .lore("<dark_gray>↪</dark_gray> <gray>Endet in <white>" + Text.formatDuration(de.crafterteam.lobbysystem.progression.RankedSeason.secondsLeft()),
+                            "", "<gold>Platz 1: " + inline(rs.reward(1)), "<gray>Platz 2: " + inline(rs.reward(2)),
+                            "<#cd7f32>Platz 3: " + inline(rs.reward(3)), "<white>Platz 4–10: " + inline(rs.reward(4)),
+                            "", "<dark_gray>↪</dark_gray> <gray>Danach wird die Elo teilweise zurückgesetzt").build());
+        }
         set(45, new ItemBuilder(Material.ARROW).name("<gray>« Zurück zum Profil").build(), e -> {
             click();
             ProfileMenu.open(plugin, player);

@@ -21,6 +21,11 @@ public final class Rewards {
     }
 
     public static void give(LobbySystem plugin, Player p, String rewards, String reason) {
+        give(plugin, p, rewards, reason, true);
+    }
+
+    /** hotbar = false: Hotbar nicht neu aufbauen (z. B. viele kleine Belohnungen hintereinander) */
+    public static void give(LobbySystem plugin, Player p, String rewards, String reason, boolean hotbar) {
         if (rewards == null || rewards.isBlank()) return;
         PlayerData d = plugin.data().get(p);
         for (String part : rewards.split(",")) {
@@ -43,7 +48,7 @@ public final class Rewards {
             }
         }
         plugin.data().save(d);
-        plugin.lobby().giveHotbar(p);
+        if (hotbar) plugin.lobby().giveHotbar(p);
     }
 
     /** Lesbare Beschreibung für Menüs & Nachrichten. */

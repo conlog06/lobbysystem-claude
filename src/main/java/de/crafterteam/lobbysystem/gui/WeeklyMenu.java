@@ -10,22 +10,33 @@ import org.bukkit.entity.Player;
 
 import java.util.List;
 
-/** Wochen-Challenges mit Fortschrittsbalken & Abholen. */
+/** Tages-Quests und Wochen-Challenges mit Fortschrittsbalken & Abholen. */
 public final class WeeklyMenu extends Menu {
 
     private static final int[] SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
     private final List<WeeklyManager.Progress> list;
+    private final boolean daily;
 
-    private WeeklyMenu(LobbySystem plugin, Player player, List<WeeklyManager.Progress> list) {
+    private WeeklyMenu(LobbySystem plugin, Player player, List<WeeklyManager.Progress> list, boolean daily) {
         super(plugin, player);
         this.list = list;
-        create(4, "<dark_gray>↪</dark_gray> <gradient:#f7971e:#ffd200>ᴡᴏᴄʜᴇɴ-ᴄʜᴀʟʟᴇɴɢᴇꜱ</gradient>");
+        this.daily = daily;
+        create(4, daily ? "<dark_gray>↪</dark_gray> <gradient:#56ab2f:#a8e063>ᴛᴀɢᴇꜱ-Qᴜᴇꜱᴛꜱ</gradient>"
+                : "<dark_gray>↪</dark_gray> <gradient:#f7971e:#ffd200>ᴡᴏᴄʜᴇɴ-ᴄʜᴀʟʟᴇɴɢᴇꜱ</gradient>");
     }
 
     public static void open(LobbySystem plugin, Player player) {
-        if (!plugin.configs().cfg().weekly.enabled) return;
-        plugin.weekly().load(player).exceptionally(e -> List.of()).thenAccept(l -> Bukkit.getScheduler().runTask(plugin, () -> {
-            if (player.isOnline()) new WeeklyMenu(plugin, player, l).open();
+        open(plugin, player, false);
+    }
+
+    public static void open(LobbySystem plugin, Player player, boolean daily) {
+        var cfg = plugin.configs().cfg();
+        if (!(daily ? cfg.daily.enabled : cfg.weekly.enabled)) {
+            if (daily ? cfg.weekly.enabled : cfg.daily.enabled) open(plugin, player, !daily);
+            return;
+        }
+        plugin.weekly().load(player, daily).exceptionally(e -> List.of()).thenAccept(l -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) new WeeklyMenu(plugin, player, l, daily).open();
         }));
     }
 
@@ -36,11 +47,20 @@ public final class WeeklyMenu extends Menu {
 
     @Override
     protected void build() {
-        long reset = WeeklyManager.secondsUntilReset();
-        set(4, new ItemBuilder(Material.CLOCK).name("<dark_gray>»</dark_gray> <gold>Diese Woche")
-                .lore("<dark_gray>↪</dark_gray> <gray>Neue Challenges in <white>" + Text.formatDuration(reset),
-                        "<dark_gray>↪</dark_gray> <gray>Fortschritt zählt ab Wochenbeginn").icon(player, "daily").build());
+        long reset = daily ? WeeklyManager.secondsUntilMidnight() : WeeklyManager.secondsUntilReset();
+        var cfg = plugin.configs().cfg();
+        set(4, new ItemBuilder(Material.CLOCK).name("<dark_gray>»</dark_gray> <gold>" + (daily ? "Heute" : "Diese Woche"))
+                .lore("<dark_gray>↪</dark_gray> <gray>Neue " + (daily ? "Quests" : "Challenges") + " in <white>" + Text.formatDuration(reset),
+                        daily ? "<dark_gray>↪</dark_gray> <gray>Alle geschafft: " + de.crafterteam.lobbysystem.progression.Rewards.inline(plugin, cfg.daily.bonus)
+                                : "<dark_gray>↪</dark_gray> <gray>Fortschritt zählt ab Wochenbeginn").icon(player, "daily").build());
+        if (daily ? cfg.weekly.enabled : cfg.daily.enabled) {
+            set(35, new ItemBuilder(Material.WRITABLE_BOOK).name(daily ? "<gold>Zu den Wochen-Challenges »" : "<green>Zu den Tages-Quests »").build(), e -> {
+                click();
+                open(plugin, player, !daily);
+            });
+        }
         for (int i = 0; i < list.size() && i < SLOTS.length; i++) {
+            int slot = daily && list.size() == 3 ? 11 + i * 2 : SLOTS[i];
             WeeklyManager.Progress pr = list.get(i);
             var c = pr.challenge();
             long shown = Math.min(pr.progress(), c.goal);
@@ -51,18 +71,18 @@ public final class WeeklyMenu extends Menu {
                             pr.claimed() ? "<dark_gray>↪</dark_gray> <green>✔ Abgeholt"
                                     : pr.done() ? "<dark_gray>»</dark_gray> <yellow>Klicke zum Abholen!" : "<dark_gray>↪</dark_gray> <gray>Noch nicht geschafft")
                     .glow(pr.done() && !pr.claimed()).hideFlags();
-            set(SLOTS[i], b.build(), e -> {
+            set(slot, b.build(), e -> {
                 if (!pr.done() || pr.claimed()) {
                     deny();
                     return;
                 }
-                plugin.weekly().claim(player, pr).thenAccept(ok -> Bukkit.getScheduler().runTask(plugin, () -> {
+                plugin.weekly().claim(player, pr, daily).thenAccept(ok -> Bukkit.getScheduler().runTask(plugin, () -> {
                     if (!player.isOnline()) return;
                     if (ok) {
                         success();
                         plugin.configs().send(player, "weekly_claimed", "challenge", c.name, "coins", Text.formatNumber(c.reward));
                     }
-                    open(plugin, player);
+                    open(plugin, player, daily);
                 }));
             });
         }

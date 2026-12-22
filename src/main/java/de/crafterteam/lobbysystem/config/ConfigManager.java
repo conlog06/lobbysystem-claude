@@ -613,6 +613,8 @@ public final class ConfigManager {
         public Map<String, SLoc> leaderboards = new LinkedHashMap<>();
         /** Kit-Schmiede (Duell-Kits bearbeiten) */
         public SLoc kitEditor;
+        /** Schneemann-Boss (/event setboss), leer = freie Fläche beim Spawn */
+        public SLoc snowBoss;
         /** Geschenkesuche (/geschenke add) */
         public List<SLoc> presents = new ArrayList<>();
         public List<String> info = new ArrayList<>(List.of(
