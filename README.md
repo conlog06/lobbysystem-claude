@@ -19,6 +19,15 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.33
+- **Lobby-Events** mit Zeitplan (`events.schedule` in der config.json, Uhrzeiten Europe/Berlin), `/event` zeigt die nächsten Termine. Team (Permission `lobbysystem.event`): `/event start presents|boss|tournament[:kit]|minigame[:spiel]|silvester`, `/event stop`, `/event setboss`. Zeilen-Format: `DAILY 18:30 minigame`, `SA 20:00 tournament`, `12-24 *:00 presents`. Discord-Ankündigung über `events.discordWebhook`.
+- **Geschenke-Regen**, **Schneemann-Boss** und **Silvester-Countdown** mit Feuerwerk und Neujahrs-Belohnung (1. Januar, einmal pro Spieler).
+- **Tages-Quests** (`/quests`, Profil): täglich 3 aus `daily.pool`, Bonus für alle drei.
+- **Ranked-Saison**: monatlich, Belohnungen für die Top 10, danach teilweiser Elo-Reset (`duels.ranked.season`).
+- **Parkour-Geist**: Kopf läuft die eigene Bestzeit (oder den Rekord) mit, abschaltbar im Lauf (`parkour.ghosts`).
+- **Statistik-Webseite** (`web.enabled`, Port `web.port`): Bestenlisten, Profile, Clans – nur lesend.
+- `/mg`, `/spleef`, `/tntrun`, `/sumo` funktionieren auch, wenn ein anderes Plugin den Kurzbefehl belegt.
+
 ## Neu in 2.28 – Sprachen
 - **Italienisch & Chinesisch** neben Deutsch und Englisch (`messages_it.json`, `messages_zh.json`), Englisch um Duelle, Turniere, Minispiele u. a. ergänzt
 - Sprache kommt jetzt vom **BungeeSystem** (`/language`, gilt netzwerkweit) – sonst Client-Sprache. Neuer Knopf **„Sprache / Language“** in den Einstellungen
