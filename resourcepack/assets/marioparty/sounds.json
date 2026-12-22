@@ -1,0 +1,152 @@
+{
+  "dice.roll": {
+    "sounds": [
+      "marioparty:dice_roll"
+    ],
+    "subtitle": "Würfel"
+  },
+  "dice.stop": {
+    "sounds": [
+      "marioparty:dice_stop"
+    ],
+    "subtitle": "Würfel gestoppt"
+  },
+  "coin.gain": {
+    "sounds": [
+      "marioparty:coin_gain"
+    ],
+    "subtitle": "Münzen"
+  },
+  "coin.lose": {
+    "sounds": [
+      "marioparty:coin_lose"
+    ],
+    "subtitle": "Münzen verloren"
+  },
+  "star.get": {
+    "sounds": [
+      "marioparty:star_get"
+    ],
+    "subtitle": "Stern!"
+  },
+  "board.step": {
+    "sounds": [
+      "marioparty:board_step"
+    ],
+    "subtitle": "Schritt"
+  },
+  "turn.start": {
+    "sounds": [
+      "marioparty:turn_start"
+    ],
+    "subtitle": "Du bist dran"
+  },
+  "event.spin": {
+    "sounds": [
+      "marioparty:event_spin"
+    ],
+    "subtitle": "Ereignis"
+  },
+  "minigame.intro": {
+    "sounds": [
+      "marioparty:minigame_intro"
+    ],
+    "subtitle": "Minigame"
+  },
+  "minigame.go": {
+    "sounds": [
+      "marioparty:minigame_go"
+    ],
+    "subtitle": "Los!"
+  },
+  "minigame.end": {
+    "sounds": [
+      "marioparty:minigame_end"
+    ],
+    "subtitle": "Minigame vorbei"
+  },
+  "game.win": {
+    "sounds": [
+      "marioparty:game_win"
+    ],
+    "subtitle": "Sieg"
+  },
+  "event.chance": {
+    "sounds": [
+      "marioparty:event_chance"
+    ],
+    "subtitle": "Chance Time!"
+  },
+  "board.hidden": {
+    "sounds": [
+      "marioparty:board_hidden"
+    ],
+    "subtitle": "Versteckter Block"
+  },
+  "event.board": {
+    "sounds": [
+      "marioparty:event_board"
+    ],
+    "subtitle": "Brett-Ereignis"
+  },
+  "minigame.pick": {
+    "sounds": [
+      "marioparty:minigame_pick"
+    ],
+    "subtitle": "Minigame gewählt"
+  },
+  "music.pilzwald": {
+    "sounds": [
+      {
+        "name": "marioparty:music_pilzwald",
+        "stream": true
+      }
+    ],
+    "subtitle": "Musik"
+  },
+  "music.wueste": {
+    "sounds": [
+      {
+        "name": "marioparty:music_wueste",
+        "stream": true
+      }
+    ],
+    "subtitle": "Musik"
+  },
+  "music.eisgipfel": {
+    "sounds": [
+      {
+        "name": "marioparty:music_eisgipfel",
+        "stream": true
+      }
+    ],
+    "subtitle": "Musik"
+  },
+  "music.vulkan": {
+    "sounds": [
+      {
+        "name": "marioparty:music_vulkan",
+        "stream": true
+      }
+    ],
+    "subtitle": "Musik"
+  },
+  "music.geisterschloss": {
+    "sounds": [
+      {
+        "name": "marioparty:music_geisterschloss",
+        "stream": true
+      }
+    ],
+    "subtitle": "Musik"
+  },
+  "music.stadt": {
+    "sounds": [
+      {
+        "name": "marioparty:music_stadt",
+        "stream": true
+      }
+    ],
+    "subtitle": "Musik"
+  }
+}

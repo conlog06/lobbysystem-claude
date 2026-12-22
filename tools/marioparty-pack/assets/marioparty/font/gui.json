@@ -1,0 +1,137 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "\uf801": -8,
+        "\uf802": -169
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/shop.png",
+      "ascent": 13,
+      "height": 96,
+      "chars": [
+        "\ue000"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/star.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue001"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/figure.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue002"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/bag.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue003"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/vote.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue004"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/duel.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue005"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/ranking.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue006"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/dice.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue007"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/info.png",
+      "ascent": 13,
+      "height": 132,
+      "chars": [
+        "\ue008"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/branch.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue009"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/ghost.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue00a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/profile.png",
+      "ascent": 13,
+      "height": 132,
+      "chars": [
+        "\ue00b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/cosmetics.png",
+      "ascent": 13,
+      "height": 132,
+      "chars": [
+        "\ue00c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/minigame.png",
+      "ascent": 13,
+      "height": 78,
+      "chars": [
+        "\ue00d"
+      ]
+    }
+  ]
+}

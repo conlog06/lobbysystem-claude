@@ -589,6 +589,56 @@ def _logos():
     global LOGOS
     LOGOS = [(n, c, logo() if n == "crafterteam" else gradient_badge("CT", (255, 120, 20), (255, 210, 40)), h, asc) for n, c, _, h, asc in LOGOS]
 
+def _is_plain(model, item):
+    return isinstance(model, dict) and model.get("type") in ("minecraft:model", "model") and model.get("model") in (f"minecraft:item/{item}", f"item/{item}")
+
+def merge_json(rel, old, new):
+    """Führt zwei gleichnamige JSON-Dateien zusammen – None, wenn das nicht geht."""
+    try:
+        a, b = json.loads(old), json.loads(new)
+    except ValueError:
+        return None
+    if "/items/" in rel and "model" in a and "model" in b:
+        item = rel.rsplit("/", 1)[-1][:-5]
+        ma, mb = a["model"], b["model"]
+        # beide range_dispatch auf custom_model_data (Zahlen) → Einträge zusammenlegen
+        if ma.get("type", "").endswith("range_dispatch") and mb.get("type", "").endswith("range_dispatch") \
+                and ma.get("property") == mb.get("property") and ma.get("index", 0) == mb.get("index", 0):
+            seen = {e["threshold"] for e in ma.get("entries", [])}
+            for e in mb.get("entries", []):
+                if e["threshold"] in seen:
+                    print("WARNUNG: custom_model_data", e["threshold"], "doppelt in", rel)
+                    continue
+                ma.setdefault("entries", []).append(e)
+            ma["entries"].sort(key=lambda e: e["threshold"])
+            return json.dumps(a, indent=2).encode()
+        # beide select (Strings) → Fälle zusammenlegen
+        if ma.get("type", "").endswith("select") and mb.get("type", "").endswith("select") \
+                and ma.get("property") == mb.get("property") and ma.get("index", 0) == mb.get("index", 0):
+            have = {json.dumps(c["when"]) for c in ma.get("cases", [])}
+            ma.setdefault("cases", []).extend(c for c in mb.get("cases", []) if json.dumps(c["when"]) not in have)
+            return json.dumps(a, indent=2).encode()
+        # unterschiedliche Arten (z. B. select auf Strings + range_dispatch auf Zahlen) → verschachteln:
+        # das eine Modell wird zum Fallback des anderen
+        if _is_plain(mb.get("fallback"), item):
+            mb["fallback"] = ma
+            return json.dumps(b, indent=2).encode()
+        if _is_plain(ma.get("fallback"), item):
+            ma["fallback"] = mb
+            return json.dumps(a, indent=2).encode()
+        return None
+    if rel.endswith("sounds.json"):
+        a.update({k: v for k, v in b.items() if k not in a})
+        return json.dumps(a, indent=2).encode()
+    if "/atlases/" in rel and "sources" in a and "sources" in b:
+        a["sources"] += [x for x in b["sources"] if x not in a["sources"]]
+        return json.dumps(a, indent=2).encode()
+    if "/font/" in rel and "providers" in a and "providers" in b:
+        a["providers"] += b["providers"]
+        return json.dumps(a, indent=2).encode()
+    return None
+
+
 def main():
     _logos()
     files = {}
@@ -596,7 +646,7 @@ def main():
     #  <1.20.2 liest pack_format | 1.20.2–1.21.8 liest supported_formats | ab 1.21.9/26.x min_format/max_format
     mcmeta = {
         "pack": {
-            "description": "§bCrafterTeam §7– Icons, Ränge, Menüs & WorldEvolution",
+            "description": "§bCrafterTeam §7– Icons, Ränge, Menüs, WorldEvolution & Minecraft Party",
             "pack_format": 15,
             "supported_formats": {"min_inclusive": 15, "max_inclusive": 9999},
             "min_format": 15,
@@ -630,11 +680,16 @@ def main():
     buf = io.BytesIO(); pack_png().save(buf, "PNG", optimize=True)
     files["pack.png"] = buf.getvalue()
 
-    # WorldEvolution-Assets (Items, GUI-Font, Glyphen) – Kopie aus dem WE-Repo: tools/worldevolution-pack/
-    extra = os.path.join(ROOT, "tools", "worldevolution-pack")
-    if os.path.isdir(extra):
-        for base, _, names in os.walk(extra):
-            for n in names:
+    # Zusatz-Packs anderer Netzwerk-Plugins (Kopien aus deren Repos):
+    #   tools/worldevolution-pack/  – WorldEvolution (Items, GUI-Font, Glyphen)
+    #   tools/marioparty-pack/      – Minecraft Party (GUI-Hintergründe, Icons, Hüte, Sounds)
+    # Gleiche Dateien werden zusammengeführt: Font-Provider, Item-Definitionen (custom_model_data), sounds.json, Atlanten.
+    for extra_name in ("worldevolution-pack", "marioparty-pack"):
+        extra = os.path.join(ROOT, "tools", extra_name)
+        if not os.path.isdir(extra):
+            continue
+        for base, _, names in sorted(os.walk(extra)):
+            for n in sorted(names):
                 full = os.path.join(base, n)
                 rel = os.path.relpath(full, extra).replace(os.sep, "/")
                 if rel in ("pack.mcmeta", "pack.png"):
@@ -643,6 +698,13 @@ def main():
                 if rel == "assets/minecraft/font/default.json":
                     providers.extend(json.loads(data)["providers"])
                     files[rel] = json.dumps({"providers": providers}, indent=2).encode()
+                    continue
+                if rel in files:
+                    merged = merge_json(rel, files[rel], data)
+                    if merged is None:
+                        print("WARNUNG: doppelte Datei, behalte die erste:", rel, "(" + extra_name + ")")
+                        continue
+                    files[rel] = merged
                     continue
                 files[rel] = data
 
