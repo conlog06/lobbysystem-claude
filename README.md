@@ -25,6 +25,8 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
   dieselbe URL + SHA-1 eintragen (`resource-pack.url`/`sha1` in der MarioParty-Config), dann wird nichts doppelt geladen.
   Quelle: `tools/marioparty-pack/` (Kopie von `marioparty-pack.zip`), zusammengeführt in `tools/generate_pack.py`
   (gleiche Item-Definitionen werden automatisch verschachtelt, z. B. `tripwire_hook`).
+- **Monopoly-Würfel im Pack (2.34.1):** 3D-Würfel mit Augen in allen Shop-Farben (`tools/monopoly-pack/`, Quelle: `tools/build_pack.py` im
+  [Monopoly-Repo](https://github.com/conlog06/monopoly-ct)). Auf dem Monopoly-Server dieselbe URL + SHA-1 unter `resource-pack` eintragen.
 
 ## Neu in 2.33
 - **Lobby-Events** mit Zeitplan (`events.schedule` in der config.json, Uhrzeiten Europe/Berlin), `/event` zeigt die nächsten Termine. Team (Permission `lobbysystem.event`): `/event start presents|boss|tournament[:kit]|minigame[:spiel]|silvester`, `/event stop`, `/event setboss`. Zeilen-Format: `DAILY 18:30 minigame`, `SA 20:00 tournament`, `12-24 *:00 presents`. Discord-Ankündigung über `events.discordWebhook`.
