@@ -918,7 +918,7 @@ public final class LobbyCommands implements TabExecutor {
                 if (args.length == 1) return Cmds.filter(List.of("remove"), args[0]);
             }
             case "setleaderboard" -> {
-                List<String> types = List.of("coins", "playtime", "streak", "level", "cookies", "friends", "missilewars_wins", "missilewars_kills", "missilewars_level", "bedwars_wins");
+                List<String> types = List.of("coins", "playtime", "streak", "level", "cookies", "friends", "missilewars_wins", "missilewars_kills", "missilewars_level", "bedwars_wins", "turnier_wins", "turnier_points");
                 if (args.length == 1) {
                     List<String> l = new ArrayList<>(types);
                     l.add("remove");

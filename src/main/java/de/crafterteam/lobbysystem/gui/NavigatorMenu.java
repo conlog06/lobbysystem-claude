@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
  */
 public final class NavigatorMenu extends Menu {
 
-    private static final Pattern LIVE = Pattern.compile("\\{(players|max|state):([^}]+)}");
+    private static final Pattern LIVE = Pattern.compile("\\{(players|max|state|turnier):([^}]+)}");
     private BukkitTask refresher;
 
     public NavigatorMenu(LobbySystem plugin, Player player) {
@@ -55,6 +55,7 @@ public final class NavigatorMenu extends Menu {
         while (m.find()) {
             String v = switch (m.group(1)) {
                 case "players" -> Integer.toString(plugin.servers().players(m.group(2)));
+                case "turnier" -> plugin.turnier() == null ? "" : plugin.turnier().status();
                 case "max" -> Integer.toString(plugin.servers().maxPlayers(m.group(2)));
                 default -> plugin.servers().stateText(m.group(2));
             };

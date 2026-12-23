@@ -185,7 +185,7 @@ public final class WebServer {
     private static String game(String id) {
         return switch (id) {
             case "duels" -> "Duelle";
-            case "duels_tournament" -> "Turniere";
+            case "duels_tournament" -> "Duell-Turniere";
             case "missilewars" -> "MissileWars";
             case "hideandseek" -> "HideAndSeek";
             case "worldevolution" -> "WorldEvolution";

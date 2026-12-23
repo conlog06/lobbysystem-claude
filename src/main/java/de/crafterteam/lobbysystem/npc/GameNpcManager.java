@@ -106,6 +106,8 @@ public final class GameNpcManager implements Listener {
     }
 
     private String text(PluginConfig.GameNpc npc) {
+        if ("turnier".equals(npc.id) && plugin.turnier() != null)
+            return npc.name + "\n" + plugin.turnier().status() + "\n<yellow>» Klicke für die Übersicht «";
         if (npc.servers == null || npc.servers.isBlank()) {
             String sub = npc.subtitle == null ? "" : npc.subtitle;
             // Parkour: echte Belohnung anzeigen ("Belohnung: 500 Coins" statt nur "Coins")

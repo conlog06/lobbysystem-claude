@@ -170,6 +170,10 @@ public final class EventManager implements TabExecutor {
             plugin.getLogger().info("Event-Turnier übersprungen: zu wenige Spieler online.");
             return;
         }
+        if (event.startsWith("tournament") && plugin.turnier() != null && plugin.turnier().blocksDuelTournament()) {
+            plugin.getLogger().info("Duell-Turnier übersprungen: Ein großes Turnier läuft oder startet gleich.");
+            return;
+        }
         if (!start(event)) plugin.getLogger().info("Event " + event + " konnte gerade nicht starten.");
     }
 

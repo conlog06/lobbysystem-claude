@@ -77,6 +77,8 @@ public final class MapSetup {
                     {"hideandseek", -168.5, 784.5, 90f}, {"worldevolution", -168.5, 789.5, 90f},
                     // Cookies mittig vor dem Tor am Ende der Marktstraße (Blick Richtung Spawn)
                     {"cookies", -179.5, 781.5, 0f},
+                    // Turniere daneben
+                    {"turnier", -184.5, 781.5, 0f},
                     // Parkour-NPC vor dem Spawn (Blick zum Spawn)
                     {"parkour", -179.5, 835.5, 0f}};
             int n = 0;

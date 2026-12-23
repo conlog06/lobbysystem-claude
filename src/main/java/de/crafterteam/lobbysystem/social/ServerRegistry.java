@@ -122,6 +122,12 @@ public final class ServerRegistry {
         return out;
     }
 
+    /** Ein Server mit dieser Spiel-ID (z. B. "turnier"), null = keiner online */
+    public ServerInfo byGame(String gameId) {
+        for (ServerInfo s : snapshot.values()) if (gameId.equalsIgnoreCase(s.game())) return s;
+        return null;
+    }
+
     public int players(String pattern) {
         return match(pattern).stream().mapToInt(ServerInfo::online).sum();
     }

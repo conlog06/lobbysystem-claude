@@ -112,6 +112,7 @@ public final class LobbyListener implements Listener {
         Player player = event.getPlayer();
         String qm = c().cfg().join.quitMessage;
         event.quitMessage(qm == null || qm.isBlank() ? null : Text.parse(qm, ConfigManager.map("name", player.getName())));
+        if (plugin.turnier() != null) plugin.turnier().quit(player);
         plugin.cosmetics().clear(player);
         plugin.cosmetics().quit(player);
         plugin.bars().hide(player);

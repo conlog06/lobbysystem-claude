@@ -19,6 +19,19 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.35 – Turnier-System
+Anbindung an das [Turnier-System](https://github.com/conlog06/turnier-ct) über die gemeinsame MySQL-Datenbank (`turnier` in der config.json).
+Das Turnier-Plugin muss **nicht** auf der Lobby liegen; liegt es dort (`role: game`), behält es seinen Befehl `/turnier`.
+- **`/turnier`**, Navigator-Eintrag und NPC (`/setgamenpc turnier`): offene, laufende und beendete Turniere, eigene Bilanz, ewige Bestenliste.
+- **An- und Abmelden direkt in der Lobby** (`/turnier join|leave`, Klick im Menü oder Chat), `/turnier server` verbindet. Teams weiter auf dem Turnier-Server.
+- **Ansagen:** Anmeldung offen (Erinnerung alle `reminderMinutes`), Start in 5/1 Min., Turnierstart, Sieger. Teilnehmer werden beim Start automatisch
+  verbunden (`autoConnect`), außer sie sind gerade in einem Duell oder Minispiel.
+- **Hologramme:** `/setleaderboard turnier_wins` und `turnier_points`.
+- Das kleine Lobby-Turnier heißt jetzt überall **Duell-Turnier** (`/duel turnier`); der Zeitplan lässt es aus, wenn ein großes Turnier läuft oder
+  in der nächsten Stunde startet (`pauseDuelTournament`).
+- **Gemeinsamer Turnier-Server:** Jedes Spielmodus-Plugin behält seine eigene Spiel-ID für Statistiken; nach außen meldet sich der Server als `turnier`.
+- Auto-Update kennt jetzt auch das Turnier-Plugin. Neues Pack-Icon `mode_turnier` (bei externer Pack-URL Pack neu hochladen, SHA-1 anpassen).
+
 ## Neu in 2.34
 - **WorldEvolution 2.17 (2.34.2):** neue englische Texte im Netzwerk-Pack – bei externer Pack-URL neu hochladen und SHA-1 anpassen.
 - **Netzwerk-Pack mit Minecraft Party:** Das Ressourcenpaket enthält jetzt auch alles aus [MarioParty](https://github.com/conlog06/marioparty-ct)

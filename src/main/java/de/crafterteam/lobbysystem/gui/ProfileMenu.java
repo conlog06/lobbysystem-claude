@@ -203,7 +203,7 @@ public final class ProfileMenu extends Menu {
             case "duels" -> "<red>Duelle";
             case "monopoly" -> "<gold>Monopoly";
             case "marioparty" -> "<gradient:#ff6a88:#ffd86f>Minecraft Party</gradient>";
-            case "duels_tournament" -> "<gold>Turniersiege";
+            case "duels_tournament" -> "<gold>Duell-Turniere";
             case "spleef" -> "<aqua>Spleef";
             case "tntrun" -> "<red>TNT-Run";
             case "sumo" -> "<gold>Sumo";

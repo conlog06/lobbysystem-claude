@@ -17,19 +17,60 @@ public final class GameStatsService implements GameAPI {
         this.plugin = plugin;
     }
 
+    /**
+     * Auf dem gemeinsamen Turnier-Server melden sich mehrere Spielmodi: Jedes Plugin behält seine eigene Spiel-ID für Stats,
+     * nach außen (Navigator, Lobby) zählt dort nur das Turnier.
+     */
+    private final java.util.Map<String, String> games = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
+    /** Name des Plugins, das die API gerade aufruft (null = LobbySystem selbst) */
+    private String caller() {
+        ClassLoader own = getClass().getClassLoader();
+        return WALKER.walk(frames -> frames.map(StackWalker.StackFrame::getDeclaringClass)
+                .filter(c -> c.getClassLoader() != null && c.getClassLoader() != own)
+                .map(c -> {
+                    try {
+                        return org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(c).getName();
+                    } catch (IllegalArgumentException | IllegalStateException e) {
+                        return null;
+                    }
+                })
+                .filter(java.util.Objects::nonNull).findFirst().orElse(null));
+    }
+
+    /** true, wenn dieser Server dem Turnier gehört und ein anderes Plugin fragt */
+    private boolean foreign(String caller) {
+        return games.containsKey("Turnier") && !"Turnier".equals(caller);
+    }
+
+    /** Alle Spielmodi auf diesem Server (normalerweise genau einer) */
+    public java.util.Set<String> localGames() {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>(games.values());
+        if (plugin.servers().game() != null) out.add(plugin.servers().game());
+        return out;
+    }
+
     @Override
     public void setGame(String gameId) {
+        String caller = caller();
+        if (caller != null) games.put(caller, gameId);
+        if (foreign(caller)) return;
         plugin.servers().game(gameId);
         plugin.servers().heartbeat();
     }
 
     @Override
     public String game() {
-        return plugin.servers().game();
+        String caller = caller();
+        String own = caller == null ? null : games.get(caller);
+        return own == null ? plugin.servers().game() : own;
     }
 
     @Override
     public void setState(String state) {
+        if (foreign(caller())) return;
         plugin.servers().state(state);
         plugin.servers().heartbeat();
     }

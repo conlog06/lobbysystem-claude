@@ -79,6 +79,7 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.minigame.MiniGameManager minigames;
     private de.crafterteam.lobbysystem.social.DiscordReward discord;
     private de.crafterteam.lobbysystem.lobby.DuelTournament tournament;
+    private de.crafterteam.lobbysystem.turnier.TurnierService turnier;
     private de.crafterteam.lobbysystem.update.AutoUpdater updater;
     private de.crafterteam.lobbysystem.lobby.Tutorial tutorial;
     private de.crafterteam.lobbysystem.lobby.DuelArenaGenerator duelArenas;
@@ -197,6 +198,10 @@ public final class LobbySystem extends JavaPlugin {
                 pm.registerEvents(minigames, this);
                 register("minigame", minigames);
             }
+            turnier = new de.crafterteam.lobbysystem.turnier.TurnierService(this);
+            // liegt das Turnier-Plugin selbst auf der Lobby, gehört ihm der Befehl /turnier
+            if (configs.cfg().turnier.enabled && pm.getPlugin("Turnier") == null)
+                Bukkit.getCommandMap().register("lobbysystem", new de.crafterteam.lobbysystem.turnier.TurnierCommand(this));
             events = new de.crafterteam.lobbysystem.event.EventManager(this);
             register("event", events);
             ranked = new de.crafterteam.lobbysystem.progression.RankedSeason(this);
@@ -351,6 +356,7 @@ public final class LobbySystem extends JavaPlugin {
                 safe("Ambience", this::ambience);
                 if (presents != null) safe("Geschenke", presents::second);
                 if (events != null) safe("Events", events::second);
+                if (turnier != null) safe("Turnier", turnier::second);
                 // Duell-Welt: immer Tag (ohne GameRules – versionssicher)
                 if (configs.cfg().duels.enabled) {
                     World dw = Bukkit.getWorld(configs.cfg().duels.world);
@@ -460,6 +466,7 @@ public final class LobbySystem extends JavaPlugin {
         if (votes != null) votes.join(p);
         if (advent != null) advent.join(p);
         if (events != null) events.join(p);
+        if (turnier != null) turnier.join(p);
         if (ranked != null) ranked.join(p);
         sidebar.create(p);
         bars.show(p);
@@ -664,6 +671,11 @@ public final class LobbySystem extends JavaPlugin {
 
     public de.crafterteam.lobbysystem.lobby.DuelQueue duelQueue() {
         return duelQueue;
+    }
+
+    /** Verbindung zum Turnier-System (eigener Server); null im Modus "game" */
+    public de.crafterteam.lobbysystem.turnier.TurnierService turnier() {
+        return turnier;
     }
 
     public de.crafterteam.lobbysystem.lobby.DuelTournament tournament() {

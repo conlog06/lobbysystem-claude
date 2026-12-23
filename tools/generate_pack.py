@@ -391,11 +391,20 @@ def party_icon():
         {'Y': (255, 180, 0, 255), 'o': (255, 225, 60, 255), 'W': (60, 40, 10, 255), 'p': (255, 90, 160, 255),
          'c': (80, 200, 255, 255), 'l': (120, 230, 90, 255)})
 
+def turnier_icon():
+    # Pokal mit Stern (Turnier-System)
+    return _pixel_art([
+        "................", "................", "...YYYYYYYYYY...", ".YYYooooooooYYY.",
+        ".Y.YoooWWoooY.Y.", ".Y.YooWWWWooY.Y.", ".YYYoooWWoooYYY.", "...YooWooWooY...",
+        "....YooooooY....", ".....YooooY.....", "......YooY......", ".......YY.......",
+        "......YooY......", "....bbbbbbbb....", "....bBBBBBBb....", "................"],
+        {'Y': (200, 130, 0, 255), 'o': (255, 205, 50, 255), 'W': (255, 255, 235, 255), 'b': (40, 60, 130, 255), 'B': (80, 120, 220, 255)})
+
 ITEMS = [
     # Spielmodi
     ("mode_missilewars", rocket()), ("mode_hideandseek", magnifier()), ("mode_zombies", zombie()),
     ("mode_worldevolution", globe()), ("mode_lobby", house()), ("mode_cookies", outline(cookie_icon())),
-    ("mode_monopoly", monopoly_icon()), ("mode_marioparty", party_icon()),
+    ("mode_monopoly", monopoly_icon()), ("mode_marioparty", party_icon()), ("mode_turnier", turnier_icon()),
     # Lobby-Menüs & Hotbar
     ("navigator", compass()), ("visibility", eye()), ("cosmetics", wand()), ("settings", gear()),
     ("daily", gift()), ("lottery", outline(ticket())), ("switcher", portal()), ("coins", outline(coin())),

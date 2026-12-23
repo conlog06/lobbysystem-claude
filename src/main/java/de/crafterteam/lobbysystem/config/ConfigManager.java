@@ -78,6 +78,21 @@ public final class ConfigManager {
             config.migrations.add("navigator_2_31");
             changed = true;
         }
+        if (!config.migrations.contains("turnier_2_35")) {
+            // Turnier-System: Navigator-Eintrag, NPC und Auto-Update ergänzen
+            List<String> nav = config.navigatorItems;
+            if (nav.stream().noneMatch(l -> l.contains(";turnier:"))) {
+                for (int s : new int[]{13, 22, 31, 37, 43, 10, 12, 14, 16}) {
+                    if (nav.stream().anyMatch(l -> l.startsWith(s + ";")) || s >= config.navigatorRows * 9) continue;
+                    nav.add(PluginConfig.turnierNavEntry(s));
+                    break;
+                }
+            }
+            if (config.gameNpcs.list.stream().noneMatch(n -> "turnier".equalsIgnoreCase(n.id))) config.gameNpcs.list.add(PluginConfig.turnierNpc());
+            if (config.updater.plugins.stream().noneMatch(u -> "Turnier".equalsIgnoreCase(u.plugin))) config.updater.plugins.add(PluginConfig.turnierUpdate());
+            config.migrations.add("turnier_2_35");
+            changed = true;
+        }
         if (!config.migrations.contains("navigator_missilewars")) {
             boolean has = config.navigatorItems.stream().anyMatch(l -> l.toLowerCase().contains("missilewars"));
             if (!has) {

@@ -70,7 +70,7 @@ public final class DuelHubMenu extends Menu {
                 tl.add("<dark_gray>»</dark_gray> <gold>Klicke zum Starten <dark_gray>(Team)");
             }
         }
-        set(22, new ItemBuilder(Material.GOLDEN_HELMET).name("<gold><b>ᴛᴜʀɴɪᴇʀ</b>").lore(tl).glow(t.signupOpen()).hideFlags().build(), e -> {
+        set(22, new ItemBuilder(Material.GOLDEN_HELMET).name("<gold><b>ᴅᴜᴇʟʟ-ᴛᴜʀɴɪᴇʀ</b>").lore(tl).glow(t.signupOpen()).hideFlags().build(), e -> {
             click();
             if (t.signupOpen()) t.join(player);
             else if (!t.active() && player.hasPermission("lobbysystem.duel.tournament")) t.open(player, null);

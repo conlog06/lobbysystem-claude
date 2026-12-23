@@ -102,6 +102,7 @@ public class PluginConfig {
     public Daily daily = new Daily();
     /** Lobby-Events mit Zeitplan (/event) */
     public Events events = new Events();
+    public Turnier turnier = new Turnier();
     /** Statistik-Webseite (Bestenlisten, Profile, Clans) */
     public Web web = new Web();
     public Achievements achievements = new Achievements();
@@ -776,6 +777,7 @@ public class PluginConfig {
                 new GameNpc("hideandseek", "<aqua><b>ʜɪᴅᴇ ᴀɴᴅ ꜱᴇᴇᴋ</b>", "MHF_Question", "connect-best:HideAndSeek", "HideAndSeek*"),
                 new GameNpc("worldevolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "MHF_Steve", WORLDEVOLUTION_TARGET, "WorldEvolution*"),
                 cookiesNpc(),
+                turnierNpc(),
                 parkourNpc()));
     }
 
@@ -962,7 +964,8 @@ public class PluginConfig {
                 new UpdateSource("WorldEvolution", "conlog06/worldevolution", "WorldEvolution-"),
                 new UpdateSource("Cookies", "conlog06/cookies-ct", "Cookies-"),
                 new UpdateSource("MissileWars", "conlog06/missile-wars", "MissileWars-"),
-                new UpdateSource("Zombies", "conlog06/zombies-ct", "Zombies-")));
+                new UpdateSource("Zombies", "conlog06/zombies-ct", "Zombies-"),
+                turnierUpdate()));
     }
 
     public static class UpdateSource {
@@ -1487,6 +1490,7 @@ public class PluginConfig {
                 cookiesNavEntry(29),
                 monopolyNavEntry(31),
                 partyNavEntry(33),
+                turnierNavEntry(13),
                 DUELS_NAV,
                 "40;CHEST@mode_lobby;spawn;<dark_gray>»</dark_gray> <yellow><b>ꜱᴘᴀᴡɴ</b>;<dark_gray>»</dark_gray> <gray>Zurück zum Spawn",
                 MINIGAMES_NAV
@@ -1498,6 +1502,40 @@ public class PluginConfig {
         return modeEntry(slot, "GOLD_INGOT", "mode_monopoly", "Monopoly", "<gold><b>ᴍᴏɴᴏᴘᴏʟʏ</b>", "Kaufen, bauen, abkassieren – 2 bis 6 Spieler")
                 .replace(";connect-best:Monopoly;", ";lobbies:monopoly:Monopoly:<gold>Monopoly – Brett wählen;")
                 .replace("Klicke zum Spielen", "Klicke für die Brett-Auswahl");
+    }
+
+    /** Turnier-System (conlog06/turnier-ct): Übersicht mit Anmeldung, Status live */
+    public static String turnierNavEntry(int slot) {
+        return slot + ";GOLDEN_HELMET@mode_turnier;turnier:;<dark_gray>»</dark_gray> <gradient:#f7971e:#ffd200><b>ᴛᴜʀɴɪᴇʀᴇ</b></gradient>;"
+                + "<dark_gray>»</dark_gray> <gray>Punkte sammeln über alle Spielmodi\n\n<dark_gray>»</dark_gray> {turnier:status}\n\n"
+                + "<dark_gray>»</dark_gray> <yellow>Klicke für Anmeldung & Rangliste";
+    }
+
+    public static GameNpc turnierNpc() {
+        return new GameNpc("turnier", "<gradient:#f7971e:#ffd200><b>ᴛᴜʀɴɪᴇʀᴇ</b></gradient>", "MHF_Exclamation", "turnier:", "Turnier*");
+    }
+
+    public static UpdateSource turnierUpdate() {
+        return new UpdateSource("Turnier", "conlog06/turnier-ct", "Turnier-");
+    }
+
+    /** Anbindung an das Turnier-System */
+    public static class Turnier {
+        public boolean enabled = true;
+        /** Datenbank mit den Tabellen turnier_… – leer = dieselbe wie LobbySystem */
+        public String database = "";
+        /** Name(nspräfix) des Turnier-Servers, falls er sich nicht selbst meldet */
+        public String server = "Turnier";
+        public int pollSeconds = 5;
+        /** Anmeldung, Start und Sieger in der Lobby ansagen */
+        public boolean announce = true;
+        /** Erinnerung an offene Anmeldungen (0 = aus) */
+        public int reminderMinutes = 10;
+        /** Teilnehmer beim Start automatisch auf den Turnier-Server schicken */
+        public boolean autoConnect = true;
+        public int autoConnectSeconds = 8;
+        /** Geplantes Duell-Turnier der Lobby fällt aus, wenn ein großes Turnier läuft oder in der nächsten Stunde startet */
+        public boolean pauseDuelTournament = true;
     }
 
     public static String partyNavEntry(int slot) {
@@ -1804,9 +1842,32 @@ public class PluginConfig {
         m.put("duel_kit_code_invalid", "<red>Diesen Kit-Code gibt es nicht.");
         m.put("duel_kit_code_full", "<red>Alle deine Kit-Plätze sind voll – lösche erst eins.");
         m.put("duel_kit_code_redeemed", "<green>Kit <white>{name}</white> <green>auf Platz {slot} übernommen!");
+        m.put("turnier_open", "<gold><b>TURNIER</b></gold> <white>{name}</white> <gray>– Anmeldung offen!{time} <dark_gray>·</dark_gray> <gray>{modes} <click:run_command:'/turnier join {name}'><hover:show_text:'Anmelden'><green><b>[Anmelden]</b></green></hover></click>");
+        m.put("turnier_time", " Start: <yellow>{clock} Uhr</yellow>");
+        m.put("turnier_soon", "<gold>{name}</gold> <gray>startet in <yellow>{minutes} Min.</yellow> <click:run_command:'/turnier server'><hover:show_text:'Verbinden'><green><b>[Zum Turnier-Server]</b></green></hover></click>");
+        m.put("turnier_start", "<gold>{name}</gold> <gray>startet mit <white>{count}</white> Spielern! <click:run_command:'/turnier server'><hover:show_text:'Verbinden'><green><b>[Zuschauen]</b></green></hover></click>");
+        m.put("turnier_start_auto", "<gold>{name}</gold> <gray>beginnt – du wirst in <yellow>{seconds}s</yellow> zum Turnier-Server gebracht.");
+        m.put("turnier_start_member", "<gold>{name}</gold> <gray>läuft und du bist dabei! <click:run_command:'/turnier server'><hover:show_text:'Verbinden'><green><b>[Zum Turnier-Server]</b></green></hover></click>");
+        m.put("turnier_start_subtitle", "<gray>Das Turnier beginnt!");
+        m.put("turnier_finished", "<gold><b>TURNIERSIEG:</b></gold> <white>{input}</white> <gray>gewinnt <gold>{name}</gold>!");
+        m.put("turnier_sending", "<gray>Deine Anmeldung für <white>{name}</white> wird übermittelt …");
+        m.put("turnier_leaving", "<gray>Du wirst von <white>{name}</white> abgemeldet …");
+        m.put("turnier_joined", "<green>Du bist für <white>{name}</white> angemeldet!");
+        m.put("turnier_joined_team", "<green>Du bist für <white>{name}</white> angemeldet! <gray>Team gründen oder beitreten: <click:run_command:'/turnier server'><hover:show_text:'Verbinden'><green><b>[Zum Turnier-Server]</b></green></hover></click> <dark_gray>(sonst wirst du zugeteilt)");
+        m.put("turnier_left", "<gray>Du bist von <white>{name}</white> abgemeldet.");
+        m.put("turnier_unconfirmed", "<yellow>Der Turnier-Server antwortet gerade nicht. <gray>Dein Wunsch ist gespeichert und wird übernommen, sobald er wieder da ist.");
+        m.put("turnier_failed", "<red>Das hat nicht geklappt – das Turnier ist voll oder die Anmeldung geschlossen.");
+        m.put("turnier_closed", "<red>Gerade ist keine passende Anmeldung offen.");
+        m.put("turnier_already", "<gray>Du bist für <white>{name}</white> schon angemeldet.");
+        m.put("turnier_full", "<red>Das Turnier ist voll.");
+        m.put("turnier_not_member", "<red>Du bist bei keinem Turnier angemeldet.");
+        m.put("turnier_no_leave", "<red>Das Turnier läuft schon. Wende dich an die Turnierleitung.");
+        m.put("turnier_wait", "<gray>Einen Moment – deine letzte Anfrage läuft noch.");
+        m.put("turnier_none", "<gray>Das Turnier-System ist gerade nicht erreichbar.");
+        m.put("turnier_only_server", "<white>/turnier {input}</white> <gray>geht nur auf dem Turnier-Server. <click:run_command:'/turnier server'><hover:show_text:'Verbinden'><green><b>[Verbinden]</b></green></hover></click>");
         m.put("tournament_open", "<gold><b>DUELL-TURNIER!</b></gold> <gray>Kit: {kit} <dark_gray>·</dark_gray> <gray>Preis: <yellow>{prize} Coins</yellow> <dark_gray>·</dark_gray> <gray>Anmeldung {seconds}s <green><click:run_command:'/duel turnier join'><hover:show_text:'Mitmachen'>[Mitmachen]</hover></click>");
-        m.put("tournament_reminder", "<gold>Turnier</gold> <gray>startet in {seconds}s! <green><click:run_command:'/duel turnier join'><hover:show_text:'Mitmachen'>[Mitmachen]</hover></click>");
-        m.put("tournament_joined", "<green>Du bist im Turnier! <gray>({count} Spieler)");
+        m.put("tournament_reminder", "<gold>Duell-Turnier</gold> <gray>startet in {seconds}s! <green><click:run_command:'/duel turnier join'><hover:show_text:'Mitmachen'>[Mitmachen]</hover></click>");
+        m.put("tournament_joined", "<green>Du bist im Duell-Turnier! <gray>({count} Spieler)");
         m.put("tournament_left", "<gray>Du hast dich vom Turnier abgemeldet.");
         m.put("tournament_closed", "<red>Gerade ist keine Turnier-Anmeldung offen.");
         m.put("tournament_running", "<red>Es läuft schon ein Turnier.");

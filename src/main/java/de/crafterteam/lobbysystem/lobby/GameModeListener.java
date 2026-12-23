@@ -40,11 +40,13 @@ public final class GameModeListener implements Listener {
             if (p.isOnline()) plugin.friends().announce(p, true);
         }, 40L);
         // Gewinne aus Lobby-Kisten für diesen Spielmodus einlösen
-        Bukkit.getScheduler().runTaskLater(plugin, () -> claimGameRewards(p), 60L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            // gemeinsamer Turnier-Server: Belohnungen aller hier installierten Spielmodi
+            for (String game : plugin.gameStats().localGames()) claimGameRewards(p, game);
+        }, 60L);
     }
 
-    private void claimGameRewards(Player p) {
-        String game = plugin.servers().game();
+    private void claimGameRewards(Player p, String game) {
         if (!p.isOnline() || game == null || game.isBlank()) return;
         java.util.UUID id = p.getUniqueId();
         plugin.database().submit(con -> {

@@ -45,6 +45,12 @@ public final class LeaderboardManager implements Listener {
         return b == null ? null : new Board(original, b.title(), b.sql(), b.gameParam(), b.unit());
     }
 
+    /** Ewige Bestenliste des Turnier-Systems */
+    private Board turnierBoard(String key, String column, String title) {
+        String table = plugin.turnier() == null ? "turnier_alltime" : plugin.turnier().table("turnier_alltime");
+        return new Board(key, "<gold>" + title, "select name, " + column + " as v from " + table + " order by " + column + " desc limit ?", null, "number");
+    }
+
     private Board resolve(String key) {
         // Kompatibilität zu 2.4: mw_wins → missilewars_wins
         if (key.startsWith("mw_")) key = "missilewars_" + key.substring(3);
@@ -56,6 +62,8 @@ public final class LeaderboardManager implements Listener {
             case "cookies" -> new Board(key, "<#c79081>ᴄᴏᴏᴋɪᴇ ᴄʟɪᴄᴋᴇʀ", "select name, cookies as v from ls_players order by cookies desc limit ?", null, "cookies");
             case "friends" -> new Board(key, "<dark_aqua>ꜰʀᴇᴜɴᴅᴇ", "select p.name, count(*) as v from ls_friends f join ls_players p on p.uuid = f.uuid "
                     + "group by p.uuid, p.name order by v desc limit ?", null, "number");
+            case "turnier_wins" -> turnierBoard(key, "wins", "ᴛᴜʀɴɪᴇʀꜱɪᴇɢᴇ");
+            case "turnier_points" -> turnierBoard(key, "points", "ᴛᴜʀɴɪᴇʀᴘᴜɴᴋᴛᴇ");
             default -> {
                 java.util.regex.Matcher m = GAME_KEY.matcher(key);
                 if (!m.matches()) yield null;
@@ -103,6 +111,7 @@ public final class LeaderboardManager implements Listener {
         for (String k : new ArrayList<>(c().locations().leaderboards.keySet())) {
             Board type = board(k);
             if (type == null) continue;
+            if (k.startsWith("turnier_") && (plugin.turnier() == null || !plugin.turnier().available())) continue; // Tabellen fehlen noch
             plugin.database().submit(con -> {
                 List<String[]> rows = new ArrayList<>();
                 try (PreparedStatement ps = con.prepareStatement(type.sql())) {
