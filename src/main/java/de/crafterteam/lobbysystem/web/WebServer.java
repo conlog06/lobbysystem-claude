@@ -187,6 +187,7 @@ public final class WebServer {
             case "duels" -> "Duelle";
             case "duels_tournament" -> "Duell-Turniere";
             case "missilewars" -> "MissileWars";
+            case "blockparty" -> "BlockParty";
             case "hideandseek" -> "HideAndSeek";
             case "worldevolution" -> "WorldEvolution";
             case "marioparty" -> "Minecraft Party";

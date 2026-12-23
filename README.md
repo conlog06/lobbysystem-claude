@@ -22,10 +22,12 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 ## Neu in 2.36 – ein Pack für alle Spielmodi
 Das Netzwerk-Pack enthält jetzt auch **Cookies**, **HideAndSeek** und **Zombies** (dazu die aktuellen Dateien von Minecraft Party).
 Quellen: `tools/<modus>-pack/`, zusammengeführt mit `python3 tools/generate_pack.py`. BlockParty, MissileWars und Turnier haben kein eigenes Pack.
+Neue Icons: `mode_bedwars`, `mode_skywars`, `mode_buildbattle`, `mode_meetup`, `mode_blockparty`, `tn_open`, `tn_podium`, `tn_bracket`, `tn_gold/silver/bronze`
+(Turnier-Menü der Lobby und Turnier-Plugin ab 1.4). BlockParty steht jetzt im Navigator.
 - Auf jedem Server dieselbe URL + SHA-1 eintragen, dann wird überall dasselbe Pack benutzt:
   - URL: `https://github.com/conlog06/lobbysystem-claude/releases/download/latest/LobbyPack-2.36.0.zip`
-  - SHA-1: `947f3c801cf21fb94ec4fe210de2af519e273e46`
-  - LobbySystem: `resourcePack.url` / `sha1` · Cookies, HideAndSeek, Minecraft Party, Monopoly: `resource-pack.url` / `sha1` · Zombies: `resourcepack.url` / `sha1`
+  - SHA-1: `fe9d89db3139853cb4b510edba2335df5eba4835`
+  - LobbySystem: `resourcepack.enabled`, `url`, `sha1` · Cookies, HideAndSeek, Minecraft Party, Monopoly: `resource-pack.url` / `sha1` · Zombies: `resourcepack.url` / `sha1`
 - **Achtung:** Cookies ersetzt die Vanilla-Texturen von brauner glasierter Keramik (Keksblock) und Keks – das gilt jetzt im ganzen Netzwerk.
 
 ## Neu in 2.35 – Turnier-System

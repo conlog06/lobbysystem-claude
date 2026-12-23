@@ -202,6 +202,7 @@ public final class ProfileMenu extends Menu {
             case "worldevolution" -> "<green>World Evolution";
             case "duels" -> "<red>Duelle";
             case "monopoly" -> "<gold>Monopoly";
+            case "blockparty" -> "<light_purple>BlockParty";
             case "marioparty" -> "<gradient:#ff6a88:#ffd86f>Minecraft Party</gradient>";
             case "duels_tournament" -> "<gold>Duell-Turniere";
             case "spleef" -> "<aqua>Spleef";
@@ -228,6 +229,7 @@ public final class ProfileMenu extends Menu {
             case "cookies" -> Material.COOKIE;
             case "duels" -> Material.DIAMOND_SWORD;
             case "monopoly" -> Material.GOLD_INGOT;
+            case "blockparty" -> Material.JUKEBOX;
             case "marioparty" -> Material.CAKE;
             case "duels_tournament" -> Material.GOLDEN_HELMET;
             case "spleef" -> Material.DIAMOND_SHOVEL;

@@ -400,7 +400,87 @@ def turnier_icon():
         "......YooY......", "....bbbbbbbb....", "....bBBBBBBb....", "................"],
         {'Y': (200, 130, 0, 255), 'o': (255, 205, 50, 255), 'W': (255, 255, 235, 255), 'b': (40, 60, 130, 255), 'B': (80, 120, 220, 255)})
 
+_PAL = {'k': (25, 25, 35, 255), 'w': (245, 245, 250, 255), 'g': (150, 155, 170, 255), 'r': (215, 45, 45, 255), 'R': (140, 20, 25, 255),
+        'b': (65, 120, 230, 255), 'B': (35, 65, 150, 255), 'c': (90, 215, 245, 255), 'l': (110, 220, 80, 255), 'L': (45, 140, 45, 255),
+        'y': (255, 210, 60, 255), 'Y': (205, 140, 10, 255), 'p': (240, 90, 190, 255), 'v': (150, 80, 220, 255), 'o': (190, 120, 65, 255),
+        'O': (120, 70, 35, 255), 's': (205, 215, 230, 255)}
+
+def bedwars_icon():
+    return _pixel_art([
+        "................", "................", "................", "................",
+        ".OO.............", ".OOwwww.........", ".OOwwwwrrrrrrr..", ".OOwwwwrrrrrrrr.",
+        ".OOrrrrrrrrrrrr.", ".OORRRRRRRRRRRR.", ".OOooooooooooOO.", ".OO..........OO.",
+        ".OO..........OO.", "................", "................", "................"], _PAL)
+
+def skywars_icon():
+    # schwebende Insel mit Baum
+    return _pixel_art([
+        "................", ".........LL.....", "........LllL....", ".......LllllL...",
+        "........LllL....", ".ww......OO.....", "wwww.....OO.....", "..llllllllllll..",
+        "..LlLllLllLlLl..", "...oooooooooo...", "....ooOoooOo....", ".....oooOoo.....",
+        "......oOoo......", ".......oo...www.", "............wwww", "................"], _PAL)
+
+def buildbattle_icon():
+    # Pinsel über drei farbigen Blöcken
+    return _pixel_art([
+        "................", "...........OO...", "..........OOo...", ".........OOo....",
+        "........ssO.....", ".......sss......", "......yyss......", ".....yyyy.......",
+        ".....yyy........", "................", ".rrrr.bbbb.llll.", ".rrrr.bbbb.llll.",
+        ".rrrR.bbbB.lllL.", ".RRRR.BBBB.LLLL.", "................", "................"], _PAL)
+
+def meetup_icon():
+    # gekreuzte Schwerter
+    return _pixel_art([
+        "................", ".ss..........ss.", ".sws........sws.", "..sws......sws..",
+        "...sws....sws...", "....sws..sws....", ".....swssws.....", "......swws......",
+        "......swws......", ".....swssws.....", ".OO.sws..sws.OO.", "..OOws....swOO..",
+        "...OO......OO...", "..OOOO....OOOO..", ".OO..OO..OO..OO.", "................"], _PAL)
+
+def blockparty_icon():
+    # bunte Tanzfläche mit Note
+    return _pixel_art([
+        "................", ".......wwwwww...", ".......wwwwww...", ".......w....w...",
+        ".......w....w...", ".......w....w...", ".....www..www...", "....wwww.wwww...",
+        ".....ww...ww....", "................", ".rrryyylllbbb...", ".rrryyylllbbb...",
+        ".pppcccvvvyyy...", ".pppcccvvvyyy...", "................", "................"], _PAL)
+
+def tn_open_icon():
+    # Klemmbrett mit Haken
+    return _pixel_art([
+        "................", ".....gggg.......", "..OOOggggOOO....", "..OwwggggwwO....",
+        "..OwwwwwwwwO....", "..OwkkkkkkwO....", "..OwwwwwwwwO....", "..OwkkkkwwwO....",
+        "..OwwwwwwwwO.ll.", "..OwkkkwwwwOlll.", "..Owwwwwwwlllll.", "..OwwwllwlllO...",
+        "..OwwwlllllwO...", "..OOOOOlllOO....", ".......ll.......", "................"], _PAL)
+
+def _medal(body, edge):
+    pal = dict(_PAL); pal['m'] = body; pal['M'] = edge
+    return _pixel_art([
+        "................", "...bbb....rrr...", "...Bbbb..rrrR...", "....Bbb..rrR....",
+        "....BbbbrrrR....", ".....BbbrrR.....", "......MMMM......", "....MMmmmmMM....",
+        "....MmmwwmmM....", "...MmmwwwwmmM...", "...MmmwwwwmmM...", "....MmmwwmmM....",
+        "....MMmmmmMM....", "......MMMM......", "................", "................"], pal)
+
+def tn_podium_icon():
+    return _pixel_art([
+        "................", ".......yy.......", ".....yyyyyy.....", "......yyyy......",
+        "......y..y......", "................", ".....yyyyyy.....", ".....yYkkYy.....",
+        ".....yyykyy.....", ".sssssyykyyy....", ".sskksyykyyoooo.", ".ssskskykyyoooo.".replace("kskyk", "ksyyk"),
+        ".sskssyyyyyoooo.", ".sskkkyyyyyoooo.", ".sssssyyyyyoooo.", "................"], _PAL)
+
+def tn_bracket_icon():
+    return _pixel_art([
+        "................", ".ccccc..........", ".cccccgg........", "........g.......",
+        "........ggg.....", "........g..g....", ".cccccgg...g....", ".ccccc.....gyyy.",
+        "...........gyyy.", ".rrrrr.....g....", ".rrrrrgg...g....", "........g..g....",
+        "........ggg.....", "........g.......", ".rrrrrgg........", ".rrrrr.........."], _PAL)
+
 ITEMS = [
+    # Turnier-System & weitere Modi (genutzt von LobbySystem und Turnier-Plugin)
+    ("mode_bedwars", bedwars_icon()), ("mode_skywars", skywars_icon()), ("mode_buildbattle", buildbattle_icon()),
+    ("mode_meetup", meetup_icon()), ("mode_blockparty", blockparty_icon()),
+    ("tn_open", tn_open_icon()), ("tn_podium", tn_podium_icon()), ("tn_bracket", tn_bracket_icon()),
+    ("tn_gold", _medal((255, 205, 60, 255), (190, 125, 10, 255))), ("tn_silver", _medal((205, 215, 230, 255), (125, 135, 155, 255))),
+    ("tn_bronze", _medal((215, 140, 80, 255), (135, 75, 30, 255))),
     # Spielmodi
     ("mode_missilewars", rocket()), ("mode_hideandseek", magnifier()), ("mode_zombies", zombie()),
     ("mode_worldevolution", globe()), ("mode_lobby", house()), ("mode_cookies", outline(cookie_icon())),

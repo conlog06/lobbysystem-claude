@@ -93,7 +93,7 @@ public final class TurnierMenu extends Menu {
         for (TurnierService.AllTime a : records.top())
             top.add("<gold>" + place++ + ".</gold> <white>" + Text.escape(a.name()) + " <dark_gray>·</dark_gray> <gray>" + a.wins() + (a.wins() == 1 ? " Sieg" : " Siege"));
         if (top.isEmpty()) top.add("<dark_gray>↪</dark_gray> <gray>Noch keine Einträge");
-        set(33, new ItemBuilder(Material.GOLD_BLOCK).name("<gold>Ewige Bestenliste").lore(top).build());
+        set(33, new ItemBuilder(Material.GOLD_BLOCK).name("<gold>Ewige Bestenliste").lore(top).icon(player, "tn_podium").build());
         border(Material.BLACK_STAINED_GLASS_PANE);
     }
 
@@ -129,7 +129,8 @@ public final class TurnierMenu extends Menu {
             }
         }
         Material mat = t.open() ? (t.full() && !mine ? Material.RED_CONCRETE : Material.LIME_CONCRETE) : t.running() ? Material.ORANGE_CONCRETE : Material.GRAY_CONCRETE;
-        set(slot, new ItemBuilder(mat).name("<dark_gray>»</dark_gray> <gold><b>" + Text.escape(t.name) + "</b>").lore(lore).glow(mine).hideFlags().build(), e -> {
+        set(slot, new ItemBuilder(mat).name("<dark_gray>»</dark_gray> <gold><b>" + Text.escape(t.name) + "</b>").lore(lore).glow(mine).hideFlags()
+                .icon(player, t.open() ? (t.full() && !mine ? "" : "tn_open") : t.running() ? "mode_turnier" : "tn_gold").build(), e -> {
             if (t.finished()) {
                 deny();
                 return;

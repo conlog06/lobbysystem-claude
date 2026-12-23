@@ -93,6 +93,30 @@ public final class ConfigManager {
             config.migrations.add("turnier_2_35");
             changed = true;
         }
+        if (!config.migrations.contains("navigator_2_36")) {
+            // BlockParty ergänzen: Standard-Reihe 29/31/33 auf 28/30/32 rücken, damit 34 passt – sonst irgendein freier Platz
+            List<String> nav = config.navigatorItems;
+            java.util.function.IntPredicate free = s -> s < config.navigatorRows * 9 && nav.stream().noneMatch(l -> l.startsWith(s + ";"));
+            if (nav.stream().noneMatch(l -> l.toLowerCase(java.util.Locale.ROOT).contains("blockparty"))) {
+                String[][] row = {{"29;", "cookies"}, {"31;", "monopoly"}, {"33;", "marioparty"}};
+                boolean standard = free.test(28) && free.test(30) && free.test(32) && free.test(34);
+                for (String[] r : row) standard &= nav.stream().anyMatch(l -> l.startsWith(r[0]) && l.toLowerCase(java.util.Locale.ROOT).contains(r[1]));
+                if (standard) {
+                    for (int i = 0; i < nav.size(); i++)
+                        for (String[] r : row)
+                            if (nav.get(i).startsWith(r[0])) {
+                                nav.set(i, (Integer.parseInt(r[0].substring(0, 2)) - 1) + nav.get(i).substring(2));
+                                break;
+                            }
+                    nav.add(PluginConfig.blockPartyNavEntry(34));
+                } else {
+                    for (int s : new int[]{34, 11, 15, 37, 43, 10, 12, 14, 16}) if (free.test(s)) { nav.add(PluginConfig.blockPartyNavEntry(s)); break; }
+                }
+            }
+            config.integrations.games.putIfAbsent("blockparty", "<light_purple>BlockParty");
+            config.migrations.add("navigator_2_36");
+            changed = true;
+        }
         if (!config.migrations.contains("navigator_missilewars")) {
             boolean has = config.navigatorItems.stream().anyMatch(l -> l.toLowerCase().contains("missilewars"));
             if (!has) {

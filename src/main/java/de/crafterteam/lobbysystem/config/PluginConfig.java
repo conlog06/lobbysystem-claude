@@ -760,6 +760,7 @@ public class PluginConfig {
             m.put("zombies", "<dark_green>Zombies");
             m.put("cookies", "<gold>Cookies");
             m.put("worldevolution", "<green>World Evolution");
+            m.put("blockparty", "<light_purple>BlockParty");
             m.put("bedwars", "<red>BedWars");
             m.put("skywars", "<aqua>SkyWars");
             return m;
@@ -1487,9 +1488,10 @@ public class PluginConfig {
                 modeEntry(25, "GRASS_BLOCK", "mode_worldevolution", "WorldEvolution", "<green><b>ᴡᴏʀʟᴅ ᴇᴠᴏʟᴜᴛɪᴏɴ</b>", "Skyblock oder Citybuild – du entscheidest")
                         .replace(";connect-best:WorldEvolution;", ";" + WORLDEVOLUTION_TARGET + ";")
                         .replace("Klicke zum Spielen", "Klicke für Skyblock/Citybuild"),
-                cookiesNavEntry(29),
-                monopolyNavEntry(31),
-                partyNavEntry(33),
+                cookiesNavEntry(28),
+                monopolyNavEntry(30),
+                partyNavEntry(32),
+                blockPartyNavEntry(34),
                 turnierNavEntry(13),
                 DUELS_NAV,
                 "40;CHEST@mode_lobby;spawn;<dark_gray>»</dark_gray> <yellow><b>ꜱᴘᴀᴡɴ</b>;<dark_gray>»</dark_gray> <gray>Zurück zum Spawn",
@@ -1502,6 +1504,11 @@ public class PluginConfig {
         return modeEntry(slot, "GOLD_INGOT", "mode_monopoly", "Monopoly", "<gold><b>ᴍᴏɴᴏᴘᴏʟʏ</b>", "Kaufen, bauen, abkassieren – 2 bis 6 Spieler")
                 .replace(";connect-best:Monopoly;", ";lobbies:monopoly:Monopoly:<gold>Monopoly – Brett wählen;")
                 .replace("Klicke zum Spielen", "Klicke für die Brett-Auswahl");
+    }
+
+    public static String blockPartyNavEntry(int slot) {
+        return modeEntry(slot, "JUKEBOX", "mode_blockparty", "BlockParty", "<gradient:#ff6ec4:#7873f5><b>ʙʟᴏᴄᴋ ᴘᴀʀᴛʏ</b></gradient>",
+                "Musik stoppt – ab auf die richtige Farbe!");
     }
 
     /** Turnier-System (conlog06/turnier-ct): Übersicht mit Anmeldung, Status live */
