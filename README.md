@@ -19,6 +19,15 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.36 – ein Pack für alle Spielmodi
+Das Netzwerk-Pack enthält jetzt auch **Cookies**, **HideAndSeek** und **Zombies** (dazu die aktuellen Dateien von Minecraft Party).
+Quellen: `tools/<modus>-pack/`, zusammengeführt mit `python3 tools/generate_pack.py`. BlockParty, MissileWars und Turnier haben kein eigenes Pack.
+- Auf jedem Server dieselbe URL + SHA-1 eintragen, dann wird überall dasselbe Pack benutzt:
+  - URL: `https://github.com/conlog06/lobbysystem-claude/releases/download/latest/LobbyPack-2.36.0.zip`
+  - SHA-1: `947f3c801cf21fb94ec4fe210de2af519e273e46`
+  - LobbySystem: `resourcePack.url` / `sha1` · Cookies, HideAndSeek, Minecraft Party, Monopoly: `resource-pack.url` / `sha1` · Zombies: `resourcepack.url` / `sha1`
+- **Achtung:** Cookies ersetzt die Vanilla-Texturen von brauner glasierter Keramik (Keksblock) und Keks – das gilt jetzt im ganzen Netzwerk.
+
 ## Neu in 2.35 – Turnier-System
 Anbindung an das [Turnier-System](https://github.com/conlog06/turnier-ct) über die gemeinsame MySQL-Datenbank (`turnier` in der config.json).
 Das Turnier-Plugin muss **nicht** auf der Lobby liegen; liegt es dort (`role: game`), behält es seinen Befehl `/turnier`.

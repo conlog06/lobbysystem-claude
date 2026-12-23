@@ -655,7 +655,7 @@ def main():
     #  <1.20.2 liest pack_format | 1.20.2–1.21.8 liest supported_formats | ab 1.21.9/26.x min_format/max_format
     mcmeta = {
         "pack": {
-            "description": "§bCrafterTeam §7– Icons, Ränge, Menüs, WorldEvolution, Minecraft Party & Monopoly",
+            "description": "§bCrafterTeam §7– Icons, Ränge, Menüs, alle Spielmodi",
             "pack_format": 15,
             "supported_formats": {"min_inclusive": 15, "max_inclusive": 9999},
             "min_format": 15,
@@ -693,8 +693,11 @@ def main():
     #   tools/worldevolution-pack/  – WorldEvolution (Items, GUI-Font, Glyphen)
     #   tools/marioparty-pack/      – Minecraft Party (GUI-Hintergründe, Icons, Hüte, Sounds)
     #   tools/monopoly-pack/        – Monopoly (3D-Würfel mit Augen)
+    #   tools/cookies-pack/         – Cookies (Icons, Sounds, Keksblock = braune glasierte Keramik!)
+    #   tools/hideandseek-pack/     – HideAndSeek (Icons, Waffenskins, Taunts)
+    #   tools/zombies-pack/         – Zombies (Waffen, Mob-Skins, Ansagen)
     # Gleiche Dateien werden zusammengeführt: Font-Provider, Item-Definitionen (custom_model_data), sounds.json, Atlanten.
-    for extra_name in ("worldevolution-pack", "marioparty-pack", "monopoly-pack"):
+    for extra_name in ("worldevolution-pack", "marioparty-pack", "monopoly-pack", "cookies-pack", "hideandseek-pack", "zombies-pack"):
         extra = os.path.join(ROOT, "tools", extra_name)
         if not os.path.isdir(extra):
             continue

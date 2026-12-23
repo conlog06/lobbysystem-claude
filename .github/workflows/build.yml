@@ -39,6 +39,13 @@ jobs:
           name: LobbySystem
           path: target/LobbySystem-*.jar
 
+      - name: Netzwerk-Pack mit Version ablegen (feste URL für alle Server)
+        run: |
+          jar=$(ls target/LobbySystem-*.jar | grep -v original | head -1)
+          version=$(basename "$jar" .jar); version=${version#LobbySystem-}
+          cp src/main/resources/pack/LobbyPack.zip "target/LobbyPack-$version.zip"
+          echo "SHA-1: $(sha1sum "target/LobbyPack-$version.zip" | cut -d' ' -f1)"
+
       - name: Release "latest" aktualisieren
         uses: softprops/action-gh-release@v2
         with:
@@ -47,6 +54,8 @@ jobs:
           body: |
             Automatischer Build von `${{ github.sha }}` – Paper 1.21.10 bis 26.3, Java 21+.
             Die JAR in den `plugins`-Ordner deiner Lobby legen, Server starten, Lizenz & MySQL in `plugins/LobbySystem/config.json` eintragen.
-          files: target/LobbySystem-*.jar
+          files: |
+            target/LobbySystem-*.jar
+            target/LobbyPack-*.zip
           make_latest: true
           prerelease: false

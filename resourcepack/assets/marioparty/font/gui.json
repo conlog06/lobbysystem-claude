@@ -132,6 +132,15 @@
       "chars": [
         "\ue00d"
       ]
+    },
+    {
+      "type": "bitmap",
+      "file": "marioparty:gui/mgvote.png",
+      "ascent": 13,
+      "height": 132,
+      "chars": [
+        "\ue00e"
+      ]
     }
   ]
 }

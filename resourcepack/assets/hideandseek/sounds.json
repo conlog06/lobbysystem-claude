@@ -1,0 +1,56 @@
+{
+  "taunt.honk": {
+    "sounds": [
+      "hideandseek:taunt_honk"
+    ],
+    "subtitle": "Hupe"
+  },
+  "taunt.boing": {
+    "sounds": [
+      "hideandseek:taunt_boing"
+    ],
+    "subtitle": "Boing"
+  },
+  "taunt.quack": {
+    "sounds": [
+      "hideandseek:taunt_quack"
+    ],
+    "subtitle": "Quietscheente"
+  },
+  "taunt.cuckoo": {
+    "sounds": [
+      "hideandseek:taunt_cuckoo"
+    ],
+    "subtitle": "Kuckuck"
+  },
+  "taunt.whistle": {
+    "sounds": [
+      "hideandseek:taunt_whistle"
+    ],
+    "subtitle": "Pfiff"
+  },
+  "game.found": {
+    "sounds": [
+      "hideandseek:game_found"
+    ],
+    "subtitle": "Hider gefunden"
+  },
+  "game.solid": {
+    "sounds": [
+      "hideandseek:game_solid"
+    ],
+    "subtitle": "Eingerastet"
+  },
+  "game.start": {
+    "sounds": [
+      "hideandseek:game_start"
+    ],
+    "subtitle": "Suche beginnt"
+  },
+  "game.win": {
+    "sounds": [
+      "hideandseek:game_win"
+    ],
+    "subtitle": "Sieg"
+  }
+}
