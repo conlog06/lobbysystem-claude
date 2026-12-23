@@ -20,6 +20,7 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
 ## Neu in 2.34
+- **WorldEvolution 2.17 (2.34.2):** neue englische Texte im Netzwerk-Pack – bei externer Pack-URL neu hochladen und SHA-1 anpassen.
 - **Netzwerk-Pack mit Minecraft Party:** Das Ressourcenpaket enthält jetzt auch alles aus [MarioParty](https://github.com/conlog06/marioparty-ct)
   (GUI-Hintergründe, Icons, 3D-Hüte, Sounds). Ein Pack für Lobby, WorldEvolution und MarioParty – auf dem Party-Server
   dieselbe URL + SHA-1 eintragen (`resource-pack.url`/`sha1` in der MarioParty-Config), dann wird nichts doppelt geladen.
