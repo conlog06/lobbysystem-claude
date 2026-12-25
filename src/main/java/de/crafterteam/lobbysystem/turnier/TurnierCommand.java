@@ -86,12 +86,17 @@ public final class TurnierCommand extends Command {
     @Override
     public @NotNull List<String> tabComplete(@NotNull CommandSender sender, @NotNull String alias, @NotNull String[] args) {
         List<String> out = new ArrayList<>();
-        if (args.length == 1) out.addAll(List.of("join", "leave", "team", "tipp", "server"));
-        else if (args.length == 2 && args[0].equalsIgnoreCase("join") && plugin.turnier() != null)
-            for (TurnierInfo t : plugin.turnier().all()) if (t.open()) out.add(t.name);
-        else if (args.length == 2 && args[0].equalsIgnoreCase("team")) out.addAll(List.of("create", "join", "leave"));
-        else if (args.length == 3 && args[0].equalsIgnoreCase("team") && args[1].equalsIgnoreCase("join") && plugin.turnier() != null)
-            for (TurnierInfo t : plugin.turnier().all()) if (t.open() && t.team) for (TurnierInfo.Entry e : t.entries) out.add(e.name());
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        java.util.Collection<TurnierInfo> all = plugin.turnier() == null ? List.of() : plugin.turnier().all();
+        if (args.length == 1) {
+            out.addAll(List.of("join", "leave", "team", "tipp", "server"));
+        } else if (args.length == 2 && sub.equals("join")) {
+            for (TurnierInfo t : all) if (t.open()) out.add(t.name);
+        } else if (args.length == 2 && sub.equals("team")) {
+            out.addAll(List.of("create", "join", "leave"));
+        } else if (args.length == 3 && sub.equals("team") && args[1].equalsIgnoreCase("join")) {
+            for (TurnierInfo t : all) if (t.open() && t.team) for (TurnierInfo.Entry e : t.entries) out.add(e.name());
+        }
         String start = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(x -> !x.toLowerCase(Locale.ROOT).startsWith(start));
         return out;
