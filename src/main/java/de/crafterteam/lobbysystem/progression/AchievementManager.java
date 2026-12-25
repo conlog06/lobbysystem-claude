@@ -71,7 +71,7 @@ public final class AchievementManager {
         }
     }
 
-    private static long value(Connection con, UUID id, PluginConfig.Achievement a, Map<String, Long> local) throws SQLException {
+    private static long value(Connection con, UUID id, PluginConfig.Achievement a, Map<String, Long> local, String turnierTable) throws SQLException {
         String type = a.type.toLowerCase(Locale.ROOT);
         switch (type) {
             case "game" -> {
@@ -84,6 +84,20 @@ public final class AchievementManager {
             }
             case "modes" -> {
                 return single(con, "select count(*) from ls_game_stats where uuid = ? and games > 0", id.toString());
+            }
+            case "modes_won" -> {
+                return single(con, "select count(*) from ls_game_stats where uuid = ? and wins > 0 and game not in ("
+                        + "'lobby', 'duels', 'duels_tournament', 'spleef', 'tntrun', 'sumo', 'snowball', 'tictactoe', 'connect4', 'turnier')", id.toString());
+            }
+            case "turnier_wins", "turnier_podiums", "turnier_games" -> {
+                String column = type.equals("turnier_wins") ? "wins" : type.equals("turnier_podiums") ? "podiums" : "tournaments";
+                return turnierTable == null ? 0 : single(con, "select coalesce(max(" + column + "), 0) from " + turnierTable + " where uuid = ?", id.toString());
+            }
+            case "tips" -> {
+                return single(con, "select count(*) from ls_turnier_tips where uuid = ? and correct = 1", id.toString());
+            }
+            case "referrals" -> {
+                return single(con, "select count(*) from ls_referrals where referrer = ? and done = 1", id.toString());
             }
             case "friends" -> {
                 return single(con, "select count(*) from ls_friends where uuid = ?", id.toString());
@@ -103,12 +117,13 @@ public final class AchievementManager {
         Map<String, Long> local = local(p);
         PlayerData d = plugin.data().get(p);
         List<PluginConfig.Achievement> list = new ArrayList<>(all());
+        String turnierTable = plugin.turnier() == null || !plugin.turnier().available() ? null : plugin.turnier().table("turnier_alltime");
         return plugin.database().submit(con -> {
             List<Progress> out = new ArrayList<>();
             for (PluginConfig.Achievement a : list) {
                 long v;
                 try {
-                    v = value(con, id, a, local);
+                    v = value(con, id, a, local, turnierTable);
                 } catch (SQLException e) {
                     v = 0; // Tabelle fehlt (z. B. ohne BungeeSystem keine ls_friends) → kein Fortschritt
                 }
@@ -137,6 +152,15 @@ public final class AchievementManager {
                 }
             }
         }));
+    }
+
+    /** Getragener Titel (MiniMessage) oder "" */
+    public String title(PlayerData d) {
+        String id = d.selected("TITLE");
+        if (id == null) return "";
+        for (PluginConfig.Achievement a : all())
+            if (a.id.equals(id) && a.title != null && !a.title.isBlank() && d.extra("ach." + a.id) > 0) return a.title;
+        return "";
     }
 
     public int unlockedCount(Player p) {

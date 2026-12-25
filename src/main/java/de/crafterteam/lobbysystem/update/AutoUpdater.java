@@ -138,7 +138,8 @@ public final class AutoUpdater {
                 if (!m.matches()) continue;
                 if (bestVer == null || compare(m.group(1), bestVer) > 0) {
                     bestVer = m.group(1);
-                    bestUrl = asset.get("browser_download_url").getAsString();
+                    // private Repos: Download nur über die API-Adresse mit Token
+                    bestUrl = asset.get(cfg().githubToken.isBlank() ? "browser_download_url" : "url").getAsString();
                 }
             }
         }
@@ -153,8 +154,7 @@ public final class AutoUpdater {
         Path dir = Bukkit.getUpdateFolderFile().toPath();
         Files.createDirectories(dir);
         Path tmp = dir.resolve(jar.getName() + ".part");
-        HttpResponse<Path> dl = http.send(HttpRequest.newBuilder(URI.create(bestUrl)).timeout(Duration.ofMinutes(3))
-                .header("User-Agent", "LobbySystem-Updater").build(), HttpResponse.BodyHandlers.ofFile(tmp));
+        HttpResponse<Path> dl = download(bestUrl, tmp);
         if (dl.statusCode() != 200 || Files.size(tmp) < 10_000) {
             Files.deleteIfExists(tmp);
             throw new IOException("Download fehlgeschlagen (" + dl.statusCode() + ")");
@@ -173,6 +173,21 @@ public final class AutoUpdater {
                     plugin.configs().send(p, "update_downloaded", "plugin", src.plugin, "old", current, "version", ver);
         });
         tell(reporter, "<green>" + src.plugin + " " + current + " → " + ver + " geladen <gray>(Neustart nötig)");
+    }
+
+    private HttpResponse<Path> download(String url, Path to) throws IOException, InterruptedException {
+        URI target = URI.create(url);
+        if (!cfg().githubToken.isBlank()) {
+            // GitHub leitet auf einen Speicher-Server um – der Token darf dort nicht mitgeschickt werden
+            HttpClient direct = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(10)).build();
+            HttpResponse<Path> first = direct.send(HttpRequest.newBuilder(target).timeout(Duration.ofMinutes(3)).header("Accept", "application/octet-stream")
+                    .header("User-Agent", "LobbySystem-Updater").header("Authorization", "Bearer " + cfg().githubToken).build(), HttpResponse.BodyHandlers.ofFile(to));
+            String next = first.headers().firstValue("Location").orElse(null);
+            if (first.statusCode() / 100 != 3 || next == null) return first;
+            target = target.resolve(next);
+        }
+        return http.send(HttpRequest.newBuilder(target).timeout(Duration.ofMinutes(3)).header("User-Agent", "LobbySystem-Updater").build(),
+                HttpResponse.BodyHandlers.ofFile(to));
     }
 
     private static boolean looksLikeJar(Path p) throws IOException {

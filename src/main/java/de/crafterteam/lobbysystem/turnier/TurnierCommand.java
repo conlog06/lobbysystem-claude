@@ -51,17 +51,47 @@ public final class TurnierCommand extends Command {
                 else s.leave(p, t);
             }
             case "server", "verbinden" -> s.connect(p, null);
+            case "team" -> team(p, s, args);
+            case "tipp", "tippen", "tip" -> {
+                TurnierInfo t = null;
+                for (TurnierInfo x : s.all()) if (x.tippable()) t = x;
+                if (t == null || !plugin.configs().cfg().turnier.tips) c.send(p, "turnier_tip_closed");
+                else TurnierTips.Menu.open(plugin, p, t);
+            }
             default -> c.send(p, "turnier_only_server", "input", args[0]);
         }
         return true;
     }
 
+    /** /turnier team [create <Name> | join <Name> | leave] */
+    private void team(Player p, TurnierService s, String[] args) {
+        TurnierInfo t = s.of(p);
+        if (t == null || !t.open()) {
+            t = null;
+            for (TurnierInfo x : s.all()) if (x.open() && x.team) t = x;
+        }
+        if (t == null || !t.team) {
+            plugin.configs().send(p, t == null ? "turnier_closed" : "turnier_no_teams");
+            return;
+        }
+        String name = args.length > 2 ? String.join(" ", Arrays.copyOfRange(args, 2, args.length)).trim() : "";
+        switch (args.length < 2 ? "" : args[1].toLowerCase(Locale.ROOT)) {
+            case "create", "erstellen" -> s.team(p, t, TurnierService.Request.TEAM_CREATE, name);
+            case "join", "beitreten" -> s.team(p, t, TurnierService.Request.TEAM_JOIN, name);
+            case "leave", "verlassen" -> s.team(p, t, TurnierService.Request.TEAM_LEAVE, null);
+            default -> new TurnierTeamMenu(plugin, p, t.id).open();
+        }
+    }
+
     @Override
     public @NotNull List<String> tabComplete(@NotNull CommandSender sender, @NotNull String alias, @NotNull String[] args) {
         List<String> out = new ArrayList<>();
-        if (args.length == 1) out.addAll(List.of("join", "leave", "server"));
+        if (args.length == 1) out.addAll(List.of("join", "leave", "team", "tipp", "server"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("join") && plugin.turnier() != null)
             for (TurnierInfo t : plugin.turnier().all()) if (t.open()) out.add(t.name);
+        else if (args.length == 2 && args[0].equalsIgnoreCase("team")) out.addAll(List.of("create", "join", "leave"));
+        else if (args.length == 3 && args[0].equalsIgnoreCase("team") && args[1].equalsIgnoreCase("join") && plugin.turnier() != null)
+            for (TurnierInfo t : plugin.turnier().all()) if (t.open() && t.team) for (TurnierInfo.Entry e : t.entries) out.add(e.name());
         String start = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(x -> !x.toLowerCase(Locale.ROOT).startsWith(start));
         return out;

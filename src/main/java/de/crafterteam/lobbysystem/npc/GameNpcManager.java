@@ -43,6 +43,7 @@ public final class GameNpcManager implements Listener {
     private final NamespacedKey key;
     private final Map<String, Mannequin> npcs = new HashMap<>();
     private final Map<String, TextDisplay> holos = new HashMap<>();
+    private final Map<String, String> skins = new HashMap<>();
 
     public GameNpcManager(LobbySystem plugin) {
         this.plugin = plugin;
@@ -55,7 +56,14 @@ public final class GameNpcManager implements Listener {
 
     public PluginConfig.GameNpc find(String id) {
         for (PluginConfig.GameNpc n : cfg().list) if (n.id.equalsIgnoreCase(id)) return n;
-        return null;
+        return plugin.turnier() == null ? null : plugin.turnier().podium().npc(id);
+    }
+
+    /** Spielmodi + Siegerpodest (podest1–3) */
+    private java.util.List<PluginConfig.GameNpc> all() {
+        java.util.List<PluginConfig.GameNpc> out = new java.util.ArrayList<>(cfg().list);
+        if (plugin.turnier() != null) for (int i = 1; i <= 3; i++) out.add(plugin.turnier().podium().npc("podest" + i));
+        return out;
     }
 
     public void set(PluginConfig.GameNpc npc, Location loc) {
@@ -94,6 +102,7 @@ public final class GameNpcManager implements Listener {
             e.getPersistentDataContainer().set(key, PersistentDataType.STRING, npc.id);
         });
         npcs.put(npc.id, m);
+        skins.put(npc.id, String.valueOf(npc.skin));
         TextDisplay t = w.spawn(loc.clone().add(0, 2.35, 0), TextDisplay.class, d -> {
             d.text(Text.parse(text(npc)));
             d.setBillboard(Display.Billboard.CENTER);
@@ -108,6 +117,7 @@ public final class GameNpcManager implements Listener {
     private String text(PluginConfig.GameNpc npc) {
         if ("turnier".equals(npc.id) && plugin.turnier() != null)
             return npc.name + "\n" + plugin.turnier().status() + "\n<yellow>» Klicke für die Übersicht «";
+        if (npc.id.startsWith("podest")) return npc.name + "\n" + npc.subtitle;
         if (npc.servers == null || npc.servers.isBlank()) {
             String sub = npc.subtitle == null ? "" : npc.subtitle;
             // Parkour: echte Belohnung anzeigen ("Belohnung: 500 Coins" statt nur "Coins")
@@ -138,10 +148,11 @@ public final class GameNpcManager implements Listener {
 
     /** Alle 2 Sekunden: Hologramme aktualisieren, fehlende NPCs spawnen. */
     public void update() {
-        for (PluginConfig.GameNpc npc : cfg().list) {
+        for (PluginConfig.GameNpc npc : all()) {
             if (!plugin.configs().locations().gameNpcs.containsKey(npc.id)) continue;
             Mannequin m = npcs.get(npc.id);
-            if (m == null || !m.isValid()) {
+            // neuer Turniersieger → Figur mit dem neuen Skin
+            if (m == null || !m.isValid() || !String.valueOf(npc.skin).equals(skins.get(npc.id))) {
                 despawn(npc.id);
                 spawn(npc);
                 continue;

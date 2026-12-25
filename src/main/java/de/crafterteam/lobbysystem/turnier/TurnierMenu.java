@@ -83,7 +83,7 @@ public final class TurnierMenu extends Menu {
         }
         set(29, new ItemBuilder(Material.PLAYER_HEAD).skull(player).name("<green>Deine Turnier-Bilanz").lore(lore).build());
         set(31, new ItemBuilder(Material.ENDER_PEARL).name("<dark_gray>»</dark_gray> <aqua>Zum Turnier-Server")
-                .lore("<dark_gray>↪</dark_gray> <gray>Teams gründen, zuschauen, mitspielen", "", "<dark_gray>»</dark_gray> <yellow>Klicke zum Verbinden").build(), e -> {
+                .lore("<dark_gray>↪</dark_gray> <gray>Zuschauen und mitspielen", "", "<dark_gray>»</dark_gray> <yellow>Klicke zum Verbinden").build(), e -> {
             click();
             player.closeInventory();
             service.connect(player, null);
@@ -95,6 +95,10 @@ public final class TurnierMenu extends Menu {
         if (top.isEmpty()) top.add("<dark_gray>↪</dark_gray> <gray>Noch keine Einträge");
         set(33, new ItemBuilder(Material.GOLD_BLOCK).name("<gold>Ewige Bestenliste").lore(top).icon(player, "tn_podium").build());
         border(Material.BLACK_STAINED_GLASS_PANE);
+    }
+
+    private boolean tip(TurnierInfo t) {
+        return plugin.configs().cfg().turnier.tips && t.tippable() && !t.member(player.getUniqueId().toString());
     }
 
     private void entry(int slot, TurnierInfo t) {
@@ -109,7 +113,7 @@ public final class TurnierMenu extends Menu {
             lore.add("<dark_gray>↪</dark_gray> " + (mine ? "<green>✔ Du bist dabei" : t.full() ? "<red>● Voll" : "<green>● Anmeldung offen"));
             lore.add("");
             if (mine) {
-                lore.add("<dark_gray>»</dark_gray> <yellow>Linksklick: zum Turnier-Server" + (t.team ? " <gray>(Team wählen)" : ""));
+                lore.add("<dark_gray>»</dark_gray> <yellow>Linksklick: " + (t.team ? "Team wählen" : "zum Turnier-Server"));
                 lore.add("<dark_gray>»</dark_gray> <red>Rechtsklick: abmelden");
             } else if (!t.full()) lore.add("<dark_gray>»</dark_gray> <yellow>Klicke zum Anmelden");
         } else {
@@ -125,7 +129,10 @@ public final class TurnierMenu extends Menu {
             }
             if (t.running()) {
                 lore.add("");
-                lore.add("<dark_gray>»</dark_gray> <yellow>" + (t.stillIn(uuid) ? "Klicke zum Weiterspielen" : "Klicke zum Zuschauen"));
+                if (tip(t)) {
+                    lore.add("<dark_gray>»</dark_gray> <yellow>Linksklick: auf den Sieger tippen");
+                    lore.add("<dark_gray>»</dark_gray> <yellow>Rechtsklick: zuschauen");
+                } else lore.add("<dark_gray>»</dark_gray> <yellow>" + (t.stillIn(uuid) ? "Klicke zum Weiterspielen" : "Klicke zum Zuschauen"));
             }
         }
         Material mat = t.open() ? (t.full() && !mine ? Material.RED_CONCRETE : Material.LIME_CONCRETE) : t.running() ? Material.ORANGE_CONCRETE : Material.GRAY_CONCRETE;
@@ -136,6 +143,14 @@ public final class TurnierMenu extends Menu {
                 return;
             }
             click();
+            if (t.running() && tip(t) && !e.getClick().isRightClick()) {
+                TurnierTips.Menu.open(plugin, player, t);
+                return;
+            }
+            if (t.open() && t.team && !(mine && e.getClick().isRightClick())) {
+                new TurnierTeamMenu(plugin, player, t.id).open();
+                return;
+            }
             player.closeInventory();
             if (t.running()) service.connect(player, t);
             else if (!mine) service.signup(player, t);

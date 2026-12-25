@@ -42,6 +42,12 @@ img{image-rendering:pixelated;background:var(--line);display:block}
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);margin:0;border:1px solid var(--line)}
 dl div{background:var(--panel);padding:12px 14px}
 dt{color:var(--mute);font-size:.88rem}dd{margin:0;font-size:1.2rem;font-weight:600;font-variant-numeric:tabular-nums}
+.tour{border-top:4px solid var(--line);padding:20px 0 28px}
+.tour:first-of-type{border-color:var(--accent)}
+.tour h3{margin:0 0 2px;font-size:1.25rem;overflow-wrap:anywhere}
+.tour h4{margin:22px 0 6px;font-size:1rem}
+.tour td{white-space:normal;overflow-wrap:anywhere}.tour td.n{white-space:nowrap}
+.win{font-weight:700}
 .msg{padding:28px 0;color:var(--mute)}
 @media(max-width:760px){
  main.wrap{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:16px}
@@ -70,6 +76,24 @@ function table(cols,rows){return el('div',{class:'scroll'},el('table',{},el('the
 async function get(p){const r=await fetch('api/'+p);if(r.status===404)return null;if(!r.ok)throw new Error(r.status);return r.json()}
 function show(...n){$('view').replaceChildren(...n)}
 function msg(t){show(el('p',{class:'msg'},t))}
+function tournament(t){
+  const live=t.state==='RUNNING',open=t.state==='REGISTRATION',unit=t.team?'Team':'Spieler';
+  const status=open?el('span',{class:'on'},'Anmeldung offen, '+t.players+' von '+t.capacity+' Plätzen belegt'):live?el('span',{class:'on'},'Läuft gerade'):el('span',{},t.winner?'Sieger: '+t.winner:'Beendet');
+  const box=el('section',{class:'tour'},el('h3',{},t.name),el('div',{},status),
+    el('div',{class:'mute'},t.format+', '+(t.team?'Teams zu '+t.team:'Einzel')+(t.modes.length?', '+t.modes.join(', '):'')),
+    open&&t.startAt?el('div',{class:'mute'},'Start: '+new Date(t.startAt).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})+' Uhr'):null);
+  if(t.entries.length){
+    const name=e=>e.members.length?el('span',{},e.name,el('span',{class:'mute'},' '+e.members.join(', '))):e.name;
+    box.append(el('h4',{},open?'Angemeldet':'Rangliste'),open?table([[unit]],t.entries.map(e=>[name(e)]))
+      :t.league?table([['Platz','p'],[unit],['Punkte','n'],['Siege','n'],['Kills','n']],t.entries.map((e,i)=>[i+1,name(e),nf.format(e.points),nf.format(e.wins),nf.format(e.kills)]))
+      :table([[live?'':'Platz','p'],[unit],['Status','n']],t.entries.map((e,i)=>[live?'':i+1,name(e),e.out?'ausgeschieden':live?'dabei':e.name===t.winner?'Sieger':''])));
+  }
+  if(t.duels.length){
+    const side=(n,m)=>el('span',{class:m.winner&&m.winner===n?'win':''},n||'offen');
+    box.append(el('h4',{},'Spielplan'),table([['Runde'],['Begegnung'],['Ergebnis','n']],t.duels.map(m=>[m.stage,el('span',{},side(m.a,m),' gegen ',side(m.b,m)),m.done?(m.draw?'Unentschieden':m.score==='0:0'?'beendet':m.score):m.score!=='0:0'?m.score:'offen'])));
+  }
+  return box;
+}
 async function route(){
   const my=++seq,h=location.hash.slice(1)||'top/level',i=h.indexOf('/'),kind=i<0?h:h.slice(0,i);let arg='';
   try{arg=i<0?'':decodeURIComponent(h.slice(i+1))}catch(e){}
@@ -91,6 +115,11 @@ async function route(){
       if(!c.rows.length)return msg('Es gibt noch keine Clans.');
       return show(el('h2',{},'Clans'),table([['Platz','p'],['Clan'],['Mitglieder','n'],['Spielzeit','n'],['XP','n']],c.rows.map((r,i)=>[i+1,r.name+' [#'+r.tag+']',r.members,dur(r.playtime),nf.format(r.xp)])));
     }
+    if(kind==='turniere'){
+      const d=await get('tournaments');if(my!==seq)return;
+      if(!d||!d.rows.length)return show(el('h2',{},'Turniere'),el('p',{class:'msg'},'Gerade gibt es keine Turniere. Neue Anmeldungen findest du in der Lobby mit /turnier.'));
+      return show(el('h2',{},'Turniere'),...d.rows.map(tournament));
+    }
     const t=await get('top?board='+encodeURIComponent(arg||'level'));if(my!==seq)return;
     if(!t)return msg('Diese Bestenliste gibt es nicht.');
     if(!t.rows.length)return show(el('h2',{},t.title),el('p',{class:'msg'},'Noch keine Einträge.'));
@@ -103,6 +132,7 @@ addEventListener('hashchange',route);
   try{
     const o=await get('overview');document.title=o.title+' Statistiken';$('title').textContent=o.title+' Statistiken';
     $('nums').textContent=nf.format(o.online)+' online, '+nf.format(o.players)+' Spieler, '+nf.format(o.clans)+' Clans';
+    if(o.tournaments)$('nav').append(el('a',{href:'#turniere'},'Turniere'));
     $('nav').append(...o.boards.map(b=>el('a',{href:'#top/'+b.id},b.title)),el('a',{href:'#clans'},'Clans'));
   }catch(e){}
   route();

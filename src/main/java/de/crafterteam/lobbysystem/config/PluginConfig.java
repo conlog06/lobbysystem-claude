@@ -103,6 +103,8 @@ public class PluginConfig {
     /** Lobby-Events mit Zeitplan (/event) */
     public Events events = new Events();
     public Turnier turnier = new Turnier();
+    public QuickPlay quickPlay = new QuickPlay();
+    public Referral referral = new Referral();
     /** Statistik-Webseite (Bestenlisten, Profile, Clans) */
     public Web web = new Web();
     public Achievements achievements = new Achievements();
@@ -339,7 +341,57 @@ public class PluginConfig {
         ));
     }
 
+    /** Neu in 2.37 (werden bestehenden Configs hinzugefügt) */
+    public static List<Achievement> achievements237() {
+        return List.of(
+                new Achievement("modes_won_5", "<gold>Meister aller Klassen", "Gewinne in 5 verschiedenen Modi", "DIAMOND_BLOCK", "modes_won", "", "", 5, "coins:7500,keys:epic:1", true).title("<gold>Alleskönner"),
+                new Achievement("explorer", "<aqua>Entdecker", "Spiele 8 verschiedene Modi", "SPYGLASS", "modes", "", "", 8, "coins:4000", false).title("<aqua>Entdecker"),
+                new Achievement("turnier_first", "<green>Turnierluft", "Spiele 3 Turniere", "GOLDEN_HELMET", "turnier_games", "", "", 3, "coins:2000", false),
+                new Achievement("turnier_podium", "<yellow>Aufs Podest", "Lande 3-mal unter den Top 3 eines Turniers", "GOLD_INGOT", "turnier_podiums", "", "", 3, "coins:4000,keys:normal:2", false),
+                new Achievement("turnier_win", "<gold>Turniersieger", "Gewinne ein Turnier", "GOLD_BLOCK", "turnier_wins", "", "", 1, "coins:5000,keys:epic:1", true).title("<gold>Champion"),
+                new Achievement("turnier_win_5", "<light_purple>Seriensieger", "Gewinne 5 Turniere", "NETHER_STAR", "turnier_wins", "", "", 5, "coins:25000,keys:legendary:1", true).title("<gradient:#f7971e:#ffd200>Seriensieger</gradient>"),
+                new Achievement("tips_3", "<light_purple>Orakel", "Tippe 3-mal den richtigen Turniersieger", "ENDER_EYE", "tips", "", "", 3, "coins:1500", false).title("<light_purple>Orakel"),
+                new Achievement("recruit_1", "<green>Mitgebracht", "Wirb einen Freund", "POPPY", "referrals", "", "", 1, "coins:1000", false),
+                new Achievement("recruit_5", "<gold>Botschafter", "Wirb 5 Freunde", "BELL", "referrals", "", "", 5, "coins:10000,keys:legendary:1", true).title("<green>Botschafter"));
+    }
+
+    /** Titel für schon vorhandene Erfolge */
+    public static final Map<String, String> ACHIEVEMENT_TITLES = Map.of("wins_500", "<light_purple>Legende", "kills_1000", "<dark_red>Unaufhaltsam",
+            "playtime_100", "<gold>Veteran", "mw_master", "<#C471ED>Meister", "parkour_10", "<aqua>Kletteraffe");
+
+    /** Schnell spielen (/schnell, Navigator) */
+    public static class QuickPlay {
+        public boolean enabled = true;
+        /** Server-Namen(spräfixe), aus denen gewählt wird */
+        public List<String> servers = new ArrayList<>(List.of("MissileWars", "Cookies", "HideAndSeek", "Zombies", "BlockParty", "MarioParty", "Monopoly"));
+    }
+
+    public static String quickNavEntry(int slot) {
+        return slot + ";FIREWORK_ROCKET;quick:;<dark_gray>»</dark_gray> <gradient:#43e97b:#38f9d7><b>ꜱᴄʜɴᴇʟʟ ꜱᴘɪᴇʟᴇɴ</b></gradient>;"
+                + "<dark_gray>»</dark_gray> <gray>Bringt dich dorthin, wo gerade am meisten los ist\n\n<dark_gray>»</dark_gray> <yellow>Klicke zum Losspielen";
+    }
+
+    /** Freunde werben (/werben) */
+    public static class Referral {
+        public boolean enabled = true;
+        /** Nur wer weniger Stunden gespielt hat, kann noch einen Werber angeben */
+        public int newPlayerHours = 3;
+        /** Spielzeit in Stunden, ab der beide ihre Belohnung bekommen */
+        public int hours = 5;
+        public int maxPerPlayer = 25;
+        public String rewardNew = "coins:1500,keys:normal:1";
+        public String rewardReferrer = "coins:2500,keys:normal:2";
+    }
+
     public static class Achievement {
+        /** Titel, den man nach dem Freischalten im Chat tragen kann (leer = keiner) */
+        public String title;
+
+        public Achievement title(String t) {
+            title = t;
+            return this;
+        }
+
         public String id, name, description, icon, type, game, stat, rewards;
         public long goal;
         /** seltene Erfolge werden im Chat angesagt */
@@ -634,8 +686,10 @@ public class PluginConfig {
         public boolean required = false;
         public String prompt = "<gradient:#00d2ff:#3a7bd5>Lobby-Ressourcenpaket</gradient>\n<gray>Für Icons & Sounds – bitte annehmen!";
         public String kickMessage = "<red>Bitte nimm das Ressourcenpaket an, um die Lobby zu betreten.";
-        /** Eigenes Pack: externe URL. Leer = das mitgelieferte Pack wird vom Plugin selbst gehostet */
+        /** Eigenes Pack: externe URL. Leer = Standard-Pack automatisch von GitHub (mit selfHost.publicHost: vom Plugin selbst gehostet) */
         public String url = "";
+        /** Spielserver: Pack der Lobby automatisch an Cookies, HideAndSeek, Zombies, MarioParty und Monopoly weitergeben */
+        public boolean syncModes = true;
         /** SHA-1 der externen URL (leer = wird automatisch berechnet) */
         public String sha1 = "";
         public SelfHost selfHost = new SelfHost();
@@ -1493,6 +1547,7 @@ public class PluginConfig {
                 partyNavEntry(32),
                 blockPartyNavEntry(34),
                 turnierNavEntry(13),
+                quickNavEntry(4),
                 DUELS_NAV,
                 "40;CHEST@mode_lobby;spawn;<dark_gray>»</dark_gray> <yellow><b>ꜱᴘᴀᴡɴ</b>;<dark_gray>»</dark_gray> <gray>Zurück zum Spawn",
                 MINIGAMES_NAV
@@ -1543,6 +1598,9 @@ public class PluginConfig {
         public int autoConnectSeconds = 8;
         /** Geplantes Duell-Turnier der Lobby fällt aus, wenn ein großes Turnier läuft oder in der nächsten Stunde startet */
         public boolean pauseDuelTournament = true;
+        /** Tippspiel: Zuschauer tippen kostenlos auf den Sieger */
+        public boolean tips = true;
+        public String tipReward = "xp:300,keys:normal:1";
     }
 
     public static String partyNavEntry(int slot) {
@@ -1870,6 +1928,42 @@ public class PluginConfig {
         m.put("turnier_not_member", "<red>Du bist bei keinem Turnier angemeldet.");
         m.put("turnier_no_leave", "<red>Das Turnier läuft schon. Wende dich an die Turnierleitung.");
         m.put("turnier_wait", "<gray>Einen Moment – deine letzte Anfrage läuft noch.");
+        m.put("turnier_joined_pickteam", "<green>Du bist für <white>{name}</white> angemeldet! <gray>Such dir ein Team, sonst wirst du zugeteilt. <click:run_command:'/turnier team'><green><b>[Teams]</b></green></click>");
+        m.put("turnier_no_teams", "<red>Dieses Turnier wird einzeln gespielt.");
+        m.put("turnier_team_none", "<red>Du bist in keinem Team.");
+        m.put("turnier_team_already", "<red>Du bist schon in einem Team. <gray>Verlasse es zuerst mit <white>/turnier team leave</white>.");
+        m.put("turnier_team_name", "<red>Der Teamname braucht 2–24 Zeichen (Buchstaben, Zahlen, Leerzeichen).");
+        m.put("turnier_team_taken", "<red>Das Team <white>{name}</white> gibt es schon.");
+        m.put("turnier_team_max", "<red>Es gibt schon die maximale Anzahl an Teams.");
+        m.put("turnier_team_unknown", "<red>Dieses Team gibt es nicht.");
+        m.put("turnier_team_full", "<red>Das Team <white>{name}</white> ist voll.");
+        m.put("turnier_team_howto", "<gray>Schreib <white>/turnier team create</white> und deinen Teamnamen. <click:suggest_command:'/turnier team create '><green><b>[Eingeben]</b></green></click>");
+        m.put("turnier_team_sending", "<gray>Einen Moment, das Team wird aktualisiert …");
+        m.put("turnier_team_created", "<green>Team <white>{name}</white> gegründet! <gray>Freunde treten mit <white>/turnier team join {name}</white> bei.");
+        m.put("turnier_team_joined", "<green>Du bist jetzt im Team <white>{name}</white>!");
+        m.put("turnier_team_left", "<gray>Du hast dein Team verlassen und bleibst angemeldet.");
+        m.put("turnier_team_failed", "<red>Das hat nicht geklappt. <gray>Das Team ist voll, der Name vergeben oder der Turnier-Server antwortet nicht.");
+        m.put("turnier_tip_open", "<gold>Tippspiel:</gold> <gray>Wer gewinnt <white>{name}</white>? <click:run_command:'/turnier tipp'><green><b>[Tippen]</b></green></click>");
+        m.put("turnier_tip_closed", "<red>Gerade kannst du auf kein Turnier tippen.");
+        m.put("turnier_tip_saved", "<green>Dein Tipp: <white>{name}</white>. <gray>Liegst du richtig, bekommst du {reward}<gray>.");
+        m.put("turnier_tip_right", "<gold><b>RICHTIG GETIPPT!</b></gold> <gray>Du kanntest den Sieger von <white>{name}</white>: {reward}");
+        m.put("turnier_tip_wrong", "<gray>Dein Tipp für <white>{name}</white> war leider falsch.");
+        m.put("quickplay_connect", "<green>Los geht’s: {game} <dark_gray>·</dark_gray> <gray>{count} Spieler online");
+        m.put("quickplay_none", "<red>Gerade ist kein Spielmodus erreichbar.");
+        m.put("title_set", "<green>Du trägst jetzt den Titel {name}<green>.");
+        m.put("title_removed", "<gray>Du trägst den Titel {name} <gray>nicht mehr.");
+        m.put("referral_info", "<gold><b>FREUNDE WERBEN</b></gold><newline><gray>Neue Spieler geben <white>/werben {player}</white> ein. Nach {hours} Stunden Spielzeit bekommst du {reward}<gray>.<newline><gray>Geworben: <white>{count}</white> <dark_gray>·</dark_gray> <gray>belohnt: <green>{done}");
+        m.put("referral_set", "<green>Danke! <white>{name}</white> hat dich geworben. <gray>Nach {hours} Stunden Spielzeit bekommt ihr beide eine Belohnung.");
+        m.put("referral_notice", "<green><white>{name}</white> hat dich als Werber angegeben! <gray>Nach {hours} Stunden Spielzeit bekommt ihr beide eine Belohnung.");
+        m.put("referral_reward_new", "<gold>Willkommens-Belohnung</gold> <gray>(geworben von <white>{name}</white>): {reward}");
+        m.put("referral_reward_referrer", "<gold>Werbe-Belohnung</gold> <gray>für <white>{name}</white>: {reward}");
+        m.put("referral_too_old", "<red>Nur neue Spieler (unter {hours} Stunden Spielzeit) können einen Werber angeben.");
+        m.put("referral_self", "<red>Du kannst dich nicht selbst werben.");
+        m.put("referral_unknown", "<red>Der Spieler <white>{name}</white> war noch nie hier.");
+        m.put("referral_same_address", "<red>Ihr spielt über denselben Anschluss – das zählt nicht als Werbung.");
+        m.put("referral_already", "<red>Du hast schon einen Werber angegeben.");
+        m.put("referral_circle", "<red>Du hast <white>{name}</white> selbst geworben.");
+        m.put("referral_limit", "<red><white>{name}</white> hat schon die maximale Anzahl an Freunden geworben.");
         m.put("turnier_none", "<gray>Das Turnier-System ist gerade nicht erreichbar.");
         m.put("turnier_only_server", "<white>/turnier {input}</white> <gray>geht nur auf dem Turnier-Server. <click:run_command:'/turnier server'><hover:show_text:'Verbinden'><green><b>[Verbinden]</b></green></hover></click>");
         m.put("tournament_open", "<gold><b>DUELL-TURNIER!</b></gold> <gray>Kit: {kit} <dark_gray>·</dark_gray> <gray>Preis: <yellow>{prize} Coins</yellow> <dark_gray>·</dark_gray> <gray>Anmeldung {seconds}s <green><click:run_command:'/duel turnier join'><hover:show_text:'Mitmachen'>[Mitmachen]</hover></click>");

@@ -145,6 +145,13 @@ commands:
   quests:
     description: Tages-Quests & Wochen-Challenges
     aliases: [quest, aufgaben, challenges]
+  schnell:
+    description: Direkt in den Modus, in dem am meisten los ist
+    aliases: [quickplay, schnellspielen]
+  werben:
+    description: Freunde werben (Neulinge - Werber angeben)
+    usage: /werben [Spieler]
+    aliases: [geworben, referral]
   minigame:
     description: Lobby-Minispiele
     aliases: [mg, minispiele, spleef, tntrun, sumo]

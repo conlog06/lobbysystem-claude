@@ -125,6 +125,8 @@ public final class PlayerProfileMenu extends Menu {
         if (online != null) {
             var rank = plugin.sidebar().rank(online);
             lore.add("<dark_gray>↪</dark_gray> <gray>Rang: " + ProfileMenu.badge(rank) + (rank.display == null ? rank.name : rank.display));
+            String title = plugin.achievements() == null ? "" : plugin.achievements().title(plugin.data().get(online));
+            if (!title.isEmpty()) lore.add("<dark_gray>↪</dark_gray> <gray>Titel: " + title);
             lore.add("<dark_gray>↪</dark_gray> <green>● Online");
         } else {
             String last = profile != null && profile.lastSeen() > 0

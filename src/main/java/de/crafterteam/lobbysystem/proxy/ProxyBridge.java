@@ -218,16 +218,18 @@ public final class ProxyBridge implements PluginMessageListener {
                 case "PACK" -> {
                     // url, sha1, required, prompt, loaded – die Lobby hostet das Pack selbst, wichtig ist nur "loaded"
                     UUID uuid = UUID.fromString(in.readUTF());
-                    in.readUTF();
-                    in.readUTF();
-                    in.readBoolean();
-                    in.readUTF();
+                    String packUrl = in.readUTF(), packSha = in.readUTF();
+                    boolean required = in.readBoolean();
+                    String prompt = in.readUTF();
                     boolean alreadyLoaded = in.readBoolean();
                     packHandled.add(uuid);
                     Player p = Bukkit.getPlayer(uuid);
                     if (p == null) return;
                     if (alreadyLoaded) plugin.pack().markLoaded(p);
-                    else Bukkit.getScheduler().runTask(plugin, () -> plugin.pack().send(p));
+                    else Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (plugin.lobbyMode()) plugin.pack().send(p);
+                        else if (p.isOnline()) plugin.pack().sendNetwork(p, packUrl, packSha, required, prompt);
+                    });
                 }
                 case "SPAWN" -> {
                     Player p = Bukkit.getPlayer(UUID.fromString(in.readUTF()));

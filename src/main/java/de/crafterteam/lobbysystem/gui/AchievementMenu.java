@@ -54,10 +54,22 @@ public final class AchievementMenu extends Menu {
                         + "/" + de.crafterteam.lobbysystem.util.Text.formatNumber(a.goal));
             }
             if (a.rewards != null && !a.rewards.isBlank()) lore.add("<dark_gray>↪</dark_gray> <gray>Belohnung: " + Rewards.inline(plugin, a.rewards));
+            boolean title = a.title != null && !a.title.isBlank(), worn = title && a.id.equals(plugin.data().get(player).selected("TITLE"));
+            if (title) {
+                lore.add("<dark_gray>↪</dark_gray> <gray>Titel: " + a.title);
+                if (pr.unlocked()) lore.add(worn ? "<green>✔ Getragen <gray>(Klicke zum Ablegen)" : "<dark_gray>»</dark_gray> <yellow>Klicke, um den Titel zu tragen");
+            }
             if (a.rare) lore.add("<dark_gray>↪</dark_gray> <light_purple>✦ Selten");
             Material icon = pr.unlocked() ? ItemBuilder.material(a.icon, Material.PAPER) : Material.GRAY_DYE;
             set(slot, new ItemBuilder(icon).name("<dark_gray>»</dark_gray> " + (pr.unlocked() ? a.name : "<gray>" + net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(a.name)))
-                    .lore(lore).glow(pr.unlocked()).hideFlags().build());
+                    .lore(lore).glow(pr.unlocked()).hideFlags().build(), !title || !pr.unlocked() ? null : e -> {
+                success();
+                var data = plugin.data().get(player);
+                data.select("TITLE", worn ? null : a.id);
+                plugin.data().save(data);
+                plugin.configs().send(player, worn ? "title_removed" : "title_set", "name", de.crafterteam.lobbysystem.util.Text.trusted(a.title));
+                refresh();
+            });
         }
         if (page > 0) set(48, new ItemBuilder(Material.ARROW).name("<gray>« Vorherige Seite").build(), e -> {
             click();

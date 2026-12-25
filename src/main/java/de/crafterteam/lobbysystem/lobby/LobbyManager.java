@@ -301,6 +301,7 @@ public final class LobbyManager {
             // worldevolution:WorldEvolution → Skyblock/Citybuild-Auswahl mit Profil-Stand
             case "worldevolution", "we" -> de.crafterteam.lobbysystem.gui.WorldEvolutionMenu.open(plugin, player,
                     value.isBlank() ? "WorldEvolution" : value);
+            case "quick" -> plugin.quickPlay().play(player);
             case "turnier", "tournament" -> de.crafterteam.lobbysystem.turnier.TurnierMenu.open(plugin, player);
             case "command", "cmd" -> player.performCommand(value.startsWith("/") ? value.substring(1) : value);
             case "spawn" -> teleportSpawn(player, true);

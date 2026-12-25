@@ -80,6 +80,11 @@ public final class LobbySystem extends JavaPlugin {
     private de.crafterteam.lobbysystem.social.DiscordReward discord;
     private de.crafterteam.lobbysystem.lobby.DuelTournament tournament;
     private de.crafterteam.lobbysystem.turnier.TurnierService turnier;
+    private de.crafterteam.lobbysystem.network.NetworkStore networkStore;
+    private de.crafterteam.lobbysystem.network.NetworkPack networkPack;
+    private de.crafterteam.lobbysystem.update.VersionReport versions;
+    private de.crafterteam.lobbysystem.lobby.QuickPlay quickPlay;
+    private de.crafterteam.lobbysystem.progression.ReferralManager referrals;
     private de.crafterteam.lobbysystem.update.AutoUpdater updater;
     private de.crafterteam.lobbysystem.lobby.Tutorial tutorial;
     private de.crafterteam.lobbysystem.lobby.DuelArenaGenerator duelArenas;
@@ -125,6 +130,9 @@ public final class LobbySystem extends JavaPlugin {
         parties = new PartyManager(this);
         clans = new ClanManager(this);
         servers = new ServerRegistry(this);
+        networkStore = new de.crafterteam.lobbysystem.network.NetworkStore(this);
+        networkPack = new de.crafterteam.lobbysystem.network.NetworkPack(this);
+        versions = new de.crafterteam.lobbysystem.update.VersionReport(this);
         levels = new de.crafterteam.lobbysystem.progression.LevelManager(this);
         boosters = new de.crafterteam.lobbysystem.progression.BoosterManager(this);
         season = new de.crafterteam.lobbysystem.progression.SeasonManager(this);
@@ -202,6 +210,10 @@ public final class LobbySystem extends JavaPlugin {
             // liegt das Turnier-Plugin selbst auf der Lobby, gehört ihm der Befehl /turnier
             if (configs.cfg().turnier.enabled && pm.getPlugin("Turnier") == null)
                 Bukkit.getCommandMap().register("lobbysystem", new de.crafterteam.lobbysystem.turnier.TurnierCommand(this));
+            quickPlay = new de.crafterteam.lobbysystem.lobby.QuickPlay(this);
+            register("schnell", quickPlay);
+            referrals = new de.crafterteam.lobbysystem.progression.ReferralManager(this);
+            register("werben", referrals);
             events = new de.crafterteam.lobbysystem.event.EventManager(this);
             register("event", events);
             ranked = new de.crafterteam.lobbysystem.progression.RankedSeason(this);
@@ -227,6 +239,9 @@ public final class LobbySystem extends JavaPlugin {
         } else {
             // Spielserver: nur Brücke (Coins, Freunde/Party/Clan, Online-Status, Stats-API)
             pack.applyIcons();
+            networkPack.loadAndInject();
+            pack.startGameMode();
+            pm.registerEvents(pack, this);
             servers.state(de.crafterteam.lobbysystem.api.GameAPI.WAITING);
             servers.game(configs.cfg().proxyServerName.replaceAll("[-_ ]?\\d+$", "").toLowerCase());
             pm.registerEvents(new de.crafterteam.lobbysystem.lobby.GameModeListener(this), this);
@@ -388,11 +403,14 @@ public final class LobbySystem extends JavaPlugin {
                 levels.minute();
                 safe("Quests (Tageswechsel)", weekly::minute);
                 if (ranked != null) safe("Ranked-Saison", ranked::minute);
+                if (referrals != null) safe("Freunde werben", referrals::minute);
             }
             friends.refreshAll();
             clans.refreshAll();
             parties.cleanup();
         }, 1200L, 1200L);
+        // Plugin-Versionen für /lobbysystem versionen
+        Bukkit.getScheduler().runTaskTimer(this, versions::report, 200L, 1200L);
         // alle 10 Sekunden: Server-Heartbeat (Lobby-Switcher, Navigator, Online-Status)
         servers.heartbeat();
         Bukkit.getScheduler().runTaskTimer(this, servers::heartbeat, 200L, 200L);
@@ -468,6 +486,7 @@ public final class LobbySystem extends JavaPlugin {
         if (events != null) events.join(p);
         if (turnier != null) turnier.join(p);
         if (ranked != null) ranked.join(p);
+        if (referrals != null) referrals.join(p);
         sidebar.create(p);
         bars.show(p);
         lobby.updateVisibility();
@@ -671,6 +690,28 @@ public final class LobbySystem extends JavaPlugin {
 
     public de.crafterteam.lobbysystem.lobby.DuelQueue duelQueue() {
         return duelQueue;
+    }
+
+    public de.crafterteam.lobbysystem.network.NetworkStore networkStore() {
+        return networkStore;
+    }
+
+    public de.crafterteam.lobbysystem.network.NetworkPack networkPack() {
+        return networkPack;
+    }
+
+    public de.crafterteam.lobbysystem.update.VersionReport versions() {
+        return versions;
+    }
+
+    /** null im Modus "game" */
+    public de.crafterteam.lobbysystem.lobby.QuickPlay quickPlay() {
+        return quickPlay;
+    }
+
+    /** null im Modus "game" */
+    public de.crafterteam.lobbysystem.progression.ReferralManager referrals() {
+        return referrals;
     }
 
     /** Verbindung zum Turnier-System (eigener Server); null im Modus "game" */

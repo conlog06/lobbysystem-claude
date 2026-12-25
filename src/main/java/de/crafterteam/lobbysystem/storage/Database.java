@@ -152,10 +152,18 @@ public final class Database {
                 st.executeUpdate("create table if not exists ls_elo_seasons (season varchar(7) not null, uuid varchar(36) not null, "
                         + "name varchar(16) not null, elo int not null, place int not null, claimed int not null default 0, primary key (season, uuid))");
                 st.executeUpdate("create table if not exists ls_event_log (id varchar(64) not null primary key, created bigint not null)");
+                st.executeUpdate("create table if not exists ls_network (id varchar(32) not null primary key, data text not null, updated bigint not null default 0)");
+                st.executeUpdate("create table if not exists ls_plugins (server varchar(64) not null, plugin varchar(64) not null, "
+                        + "version varchar(32) not null, pending varchar(32) not null default '', updated bigint not null default 0, primary key (server, plugin))");
+                st.executeUpdate("create table if not exists ls_turnier_tips (tournament_id varchar(36) not null, uuid varchar(36) not null, name varchar(16) not null, "
+                        + "pick varchar(36) not null, created bigint not null, settled int not null default 0, correct int not null default 0, primary key (tournament_id, uuid))");
+                st.executeUpdate("create table if not exists ls_referrals (uuid varchar(36) not null primary key, name varchar(16) not null, referrer varchar(36) not null, "
+                        + "referrer_name varchar(16) not null, created bigint not null, done int not null default 0, paid int not null default 0)");
                 st.executeUpdate("create table if not exists ls_weekly (uuid varchar(36) not null, week varchar(10) not null, "
                         + "challenge varchar(32) not null, baseline bigint not null default 0, claimed int not null default 0, "
                         + "primary key (uuid, week, challenge))");
             }
+            index(con, "ls_referrals", "idx_ls_referrals_referrer", "referrer");
             return null;
         }).get(15, TimeUnit.SECONDS);
     }

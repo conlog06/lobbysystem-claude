@@ -86,6 +86,7 @@ public final class GameModeListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         Player p = event.getPlayer();
+        plugin.proxy().forget(p.getUniqueId());
         plugin.data().offline(p.getUniqueId(), plugin.configs().cfg().proxyServerName);
         plugin.friends().announce(p, false);
         plugin.friends().forget(p.getUniqueId());

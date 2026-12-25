@@ -74,13 +74,13 @@ public final class ResourcePackManager implements Listener {
     /** Hat der Spieler das Pack geladen? (für ItemBuilder.icon) */
     public static boolean icons(Player p) {
         ResourcePackManager m = instance;
-        return m != null && m.cfg().enabled && m.loaded.contains(p.getUniqueId());
+        return m != null && (m.cfg().enabled || !m.plugin.lobbyMode()) && m.loaded.contains(p.getUniqueId());
     }
 
     /** Menü-Hintergründe (Font worldevolution:gui) nur, wenn das mitgelieferte Pack geladen ist. */
     public static boolean themed(Player p) {
         ResourcePackManager m = instance;
-        return icons(p) && m.cfg().themedMenus && (m.cfg().url == null || m.cfg().url.isBlank() || m.externalIsBundled());
+        return icons(p) && m.cfg().themedMenus && (m.plugin.lobbyMode() && (m.cfg().url == null || m.cfg().url.isBlank()) || m.externalIsBundled());
     }
 
     public String url() {
@@ -134,7 +134,15 @@ public final class ResourcePackManager implements Listener {
         try {
             Path bundledFile = extract();
             bundledSha1 = sha1(Files.readAllBytes(bundledFile));
-            if (rp.url == null || rp.url.isBlank()) {
+            boolean noUrl = rp.url == null || rp.url.isBlank();
+            boolean ownHost = rp.selfHost.publicHost != null && !rp.selfHost.publicHost.isBlank();
+            if ((noUrl && !ownHost && unchanged(bundledFile)) || (!noUrl && de.crafterteam.lobbysystem.network.NetworkPack.OFFICIAL.matcher(rp.url.trim()).matches())) {
+                // Standard-Pack: passende Version direkt aus dem GitHub-Release – kein offener Port, keine SHA-1 von Hand
+                bundledSha1 = resourceSha1();
+                sha1 = bundledSha1;
+                uri = URI.create(de.crafterteam.lobbysystem.network.NetworkPack.official(plugin.getPluginMeta().getVersion()));
+                plugin.getLogger().info("Ressourcenpaket: " + uri + " (SHA-1 " + sha1 + ")");
+            } else if (noUrl) {
                 Path file = bundledFile;
                 packBytes = Files.readAllBytes(file);
                 sha1 = sha1(packBytes);
@@ -174,14 +182,58 @@ public final class ResourcePackManager implements Listener {
                                     sha1 = sha1(res.body());
                                     plugin.getLogger().info("Ressourcenpaket SHA-1: " + sha1);
                                     checkExternal();
+                                    plugin.networkPack().publish(url(), sha1());
                                 } else {
                                     plugin.getLogger().warning("Ressourcenpaket konnte nicht geladen werden (HTTP " + res.statusCode() + ")");
                                 }
                             });
                 }
             }
+            plugin.networkPack().publish(url(), sha1());
         } catch (Exception e) {
             plugin.getLogger().log(Level.WARNING, "Ressourcenpaket konnte nicht gestartet werden", e);
+        }
+    }
+
+    /** SHA-1 des Packs in der JAR (unabhängig von der entpackten Datei) */
+    private String resourceSha1() throws java.io.IOException {
+        try (InputStream in = plugin.getResource("pack/LobbyPack.zip")) {
+            return in == null ? "" : sha1(in.readAllBytes());
+        }
+    }
+
+    /** false, wenn der Betreiber die entpackte ZIP durch ein eigenes Pack ersetzt hat */
+    private boolean unchanged(Path file) throws java.io.IOException {
+        return sha1(Files.readAllBytes(file)).equals(resourceSha1());
+    }
+
+    /** Spielserver: Pack nur annehmen und weiterreichen, nichts selbst hosten */
+    public void startGameMode() {
+        try {
+            bundledSha1 = resourceSha1();
+        } catch (java.io.IOException ignored) {
+        }
+    }
+
+    /** Spielserver: der Proxy meldet, dass dieser Spieler das Netzwerk-Pack noch nicht hat */
+    public void sendNetwork(Player player, String packUrl, String packSha, boolean required, String prompt) {
+        if (packUrl == null || packUrl.isBlank() || packSha == null || !packSha.matches("[0-9a-f]{40}")) {
+            packUrl = plugin.networkPack().url();
+            packSha = plugin.networkPack().sha1();
+        }
+        if (packUrl.isBlank() || de.crafterteam.lobbysystem.util.Bedrock.is(player.getUniqueId())) return;
+        // Spielmodus verschickt dasselbe Pack selbst (außer auf dem Turnier-Server, dort erst beim Spiel)
+        if (!plugin.networkPack().injected().isEmpty() && Bukkit.getPluginManager().getPlugin("Turnier") == null) {
+            sha1 = plugin.networkPack().sha1();
+            return;
+        }
+        try {
+            ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(PACK_ID, URI.create(packUrl), packSha);
+            sha1 = packSha;
+            player.sendResourcePacks(ResourcePackRequest.resourcePackRequest().packs(info).required(required).replace(false)
+                    .prompt(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(prompt)).build());
+        } catch (IllegalArgumentException e) {
+            plugin.getLogger().warning("Netzwerk-Pack konnte nicht gesendet werden: " + e.getMessage());
         }
     }
 

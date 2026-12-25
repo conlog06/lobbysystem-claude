@@ -42,8 +42,30 @@ public final class TurnierService {
     public record Records(AllTime own, List<AllTime> top) {
     }
 
-    private record Pending(String tournament, boolean join, long until) {
+    public enum Request {
+        JOIN("@join"), LEAVE("@leave"), TEAM_CREATE("@team-create"), TEAM_JOIN("@team-join"), TEAM_LEAVE("@team-leave");
+
+        final String id;
+
+        Request(String id) {
+            this.id = id;
+        }
     }
+
+    private record Pending(String tournament, Request type, String team, long until) {
+        boolean done(TurnierInfo t, String uuid) {
+            TurnierInfo.Entry own = t.teamOf(uuid);
+            return switch (type) {
+                case JOIN -> t.member(uuid);
+                case LEAVE -> !t.member(uuid);
+                case TEAM_CREATE, TEAM_JOIN -> own != null && own.name().equalsIgnoreCase(team);
+                case TEAM_LEAVE -> own == null;
+            };
+        }
+    }
+
+    /** gleiche Regel wie im Turnier-Plugin */
+    private static final java.util.regex.Pattern TEAM_NAME = java.util.regex.Pattern.compile("[\\wäöüÄÖÜß .#\\-]{2,24}");
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM. HH:mm");
@@ -63,9 +85,21 @@ public final class TurnierService {
     private boolean loaded, loading;
     private volatile boolean available;
     private long nextLoad;
+    private final TurnierTips tips;
+    private final TurnierPodium podium;
 
     public TurnierService(LobbySystem plugin) {
         this.plugin = plugin;
+        this.tips = new TurnierTips(plugin, this);
+        this.podium = new TurnierPodium(plugin);
+    }
+
+    public TurnierTips tips() {
+        return tips;
+    }
+
+    public TurnierPodium podium() {
+        return podium;
     }
 
     private PluginConfig.Turnier cfg() {
@@ -144,6 +178,7 @@ public final class TurnierService {
         boolean first = !loaded;
         loaded = true;
         checkPending();
+        podium.update(now.values());
         if (first) {
             // nach einem Neustart nichts doppelt ansagen
             for (TurnierInfo t : now.values()) lastReminder.put(t.id, System.currentTimeMillis());
@@ -187,6 +222,8 @@ public final class TurnierService {
                 plugin.configs().send(p, "turnier_start", "name", t.name, "count", Integer.toString(t.players));
             }
         }
+        if (cfg().tips) for (Player p : Bukkit.getOnlinePlayers())
+            if (!t.member(p.getUniqueId().toString()) && !busy(p)) plugin.configs().send(p, "turnier_tip_open", "name", t.name);
         if (move.isEmpty()) return;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             for (Player p : move) if (p.isOnline() && !busy(p)) connect(p, t);
@@ -194,6 +231,7 @@ public final class TurnierService {
     }
 
     private void finished(TurnierInfo t) {
+        for (Player p : Bukkit.getOnlinePlayers()) tips.settle(p);
         if (!cfg().announce || t.winner == null) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!busy(p)) plugin.configs().send(p, "turnier_finished", "name", t.name, "input", t.winner);
@@ -229,6 +267,7 @@ public final class TurnierService {
     public void join(Player p) {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline() || !available()) return;
+            tips.settle(p);
             String uuid = p.getUniqueId().toString();
             for (TurnierInfo t : tournaments.values()) {
                 if (t.running() && t.stillIn(uuid)) {
@@ -259,14 +298,35 @@ public final class TurnierService {
 
     /** Meldet an – der Turnier-Server prüft und trägt ein (Tabelle turnier_reports, "@join"). */
     public void signup(Player p, TurnierInfo t) {
-        request(p, t, true);
+        request(p, t, Request.JOIN, null);
     }
 
     public void leave(Player p, TurnierInfo t) {
-        request(p, t, false);
+        request(p, t, Request.LEAVE, null);
     }
 
-    private void request(Player p, TurnierInfo t, boolean join) {
+    public void team(Player p, TurnierInfo t, Request type, String team) {
+        request(p, t, type, team);
+    }
+
+    /** Meldung, warum die Team-Aktion nicht geht, oder null */
+    private static String teamProblem(TurnierInfo t, String uuid, Request type, String team) {
+        if (!t.team) return "turnier_no_teams";
+        TurnierInfo.Entry own = t.teamOf(uuid);
+        if (type == Request.TEAM_LEAVE) return own == null ? "turnier_team_none" : null;
+        if (own != null) return "turnier_team_already";
+        if (!t.member(uuid) && t.full()) return "turnier_full";
+        TurnierInfo.Entry target = null;
+        for (TurnierInfo.Entry e : t.entries) if (e.name().equalsIgnoreCase(team)) target = e;
+        if (type == Request.TEAM_CREATE) {
+            if (!TEAM_NAME.matcher(team).matches() || team.isBlank()) return "turnier_team_name";
+            return target != null ? "turnier_team_taken" : t.entries.size() >= t.max ? "turnier_team_max" : null;
+        }
+        return target == null ? "turnier_team_unknown" : target.members().size() >= t.teamSize ? "turnier_team_full" : null;
+    }
+
+    private void request(Player p, TurnierInfo t, Request type, String team) {
+        boolean join = type == Request.JOIN, teams = type.id.startsWith("@team-");
         var c = plugin.configs();
         String uuid = p.getUniqueId().toString();
         if (!t.open()) {
@@ -281,7 +341,12 @@ public final class TurnierService {
             c.send(p, "turnier_full");
             return;
         }
-        if (!join && !t.member(uuid)) {
+        String problem = teams ? teamProblem(t, uuid, type, team) : null;
+        if (problem != null) {
+            c.send(p, problem, "name", team == null ? "" : team);
+            return;
+        }
+        if (type == Request.LEAVE && !t.member(uuid)) {
             c.send(p, "turnier_not_member");
             return;
         }
@@ -291,24 +356,25 @@ public final class TurnierService {
             return;
         }
         cooldown.put(p.getUniqueId(), now);
-        pending.put(p.getUniqueId(), new Pending(t.id, join, now + 15_000L));
+        pending.put(p.getUniqueId(), new Pending(t.id, type, team, now + 15_000L));
         JsonObject payload = new JsonObject();
         payload.addProperty("uuid", uuid);
         payload.addProperty("name", p.getName());
+        if (team != null) payload.addProperty("team", team);
         String table = table("turnier_reports");
         plugin.database().submit(con -> {
             try (PreparedStatement ps = con.prepareStatement("insert into " + table
                     + " (id, tournament_id, session_id, payload, created, processed) values (?, ?, ?, ?, ?, 0)")) {
                 ps.setString(1, UUID.randomUUID().toString());
                 ps.setString(2, t.id);
-                ps.setString(3, join ? "@join" : "@leave");
+                ps.setString(3, type.id);
                 ps.setString(4, payload.toString());
                 ps.setLong(5, now);
                 ps.executeUpdate();
             }
             return null;
         });
-        c.send(p, join ? "turnier_sending" : "turnier_leaving", "name", t.name);
+        c.send(p, teams ? "turnier_team_sending" : join ? "turnier_sending" : "turnier_leaving", "name", t.name);
         nextLoad = Math.min(nextLoad, now + 2000L);
     }
 
@@ -323,13 +389,20 @@ public final class TurnierService {
                 if (p != null) plugin.configs().send(p, "turnier_failed", "name", "");
                 continue;
             }
-            if (t.member(id.toString()) == request.join()) {
+            if (request.done(t, id.toString())) {
                 pending.remove(id);
-                plugin.configs().send(p, !request.join() ? "turnier_left" : t.team ? "turnier_joined_team" : "turnier_joined", "name", t.name);
+                String key = switch (request.type()) {
+                    case JOIN -> t.team ? "turnier_joined_pickteam" : "turnier_joined";
+                    case LEAVE -> "turnier_left";
+                    case TEAM_CREATE -> "turnier_team_created";
+                    case TEAM_JOIN -> "turnier_team_joined";
+                    case TEAM_LEAVE -> "turnier_team_left";
+                };
+                plugin.configs().send(p, key, "name", request.team() == null ? t.name : request.team());
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
             } else if (now > request.until()) {
                 pending.remove(id);
-                plugin.configs().send(p, t.open() && !t.full() ? "turnier_unconfirmed" : "turnier_failed", "name", t.name);
+                plugin.configs().send(p, t.open() && !t.full() ? (request.type().id.startsWith("@team-") ? "turnier_team_failed" : "turnier_unconfirmed") : "turnier_failed", "name", t.name);
             }
         }
     }

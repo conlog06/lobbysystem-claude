@@ -7,6 +7,7 @@ import de.crafterteam.lobbysystem.LobbySystem;
 import de.crafterteam.lobbysystem.config.PluginConfig;
 import de.crafterteam.lobbysystem.gui.EloTopMenu;
 import de.crafterteam.lobbysystem.storage.Database;
+import de.crafterteam.lobbysystem.turnier.TurnierInfo;
 import de.crafterteam.lobbysystem.util.Text;
 
 import java.io.IOException;
@@ -134,7 +135,7 @@ public final class WebServer {
             default -> "";
         };
         boolean valid = switch (what) {
-            case "overview", "clans" -> true;
+            case "overview", "clans", "tournaments" -> true;
             case "top" -> arg.matches("[a-z0-9_:\\-]{1,48}");
             case "player" -> arg.matches("[A-Za-z0-9_.*\\-]{1,17}");
             default -> false;
@@ -175,6 +176,7 @@ public final class WebServer {
         return switch (what) {
             case "overview" -> this::overview;
             case "clans" -> this::clans;
+            case "tournaments" -> this::tournaments;
             case "top" -> con -> top(con, arg);
             default -> con -> player(con, arg);
         };
@@ -191,6 +193,9 @@ public final class WebServer {
             case "hideandseek" -> "HideAndSeek";
             case "worldevolution" -> "WorldEvolution";
             case "marioparty" -> "Minecraft Party";
+            case "bedwars" -> "BedWars";
+            case "skywars" -> "SkyWars";
+            case "buildbattle" -> "BuildBattle";
             case "tntrun" -> "TNT-Run";
             case "snowball" -> "Schneeballschlacht";
             case "tictactoe" -> "TicTacToe";
@@ -205,7 +210,9 @@ public final class WebServer {
         out.put("players", one(con, "select count(*) from ls_players"));
         out.put("online", one(con, "select count(*) from ls_players where online_server <> ''"));
         out.put("clans", one(con, "select count(*) from ls_clans"));
+        out.put("tournaments", plugin.turnier() != null && plugin.turnier().available());
         List<Map<String, String>> boards = new ArrayList<>();
+        if (plugin.turnier() != null && plugin.turnier().available()) board(boards, "turnier", "Turniersiege");
         board(boards, "level", "Lobby-Level");
         board(boards, "coins", "Coins");
         board(boards, "playtime", "Spielzeit");
@@ -228,6 +235,8 @@ public final class WebServer {
         int i = id.indexOf(':');
         String kind = i < 0 ? id : id.substring(0, i), arg = i < 0 ? null : id.substring(i + 1);
         Board b = switch (kind) {
+            case "turnier" -> plugin.turnier() == null || !plugin.turnier().available() ? null : new Board("Turniersiege", "number",
+                    "select uuid, name, wins from " + plugin.turnier().table("turnier_alltime") + " where wins > 0 order by wins desc, podiums desc, points desc limit 50", null);
             case "level" -> new Board("Lobby-Level", "level", "select uuid, name, xp from ls_players where xp > 0 order by xp desc limit 50", null);
             case "coins" -> new Board("Coins", "number", "select uuid, name, coins from ls_players where coins > 0 order by coins desc limit 50", null);
             case "playtime" -> new Board("Spielzeit", "seconds", "select uuid, name, playtime from ls_players where playtime > 0 order by playtime desc limit 50", null);
@@ -319,6 +328,79 @@ public final class WebServer {
         }
         out.put("seasons", seasons);
         return out;
+    }
+
+    /** Turniere der letzten 30 Tage mit Rangliste und Spielplan (neueste zuerst) */
+    private Object tournaments(Connection con) throws SQLException {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (plugin.turnier() == null || !plugin.turnier().available()) return Map.of("rows", rows);
+        try (PreparedStatement ps = con.prepareStatement("select data, updated from " + plugin.turnier().table("turnier_tournaments") + " where updated > ? order by updated desc limit 20")) {
+            ps.setLong(1, System.currentTimeMillis() - 30L * 86_400_000L);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    TurnierInfo t = TurnierInfo.read(rs.getString(1), rs.getLong(2));
+                    if (t == null || "SETUP".equals(t.state)) continue;
+                    Map<String, Object> o = new LinkedHashMap<>();
+                    o.put("name", t.name);
+                    o.put("state", t.state);
+                    o.put("format", t.formatName());
+                    o.put("league", "LEAGUE".equals(t.format));
+                    o.put("team", t.team ? t.teamSize : 0);
+                    o.put("players", t.players);
+                    o.put("capacity", t.capacity());
+                    o.put("startAt", t.startAt);
+                    o.put("winner", t.winner);
+                    List<String> modes = new ArrayList<>();
+                    for (String m : t.modes) if (!modes.contains(game(m))) modes.add(m.equals("minecraftparty") ? "Minecraft Party" : game(m));
+                    o.put("modes", modes);
+                    List<Map<String, Object>> entries = new ArrayList<>();
+                    for (TurnierInfo.Entry e : t.ranking.isEmpty() ? t.entries : t.ranking) {
+                        if (entries.size() >= 64) break;
+                        Map<String, Object> x = new LinkedHashMap<>();
+                        x.put("name", e.name());
+                        x.put("members", t.team ? new ArrayList<>(e.members().values()) : List.of());
+                        x.put("points", e.points());
+                        x.put("wins", e.wins());
+                        x.put("kills", e.kills());
+                        x.put("out", e.eliminatedRound() >= 0);
+                        entries.add(x);
+                    }
+                    o.put("entries", entries);
+                    int koRounds = 0;
+                    for (TurnierInfo.Duel d : t.duels) if (d.stage().equals("KO")) koRounds = Math.max(koRounds, d.round() + 1);
+                    List<Map<String, Object>> duels = new ArrayList<>();
+                    for (TurnierInfo.Duel d : t.duels) {
+                        Map<String, Object> x = new LinkedHashMap<>();
+                        x.put("stage", stage(d, koRounds));
+                        x.put("a", d.a());
+                        x.put("b", d.b());
+                        x.put("score", d.winsA() + ":" + d.winsB());
+                        x.put("winner", d.winner());
+                        x.put("draw", d.draw());
+                        x.put("done", d.done());
+                        duels.add(x);
+                    }
+                    o.put("duels", duels);
+                    rows.add(o);
+                }
+            }
+        }
+        return Map.of("rows", rows);
+    }
+
+    private static String stage(TurnierInfo.Duel d, int koRounds) {
+        return switch (d.stage()) {
+            case "GROUP" -> "Gruppe " + (char) ('A' + Math.max(0, d.group()));
+            case "THIRD" -> "Spiel um Platz 3";
+            case "DKO" -> d.group() == 2 ? "Finale" : (d.group() == 0 ? "Winner-Runde " : "Loser-Runde ") + (d.round() + 1);
+            default -> switch (koRounds - d.round()) {
+                case 1 -> "Finale";
+                case 2 -> "Halbfinale";
+                case 3 -> "Viertelfinale";
+                case 4 -> "Achtelfinale";
+                default -> "K.-o.-Runde " + (d.round() + 1);
+            };
+        };
     }
 
     private Object clans(Connection con) throws SQLException {

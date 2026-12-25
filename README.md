@@ -19,6 +19,21 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.37 – Turnier in der Lobby, Schnell spielen, ein Pack für alle
+- **Pack automatisch:** `resourcepack.enabled: true` in der Lobby genügt. Ohne `url` kommt das zur Version passende Pack direkt aus dem GitHub-Release
+  (kein offener Port, keine SHA-1). Die Lobby hinterlegt URL + SHA-1 in `ls_network`; LobbySystem im Modus `game` gibt beides beim Start an Cookies,
+  HideAndSeek, Zombies, MarioParty und Monopoly weiter (`resourcepack.syncModes`, nur im Speicher) und verschickt es auf Servern ohne eigenes Pack selbst.
+  Eigene Pack-URLs bleiben unangetastet. Adressen von offiziellen LobbyPacks werden automatisch auf die aktuelle Version gestellt.
+- **Teams in der Lobby:** `/turnier team [create|join|leave]` und Team-Menü (braucht Turnier ab 1.5).
+- **Tippspiel:** `/turnier tipp` – kostenlos auf den Sieger tippen, bis das erste Ergebnis da ist (`turnier.tips`, `turnier.tipReward`).
+- **Siegerpodest:** `/setgamenpc podest1` (2, 3) – die Top 3 des letzten Turniers mit ihrem Skin.
+- **Webseite:** Seite „Turniere“ mit Rangliste und Spielplan, Bestenliste „Turniersiege“.
+- **Schnell spielen:** `/schnell` und Navigator – dorthin, wo am meisten los ist (`quickPlay.servers`).
+- **Erfolge:** 9 neue über alle Modi, dazu **Titel** für den Chat (im Erfolge-Menü anklicken; Position mit `{title}` in `chat.format`).
+- **Freunde werben:** `/werben <Name>` für neue Spieler, Belohnung für beide nach 5 Stunden Spielzeit (`referral`).
+- **Versions-Übersicht:** `/lobbysystem versionen` (Recht `lobbysystem.update`) – alle Server mit Plugin-Versionen, Neustart nötig, veraltet.
+- **Behoben:** Auf Spielservern mit LobbySystem hat niemand das Netzwerk-Pack verschickt. Auto-Updates aus privaten Repos (`updater.githubToken`) schlugen beim Download fehl.
+
 ## Neu in 2.36 – ein Pack für alle Spielmodi
 - **WorldEvolution 2.18 (2.36.1):** neue englische Texte im Netzwerk-Pack – bei externer Pack-URL neu hochladen und SHA-1 anpassen.
 Das Netzwerk-Pack enthält jetzt auch **Cookies**, **HideAndSeek** und **Zombies** (dazu die aktuellen Dateien von Minecraft Party).

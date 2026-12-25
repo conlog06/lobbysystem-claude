@@ -117,6 +117,22 @@ public final class ConfigManager {
             config.migrations.add("navigator_2_36");
             changed = true;
         }
+        if (!config.migrations.contains("lobby_2_37")) {
+            List<String> nav = config.navigatorItems;
+            if (nav.stream().noneMatch(l -> l.contains(";quick:"))) {
+                for (int s : new int[]{4, 11, 15, 37, 43, 10, 12, 14, 16}) {
+                    if (s >= config.navigatorRows * 9 || nav.stream().anyMatch(l -> l.startsWith(s + ";"))) continue;
+                    nav.add(PluginConfig.quickNavEntry(s));
+                    break;
+                }
+            }
+            for (PluginConfig.Achievement a : config.achievements.list)
+                if (a.title == null && PluginConfig.ACHIEVEMENT_TITLES.containsKey(a.id)) a.title = PluginConfig.ACHIEVEMENT_TITLES.get(a.id);
+            for (PluginConfig.Achievement a : PluginConfig.achievements237())
+                if (config.achievements.list.stream().noneMatch(x -> a.id.equals(x.id))) config.achievements.list.add(a);
+            config.migrations.add("lobby_2_37");
+            changed = true;
+        }
         if (!config.migrations.contains("navigator_missilewars")) {
             boolean has = config.navigatorItems.stream().anyMatch(l -> l.toLowerCase().contains("missilewars"));
             if (!has) {

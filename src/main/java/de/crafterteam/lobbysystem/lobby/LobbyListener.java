@@ -113,6 +113,8 @@ public final class LobbyListener implements Listener {
         String qm = c().cfg().join.quitMessage;
         event.quitMessage(qm == null || qm.isBlank() ? null : Text.parse(qm, ConfigManager.map("name", player.getName())));
         if (plugin.turnier() != null) plugin.turnier().quit(player);
+        if (plugin.quickPlay() != null) plugin.quickPlay().quit(player.getUniqueId());
+        if (plugin.referrals() != null) plugin.referrals().quit(player.getUniqueId());
         plugin.cosmetics().clear(player);
         plugin.cosmetics().quit(player);
         plugin.bars().hide(player);
@@ -291,11 +293,14 @@ public final class LobbyListener implements Listener {
         }
         if (!c().cfg().chat.enabled) return;
         String prefix = plugin.sidebar().prefix(plugin.sidebar().rank(sender));
-        String format = c().cfg().chat.format;
+        // Titel aus den Erfolgen hinter dem Namen (eigene Position mit {title} im Format möglich)
+        String worn = plugin.achievements() == null ? "" : plugin.achievements().title(data);
+        String title = worn.isEmpty() ? "" : " <dark_gray>[</dark_gray>" + worn + "<dark_gray>]</dark_gray>";
+        String format = c().cfg().chat.format.contains("{title}") ? c().cfg().chat.format : c().cfg().chat.format.replace("{name}", "{name}{title}");
         event.renderer((source, displayName, message, viewer) -> {
             String before = format.substring(0, Math.max(0, format.indexOf("{message}")));
             String after = format.contains("{message}") ? format.substring(format.indexOf("{message}") + 9) : "";
-            Map<String, String> ph = ConfigManager.map("prefix", prefix, "name", source.getName());
+            Map<String, String> ph = ConfigManager.map("prefix", prefix, "name", source.getName(), "title", title);
             return Text.parse(before, ph).append(message).append(Text.parse(after, ph));
         });
     }

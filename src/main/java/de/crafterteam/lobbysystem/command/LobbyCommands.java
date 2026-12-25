@@ -404,7 +404,7 @@ public final class LobbyCommands implements TabExecutor {
     private void setGameNpc(CommandSender sender, String[] args) {
         Player p = player(sender);
         if (p == null || !check(sender, "setgamenpc")) return;
-        String ids = String.join(", ", c().cfg().gameNpcs.list.stream().map(n -> n.id).toList());
+        String ids = String.join(", ", c().cfg().gameNpcs.list.stream().map(n -> n.id).toList()) + ", podest1, podest2, podest3";
         boolean remove = args.length >= 2 && args[0].equalsIgnoreCase("remove");
         var npc = args.length == 0 ? null : plugin.gameNpcs().find(remove ? args[1] : args[0]);
         if (npc == null) {
@@ -792,6 +792,13 @@ public final class LobbyCommands implements TabExecutor {
             plugin.updater().check(sender);
             return;
         }
+        if (args.length >= 1 && (args[0].equalsIgnoreCase("versionen") || args[0].equalsIgnoreCase("versions"))) {
+            Player p = player(sender);
+            if (p == null) return;
+            if (!sender.hasPermission("lobbysystem.update")) c().send(sender, "no_permission");
+            else de.crafterteam.lobbysystem.gui.VersionsMenu.open(plugin, p);
+            return;
+        }
         if (args.length >= 1 && args[0].equalsIgnoreCase("mapsetup")) {
             if (!check(sender, "mapsetup")) return;
             Player p = player(sender);
@@ -851,7 +858,7 @@ public final class LobbyCommands implements TabExecutor {
                 if (args.length == 4) return Cmds.filter(Bukkit.getWorlds().stream().map(World::getName).toList(), args[3]);
             }
             case "lobbysystem" -> {
-                if (args.length == 1) return Cmds.filter(List.of("reload", "info", "mapsetup", "setupranks", "update", "perf"), args[0]);
+                if (args.length == 1) return Cmds.filter(List.of("reload", "info", "mapsetup", "setupranks", "update", "versionen", "perf"), args[0]);
             }
             case "cookie" -> {
                 if (args.length == 1) return Cmds.filter(List.of("info"), args[0]);
@@ -890,6 +897,7 @@ public final class LobbyCommands implements TabExecutor {
             }
             case "setgamenpc" -> {
                 List<String> ids = new ArrayList<>(c().cfg().gameNpcs.list.stream().map(n -> n.id).toList());
+                ids.addAll(List.of("podest1", "podest2", "podest3"));
                 if (args.length == 1) {
                     ids.add("remove");
                     return Cmds.filter(ids, args[0]);
