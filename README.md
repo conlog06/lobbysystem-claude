@@ -20,6 +20,7 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
 ## Neu in 2.36 – ein Pack für alle Spielmodi
+- **WorldEvolution 2.18 (2.36.1):** neue englische Texte im Netzwerk-Pack – bei externer Pack-URL neu hochladen und SHA-1 anpassen.
 Das Netzwerk-Pack enthält jetzt auch **Cookies**, **HideAndSeek** und **Zombies** (dazu die aktuellen Dateien von Minecraft Party).
 Quellen: `tools/<modus>-pack/`, zusammengeführt mit `python3 tools/generate_pack.py`. BlockParty, MissileWars und Turnier haben kein eigenes Pack.
 Neue Icons: `mode_bedwars`, `mode_skywars`, `mode_buildbattle`, `mode_meetup`, `mode_blockparty`, `tn_open`, `tn_podium`, `tn_bracket`, `tn_gold/silver/bronze`
