@@ -417,6 +417,8 @@ public final class LobbySystem extends JavaPlugin {
         // alle 30 Sekunden: Booster (auf allen Servern geteilt)
         boosters.refresh();
         Bukkit.getScheduler().runTaskTimer(this, boosters::refresh, 600L, 600L);
+        // alle 30 Sekunden: Spieler nachladen, bei denen die Datenbank beim Login nicht erreichbar war
+        Bukkit.getScheduler().runTaskTimer(this, data::retryIncomplete, 600L, 600L);
         // alle 5 Minuten: Autosave
         Bukkit.getScheduler().runTaskTimer(this, data::saveAll, 6000L, 6000L);
     }

@@ -176,7 +176,7 @@ public final class ResourcePackManager implements Listener {
                     checkExternal();
                 } else {
                     // SHA-1 automatisch berechnen
-                    HttpClient.newHttpClient().sendAsync(HttpRequest.newBuilder(uri).GET().build(), HttpResponse.BodyHandlers.ofByteArray())
+                    HttpClient.newHttpClient().sendAsync(HttpRequest.newBuilder(uri).timeout(java.time.Duration.ofSeconds(60)).GET().build(), HttpResponse.BodyHandlers.ofByteArray())
                             .thenAccept(res -> {
                                 if (res.statusCode() == 200) {
                                     sha1 = sha1(res.body());

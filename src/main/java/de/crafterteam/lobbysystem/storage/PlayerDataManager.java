@@ -34,8 +34,34 @@ public final class PlayerDataManager {
             PlayerData data = db.submit(con -> load(con, uuid, name)).get(8, TimeUnit.SECONDS);
             cache.put(uuid, data);
         } catch (Exception e) {
-            plugin.getLogger().log(Level.WARNING, "Konnte Daten von " + name + " nicht laden – nutze Standardwerte.", e);
-            cache.put(uuid, new PlayerData(uuid, name));
+            plugin.getLogger().log(Level.WARNING, "Konnte Daten von " + name + " nicht laden – nutze vorerst Standardwerte, neuer Versuch folgt.", e);
+            cache.put(uuid, incomplete(uuid, name));
+        }
+    }
+
+    private static PlayerData incomplete(UUID uuid, String name) {
+        PlayerData d = new PlayerData(uuid, name);
+        d.incomplete(true);
+        return d;
+    }
+
+    /** Alle 30 s: Spieler, deren Daten beim Login nicht geladen werden konnten, nachladen (Coins/XP seitdem bleiben erhalten). */
+    public void retryIncomplete() {
+        for (PlayerData old : new ArrayList<>(cache.values())) {
+            if (!old.incomplete()) continue;
+            if (org.bukkit.Bukkit.getPlayer(old.uuid()) == null) continue;
+            db.submit(con -> load(con, old.uuid(), old.name())).thenAccept(d -> org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+                if (cache.get(old.uuid()) != old) return;   // inzwischen neu geladen oder ausgeloggt
+                long[] deltas = old.drainDeltas();
+                long playtime = old.drainPlaytime(), xp = old.drainXp();
+                if (deltas[2] == 1) d.coins(old.coins());
+                else if (deltas[0] != 0) d.addCoins(deltas[0]);
+                if (deltas[1] != 0) d.addLose((int) deltas[1]);
+                if (playtime != 0) d.addPlaytime(playtime);
+                if (xp != 0) d.addXp(xp);
+                cache.put(old.uuid(), d);
+                plugin.getLogger().info("Daten von " + old.name() + " nachgeladen.");
+            }));
         }
     }
 
@@ -44,7 +70,7 @@ public final class PlayerDataManager {
         UUID uuid = player.getUniqueId();
         String name = player.getName();
         db.submit(con -> load(con, uuid, name)).whenComplete((d, err) -> org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
-            cache.put(uuid, d != null ? d : new PlayerData(uuid, name));
+            cache.put(uuid, d != null ? d : incomplete(uuid, name));
             if (player.isOnline()) callback.run();
         }));
     }
@@ -81,6 +107,7 @@ public final class PlayerDataManager {
             }
         }
         data.name(name);
+        data.markSaved(data.absoluteFields());
         data.clean();
         return data;
     }
@@ -105,31 +132,32 @@ public final class PlayerDataManager {
         long xpDelta = data.drainXp();
         long absoluteCoins = data.coins();
         return db.submit(con -> {
-            write(con, data, deltas, playtime, absoluteCoins, xpDelta);
+            try {
+                write(con, data, deltas, playtime, absoluteCoins, xpDelta);
+            } catch (SQLException | RuntimeException e) {
+                data.restore(deltas, playtime, xpDelta);   // nichts verlieren – beim nächsten Speichern erneut
+                throw e;
+            }
             return null;
         });
     }
 
     private void write(Connection con, PlayerData d, long[] deltas, long playtime, long absoluteCoins, long xpDelta) throws SQLException {
-        String coinsSql = deltas[2] == 1 ? "coins = ?" : "coins = coins + ?";
-        try (PreparedStatement ps = con.prepareStatement("update ls_players set name = ?, " + coinsSql
-                + ", lose = lose + ?, playtime = playtime + ?, last_daily = ?, last_premium = ?, settings = ?, selected = ?, owned = ?, streak = ?, friend_settings = ?, xp = xp + ?, cookies = ?, cookie_data = ?, extra = ? where uuid = ?")) {
-            ps.setString(1, d.name());
-            ps.setLong(2, deltas[2] == 1 ? absoluteCoins : deltas[0]);
-            ps.setLong(3, deltas[1]);
-            ps.setLong(4, playtime);
-            ps.setLong(5, d.lastDaily());
-            ps.setLong(6, d.lastPremium());
-            ps.setString(7, d.settingsString());
-            ps.setString(8, d.selectedString());
-            ps.setString(9, d.ownedString());
-            ps.setInt(10, d.streak());
-            ps.setString(11, d.friendSettingsString());
-            ps.setLong(12, xpDelta);
-            ps.setDouble(13, d.cookies());
-            ps.setString(14, d.cookieString());
-            ps.setString(15, d.extraString());
-            ps.setString(16, d.uuid().toString());
+        // Differenzen immer, übrige Felder nur bei Änderung (und nie, wenn das Laden fehlgeschlagen war)
+        Map<String, Object> changed = d.incomplete() ? Map.of() : d.changedFields();
+        StringBuilder sql = new StringBuilder("update ls_players set name = ?, ").append(deltas[2] == 1 ? "coins = ?" : "coins = coins + ?")
+                .append(", lose = lose + ?, playtime = playtime + ?, xp = xp + ?");
+        for (String column : changed.keySet()) sql.append(", ").append(column).append(" = ?");
+        sql.append(" where uuid = ?");
+        try (PreparedStatement ps = con.prepareStatement(sql.toString())) {
+            int i = 1;
+            ps.setString(i++, d.name());
+            ps.setLong(i++, deltas[2] == 1 ? absoluteCoins : deltas[0]);
+            ps.setLong(i++, deltas[1]);
+            ps.setLong(i++, playtime);
+            ps.setLong(i++, xpDelta);
+            for (Object v : changed.values()) ps.setObject(i++, v);
+            ps.setString(i, d.uuid().toString());
             if (ps.executeUpdate() == 0) {
                 try (PreparedStatement ins = con.prepareStatement("insert into ls_players "
                         + "(uuid, name, coins, lose, playtime, last_daily, last_premium, settings, selected, owned) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
@@ -147,6 +175,7 @@ public final class PlayerDataManager {
                 }
             }
         }
+        d.markSaved(changed);
     }
 
     public void unload(UUID uuid) {

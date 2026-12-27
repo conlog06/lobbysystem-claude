@@ -281,4 +281,52 @@ public final class PlayerData {
 
     public boolean dirty() { return dirty; }
     public void clean() { dirty = false; }
+    public void touch() { dirty = true; }
+
+    // ---------------------------------------------------------------- Schutz vor Datenverlust
+
+    /**
+     * true = die Datenbank war beim Laden nicht erreichbar, hier stehen nur Standardwerte. Dann dürfen NUR Differenzen
+     * (Coins, XP, Spielzeit) gespeichert werden – sonst würden Cosmetics, Saison & Kekse in der Datenbank überschrieben.
+     */
+    private volatile boolean incomplete;
+    public boolean incomplete() { return incomplete; }
+    public void incomplete(boolean v) { incomplete = v; }
+
+    /** Zuletzt gespeicherter/geladener Stand der nicht addierbaren Felder (Spalte → Wert) */
+    private final Map<String, Object> savedFields = new ConcurrentHashMap<>();
+
+    public Map<String, Object> absoluteFields() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("last_daily", lastDaily);
+        m.put("last_premium", lastPremium);
+        m.put("settings", settingsString());
+        m.put("selected", selectedString());
+        m.put("owned", ownedString());
+        m.put("streak", streak);
+        m.put("friend_settings", friendSettingsString());
+        m.put("cookies", cookies);
+        m.put("cookie_data", cookieString());
+        m.put("extra", extraString());
+        return m;
+    }
+
+    public void markSaved(Map<String, Object> fields) { savedFields.putAll(fields); }
+
+    /** Nur Felder, die sich seit dem Laden/letzten Speichern geändert haben (ein anderer Server kann den Rest geändert haben). */
+    public Map<String, Object> changedFields() {
+        Map<String, Object> m = absoluteFields();
+        m.entrySet().removeIf(e -> e.getValue().equals(savedFields.get(e.getKey())));
+        return m;
+    }
+
+    /** Speichern fehlgeschlagen → Differenzen zurückgeben, damit der nächste Versuch sie mitnimmt. */
+    public synchronized void restore(long[] deltas, long playtimeD, long xpD) {
+        coinsDelta += deltas[0];
+        loseDelta += (int) deltas[1];
+        if (deltas[2] == 1) coinsAbsolute = true;
+        playtimeDelta += playtimeD;
+        xpDelta += xpD;
+        dirty = true;
+    }
 }

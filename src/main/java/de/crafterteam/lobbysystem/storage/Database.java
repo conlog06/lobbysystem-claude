@@ -205,6 +205,8 @@ public final class Database {
     }
 
     private Connection connection() throws SQLException {
+        // gerade erst benutzt → keine zusätzliche Prüf-Abfrage (halbiert die Anfragen bei vielen kleinen Aufgaben)
+        if (connection != null && System.currentTimeMillis() - lastOk < 5_000L) return connection;
         if (connection != null && connection.isValid(2)) return connection;
         if (connection != null) {
             try {
@@ -215,7 +217,8 @@ public final class Database {
         if (settings.enabled) {
             tryDriver("com.mysql.cj.jdbc.Driver");
             String url = "jdbc:mysql://" + settings.host + ":" + settings.port + "/" + settings.database
-                    + (settings.properties == null || settings.properties.isBlank() ? "" : "?" + settings.properties);
+                    + (settings.properties == null || settings.properties.isBlank() ? "?connectTimeout=5000" : "?" + settings.properties
+                    + (settings.properties.contains("connectTimeout") ? "" : "&connectTimeout=5000"));
             connection = DriverManager.getConnection(url, settings.user, settings.password);
         } else {
             tryDriver("org.sqlite.JDBC");
@@ -233,11 +236,17 @@ public final class Database {
         }
     }
 
+    /** Letzte erfolgreiche Nutzung der Verbindung (nur im DB-Thread) */
+    private long lastOk;
+
     public <T> CompletableFuture<T> submit(SqlTask<T> task) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return task.run(connection());
+                T result = task.run(connection());
+                lastOk = System.currentTimeMillis();
+                return result;
             } catch (SQLException e) {
+                lastOk = 0;   // Verbindung beim nächsten Mal prüfen
                 plugin.getLogger().log(Level.WARNING, "Datenbank-Fehler: " + e.getMessage(), e);
                 throw new RuntimeException(e);
             }
