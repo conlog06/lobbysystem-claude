@@ -110,7 +110,7 @@ public final class PlayerData {
 
     public UUID uuid() { return uuid; }
     public String name() { return name; }
-    public void name(String name) { this.name = name; dirty = true; }
+    public synchronized void name(String name) { this.name = name; dirty = true; }
 
     /*
      * Coins & Lose werden als Differenz gespeichert (coins = coins + ?), damit mehrere
@@ -139,66 +139,55 @@ public final class PlayerData {
     }
     public void loadLose(int value) { lose = value; }
 
-    /** Liefert [coinsDelta, loseDelta, absolut?] und setzt die Differenzen zurück. */
-    public synchronized long[] drainDeltas() {
-        long[] out = {coinsDelta, loseDelta, coinsAbsolute ? 1 : 0};
-        coinsDelta = 0;
-        loseDelta = 0;
-        coinsAbsolute = false;
-        return out;
-    }
-
     public long playtime() { return playtime; }
     private volatile long playtimeDelta;
     public synchronized void addPlaytime(long seconds) { playtime += seconds; playtimeDelta += seconds; dirty = true; }
     public void loadPlaytime(long seconds) { playtime = seconds; }
-    public synchronized long drainPlaytime() { long d = playtimeDelta; playtimeDelta = 0; return d; }
 
     public long lastDaily() { return lastDaily; }
-    public void lastDaily(long t) { lastDaily = t; dirty = true; }
+    public synchronized void lastDaily(long t) { lastDaily = t; dirty = true; }
     public long lastPremium() { return lastPremium; }
-    public void lastPremium(long t) { lastPremium = t; dirty = true; }
+    public synchronized void lastPremium(long t) { lastPremium = t; dirty = true; }
 
     public boolean doubleJump() { return doubleJump; }
-    public void doubleJump(boolean v) { doubleJump = v; dirty = true; }
+    public synchronized void doubleJump(boolean v) { doubleJump = v; dirty = true; }
     public boolean scoreboard() { return scoreboard; }
-    public void scoreboard(boolean v) { scoreboard = v; dirty = true; }
+    public synchronized void scoreboard(boolean v) { scoreboard = v; dirty = true; }
     public boolean bars() { return bars; }
-    public void bars(boolean v) { bars = v; dirty = true; }
+    public synchronized void bars(boolean v) { bars = v; dirty = true; }
     public boolean tpEffects() { return tpEffects; }
-    public void tpEffects(boolean v) { tpEffects = v; dirty = true; }
+    public synchronized void tpEffects(boolean v) { tpEffects = v; dirty = true; }
     public boolean silent() { return silent; }
-    public void silent(boolean v) { silent = v; dirty = true; }
+    public synchronized void silent(boolean v) { silent = v; dirty = true; }
     public boolean fly() { return fly; }
-    public void fly(boolean v) { fly = v; dirty = true; }
+    public synchronized void fly(boolean v) { fly = v; dirty = true; }
     public String autoJoin() { return autoJoin; }
-    public void autoJoin(String v) { autoJoin = v == null ? "" : v; dirty = true; }
+    public synchronized void autoJoin(String v) { autoJoin = v == null ? "" : v; dirty = true; }
     public boolean firstJoin() { return firstJoin; }
     public void firstJoin(boolean v) { firstJoin = v; }
     public Visibility visibility() { return visibility; }
-    public void visibility(Visibility v) { visibility = v; dirty = true; }
+    public synchronized void visibility(Visibility v) { visibility = v; dirty = true; }
 
     public String selected(String category) { return selected.get(category); }
-    public void select(String category, String id) {
+    public synchronized void select(String category, String id) {
         if (id == null) selected.remove(category); else selected.put(category, id);
         dirty = true;
     }
-    public void clearSelected() { selected.clear(); dirty = true; }
+    public synchronized void clearSelected() { selected.clear(); dirty = true; }
 
     public Set<String> owned() { return Collections.unmodifiableSet(owned); }
     public boolean owns(String id) { return owned.contains(id); }
-    public void addOwned(String id) { owned.add(id); dirty = true; }
+    public synchronized void addOwned(String id) { owned.add(id); dirty = true; }
 
     private volatile long xpDelta;
     public long xp() { return xp; }
     public void loadXp(long v) { xp = Math.max(0, v); }
-    public synchronized void addXp(long v) { xp = Math.max(0, xp + v); xpDelta += v; dirty = true; }
-    public synchronized long drainXp() { long d = xpDelta; xpDelta = 0; return d; }
+    public synchronized void addXp(long v) { long before = xp; xp = Math.max(0, xp + v); xpDelta += xp - before; dirty = true; }
     public double cookies() { return cookies; }
     public synchronized void cookies(double v) { cookies = Math.max(0, v); dirty = true; }
     public synchronized void addCookies(double v) { cookies = Math.max(0, cookies + v); dirty = true; }
     public long cookie(String key) { return cookieData.getOrDefault(key, 0L); }
-    public void cookie(String key, long v) { cookieData.put(key, v); dirty = true; }
+    public synchronized void cookie(String key, long v) { cookieData.put(key, v); dirty = true; }
 
     public String cookieString() {
         StringBuilder sb = new StringBuilder();
@@ -221,7 +210,7 @@ public final class PlayerData {
     private final Map<String, Long> extra = new ConcurrentHashMap<>();
 
     public long extra(String key) { return extra.getOrDefault(key, 0L); }
-    public void extra(String key, long v) { extra.put(key, v); dirty = true; }
+    public synchronized void extra(String key, long v) { extra.put(key, v); dirty = true; }
     public synchronized long addExtra(String key, long v) {
         long n = Math.max(0, extra(key) + v);
         extra.put(key, n);
@@ -246,7 +235,7 @@ public final class PlayerData {
     }
 
     public int streak() { return streak; }
-    public void streak(int v) { streak = Math.max(0, v); dirty = true; }
+    public synchronized void streak(int v) { streak = Math.max(0, v); dirty = true; }
 
     /**
      * Freund-Einstellungen (ls_players.friend_settings, geteilt mit dem BungeeSystem) – Standard: an.
@@ -257,7 +246,7 @@ public final class PlayerData {
     private final java.util.Map<String, Boolean> friendSettings = new java.util.concurrent.ConcurrentHashMap<>();
 
     public boolean friendSetting(String key) { return friendSettings.getOrDefault(key, true); }
-    public void friendSetting(String key, boolean v) { friendSettings.put(key, v); dirty = true; }
+    public synchronized void friendSetting(String key, boolean v) { friendSettings.put(key, v); dirty = true; }
 
     public boolean friendRequests() { return friendSetting("req"); }
     public void friendRequests(boolean v) { friendSetting("req", v); }
@@ -279,6 +268,122 @@ public final class PlayerData {
         parse(s).forEach((k, v) -> friendSettings.put(k, !"0".equals(v)));
     }
 
+    // ---------------------------------------------------------------- Abgleich mit der Datenbank
+
+    /**
+     * Stand einer Datenbank-Zeile. Beim Speichern wird immer erst die aktuelle Zeile gelesen und nur das übernommen, was sich
+     * HIER geändert hat – so überschreibt ein Server nie neuere Werte eines anderen (Serverwechsel: der neue Server lädt,
+     * bevor der alte gespeichert hat).
+     */
+    public record Row(long coins, int lose, long playtime, long xp, double cookies, long lastDaily, long lastPremium, int streak,
+                      String settings, String selected, String owned, String friendSettings, String cookieData, String extra) {
+    }
+
+    /** zuletzt bekannter Datenbank-Stand (nur im Datenbank-Thread geändert) */
+    private Row base;
+
+    /** false = noch nie erfolgreich aus der Datenbank geladen */
+    public synchronized boolean loaded() { return base != null; }
+
+    /** true, sobald der Spieler wirklich gejoint ist (nicht nur Login) */
+    private volatile boolean joined;
+    private final long created = System.currentTimeMillis();
+    public boolean joined() { return joined; }
+    public void joined(boolean v) { joined = v; }
+    public long created() { return created; }
+
+    private synchronized Row snapshot(long coins, int lose, long playtime, long xp) {
+        return new Row(coins, lose, playtime, xp, cookies, lastDaily, lastPremium, streak, settingsString(), selectedString(), ownedString(),
+                friendSettingsString(), cookieString(), extraString());
+    }
+
+    /**
+     * Drei-Wege-Abgleich: Datenbank-Zeile + eigene Änderungen seit dem letzten Abgleich.
+     * Danach enthält dieses Objekt den gemeinsamen Stand. @return die Zeile, die in die Datenbank gehört
+     */
+    public synchronized Row merge(Row db) {
+        Row b = base != null ? base : DEFAULTS;
+        long newCoins = coinsAbsolute ? coins : Math.max(0, db.coins + coinsDelta);
+        int newLose = Math.max(0, db.lose + loseDelta);
+        long newPlaytime = Math.max(0, db.playtime + playtimeDelta), newXp = Math.max(0, db.xp + xpDelta);
+        coins = newCoins;
+        lose = newLose;
+        playtime = newPlaytime;
+        xp = newXp;
+        coinsDelta = 0;
+        loseDelta = 0;
+        coinsAbsolute = false;
+        playtimeDelta = 0;
+        xpDelta = 0;
+        cookies = Math.max(0, db.cookies + (cookies - b.cookies));
+        if (lastDaily == b.lastDaily) lastDaily = db.lastDaily;
+        if (lastPremium == b.lastPremium) lastPremium = db.lastPremium;
+        if (streak == b.streak) streak = db.streak;
+        if (settingsString().equals(b.settings)) loadSettings(db.settings);
+        mergeMap(selected, parse(b.selected), parse(db.selected));
+        mergeMap(cookieData, longs(b.cookieData), longs(db.cookieData));
+        mergeMap(extra, longs(b.extra), longs(db.extra));
+        for (String k : FRIEND_KEYS) friendSettings.putIfAbsent(k, true); // nicht gesetzt = Standard an
+        mergeMap(friendSettings, flags(b.friendSettings), flags(db.friendSettings));
+        // Gekauftes: beide Seiten behalten, nur hier Entferntes entfernen
+        Set<String> had = ids(b.owned), now = Set.copyOf(owned);
+        owned.addAll(ids(db.owned));
+        for (String id : had) if (!now.contains(id)) owned.remove(id);
+        base = snapshot(newCoins, newLose, newPlaytime, newXp);
+        return base;
+    }
+
+    /** Schreiben fehlgeschlagen: alles seit "db" gilt wieder als eigene, ungespeicherte Änderung */
+    public synchronized void rollback(Row db) {
+        Row written = base;
+        if (written == null) return;
+        coinsDelta += written.coins - db.coins;
+        loseDelta += written.lose - db.lose;
+        playtimeDelta += written.playtime - db.playtime;
+        xpDelta += written.xp - db.xp;
+        base = db;
+        dirty = true;
+    }
+
+    private static final Row DEFAULTS = new PlayerData(new UUID(0, 0), "").snapshot(0, 0, 0, 0);
+
+    private static <V> void mergeMap(Map<String, V> mine, Map<String, V> before, Map<String, V> db) {
+        Set<String> keys = new java.util.HashSet<>(mine.keySet());
+        keys.addAll(before.keySet());
+        keys.addAll(db.keySet());
+        for (String k : keys) {
+            V m = mine.get(k);
+            if (!java.util.Objects.equals(m, before.get(k)) && !(m instanceof Long l && l == 0 && !before.containsKey(k))) continue; // hier geändert
+            V d = db.get(k);
+            if (d == null) mine.remove(k);
+            else mine.put(k, d);
+        }
+    }
+
+    private static Map<String, Long> longs(String s) {
+        Map<String, Long> out = new java.util.HashMap<>();
+        parse(s).forEach((k, v) -> {
+            try {
+                out.put(k, Long.parseLong(v));
+            } catch (NumberFormatException ignored) {
+            }
+        });
+        return out;
+    }
+
+    private static Map<String, Boolean> flags(String s) {
+        Map<String, Boolean> out = new java.util.HashMap<>();
+        parse(s).forEach((k, v) -> out.put(k, !"0".equals(v)));
+        return out;
+    }
+
+    private static Set<String> ids(String s) {
+        Set<String> out = new java.util.HashSet<>();
+        if (s != null) for (String id : s.split(",")) if (!id.isBlank()) out.add(id.trim());
+        return out;
+    }
+
     public boolean dirty() { return dirty; }
     public void clean() { dirty = false; }
+    public void markDirty() { dirty = true; }
 }

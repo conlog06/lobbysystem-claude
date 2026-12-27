@@ -96,7 +96,32 @@ public final class ClanManager {
     }
 
     public void refreshAll() {
-        for (Player p : Bukkit.getOnlinePlayers()) refresh(p.getUniqueId());
+        List<UUID> ids = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) ids.add(p.getUniqueId());
+        if (ids.isEmpty()) return;
+        // jeden Clan nur einmal laden, Tab danach einmal aktualisieren
+        db(con -> {
+            Map<UUID, String> clanOf = new java.util.HashMap<>();
+            for (int from = 0; from < ids.size(); from += 200) {
+                List<UUID> part = ids.subList(from, Math.min(ids.size(), from + 200));
+                try (PreparedStatement ps = con.prepareStatement("select uuid, clan_id from ls_clan_members where uuid in ("
+                        + String.join(",", java.util.Collections.nCopies(part.size(), "?")) + ")")) {
+                    int i = 1;
+                    for (UUID id : part) ps.setString(i++, id.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) clanOf.put(UUID.fromString(rs.getString(1)), rs.getString(2));
+                    }
+                }
+            }
+            Map<String, Clan> clans = new java.util.HashMap<>();
+            for (String id : new java.util.HashSet<>(clanOf.values())) clans.put(id, load(con, "id", id));
+            for (UUID id : ids) {
+                Clan clan = clanOf.get(id) == null ? null : clans.get(clanOf.get(id));
+                if (clan == null || Bukkit.getPlayer(id) == null) cache.remove(id);
+                else cache.put(id, clan);
+            }
+            return null;
+        }).thenRun(() -> sync(() -> plugin.sidebar().requestTeams()));
     }
 
     public void forget(UUID uuid) {

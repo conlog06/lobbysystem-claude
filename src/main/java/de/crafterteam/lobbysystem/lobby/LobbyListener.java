@@ -85,6 +85,7 @@ public final class LobbyListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         PlayerData data = plugin.data().get(player);
+        plugin.data().joined(player);
         if (!data.name().equals(player.getName())) data.name(player.getName());
         String jm = c().cfg().join.joinMessage;
         event.joinMessage(jm == null || jm.isBlank() ? null : Text.parse(jm, ConfigManager.map("name", player.getName())));

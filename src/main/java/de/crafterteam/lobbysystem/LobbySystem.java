@@ -379,7 +379,7 @@ public final class LobbySystem extends JavaPlugin {
                 }
                 if (gameNpcs != null && Bukkit.getCurrentTick() % 40 < 20) safe("Spielmodus-NPC-Hologramme", gameNpcs::update);
                 if (configs.cfg().protection.alwaysDay) {
-                    for (World w : Bukkit.getWorlds()) w.setTime(6000);
+                    for (World w : Bukkit.getWorlds()) if (Math.abs(w.getTime() - 6000) > 100) w.setTime(6000); // nur bei Abweichung Pakete senden
                 }
             }, 20L, 20L);
             // jeden Tick: EIN gemeinsamer Task für Ballone/Partikel, Riesen-Keks, Kisten-Station & NPC-Blicke

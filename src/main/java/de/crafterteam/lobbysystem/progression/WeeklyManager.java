@@ -89,21 +89,20 @@ public final class WeeklyManager {
     private record Live(long playtime, long votes, long pvpKills) {
     }
 
-    private static long value(Connection con, UUID id, PluginConfig.Challenge c, Live live) throws SQLException {
+    private static long value(de.crafterteam.lobbysystem.storage.StatRows rows, PluginConfig.Challenge c, Live live) throws SQLException {
+        String stat = c.stat.toLowerCase();
         if ("lobby".equalsIgnoreCase(c.game)) {
-            return switch (c.stat.toLowerCase()) {
+            return switch (stat) {
                 case "playtime" -> live.playtime();
                 case "votes" -> live.votes();
                 case "pvp" -> live.pvpKills();
-                case "minigames" -> single(con, "select coalesce(sum(games), 0) from ls_game_stats where uuid = ? and game in ('spleef', 'tntrun', 'sumo', 'snowball')", id.toString());
-                case "parkour" -> single(con, "select coalesce(sum(runs), 0) from ls_parkour_times where uuid = ?", id.toString());
+                case "minigames" -> rows.sum("games", List.of("spleef", "tntrun", "sumo", "snowball"));
+                case "parkour" -> rows.single("select coalesce(sum(runs), 0) from ls_parkour_times where uuid = ?");
                 default -> 0;
             };
         }
-        String stat = c.stat.toLowerCase();
         if (!GAME_STATS.contains(stat)) return 0;   // nur bekannte Spalten (kein SQL aus der Config)
-        if ("any".equalsIgnoreCase(c.game)) return single(con, "select coalesce(sum(" + stat + "), 0) from ls_game_stats where uuid = ?", id.toString());
-        return single(con, "select coalesce(sum(" + stat + "), 0) from ls_game_stats where uuid = ? and game = ?", id.toString(), c.game.toLowerCase());
+        return rows.sum(stat, "any".equalsIgnoreCase(c.game) ? null : List.of(c.game));
     }
 
     private static long single(Connection con, String sql, String... args) throws SQLException {
@@ -133,8 +132,9 @@ public final class WeeklyManager {
                 }
             }
             List<Progress> out = new ArrayList<>();
+            var rows = new de.crafterteam.lobbysystem.storage.StatRows(con, id);
             for (PluginConfig.Challenge c : list) {
-                long now = value(con, id, c, playtime);
+                long now = value(rows, c, playtime);
                 long[] s = stored.get(c.id);
                 if (s == null) {
                     try (PreparedStatement ps = con.prepareStatement("insert into ls_weekly (uuid, week, challenge, baseline, claimed) values (?, ?, ?, ?, 0)")) {

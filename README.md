@@ -19,6 +19,15 @@ Lotterie, Scoreboard, Tablist, Bossbar, Actionbar und Lizenzsystem.
 | Doppelsprung | Wolke | Breeze-Sound + Gust-Partikel |
 | Speicher | nur MySQL | MySQL **oder** lokal SQLite; Coins werden als Differenz gespeichert (mehrere Lobbys gleichzeitig sicher) |
 
+## Neu in 2.38 – Bugfixes und Performance
+- **Kein Datenverlust mehr beim Serverwechsel:** Der neue Server las die Daten, bevor der alte gespeichert hatte, und überschrieb danach Cookies, Erfolge,
+  Käufe, Streak und Einstellungen. Jetzt wird vor jedem Speichern gelesen und zusammengeführt; geschrieben werden nur geänderte Spalten.
+- **Datenbank-Aussetzer:** Beim Login leere Daten überschreiben nichts mehr, fehlgeschlagenes Speichern wird nachgeholt, Doppel-Logins sind abgesichert.
+- **Weniger Abfragen:** kein Ping mehr vor jeder Abfrage, Erfolge und Quests lesen die Statistiken einmal statt pro Eintrag, Freunde und Clans gebündelt.
+- **Ausfall:** Verbindungs-Limits (4 s / 30 s, eigene Werte in `mysql.properties` gehen vor), neuer Versuch alle 5 s, eine Meldung pro Minute statt Stacktraces.
+- Dauer-Tag sendet nur noch Zeit-Pakete, wenn die Zeit abweicht. Turnier-Anbindung übersteht kurze Datenbank-Aussetzer.
+- `PlayerDataSyncTest` spielt Wechsel, Ausfall und Doppel-Login bei jedem Build mit zwei Servern auf einer Datenbank durch.
+
 ## Neu in 2.37 – Turnier in der Lobby, Schnell spielen, ein Pack für alle
 - **Pack automatisch:** `resourcepack.enabled: true` in der Lobby genügt. Ohne `url` kommt das zur Version passende Pack direkt aus dem GitHub-Release
   (kein offener Port, keine SHA-1). Die Lobby hinterlegt URL + SHA-1 in `ls_network`; LobbySystem im Modus `game` gibt beides beim Start an Cookies,

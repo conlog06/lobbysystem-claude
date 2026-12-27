@@ -62,53 +62,30 @@ public final class AchievementManager {
         return m;
     }
 
-    private static long single(Connection con, String sql, String... args) throws SQLException {
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            for (int i = 0; i < args.length; i++) ps.setString(i + 1, args[i]);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getLong(1) : 0;
-            }
-        }
-    }
+    /** Lobby-Spiele, die nicht als eigener Spielmodus zählen */
+    private static final Set<String> LOBBY_GAMES = Set.of("lobby", "duels", "duels_tournament", "spleef", "tntrun", "sumo", "snowball", "tictactoe", "connect4", "turnier");
 
-    private static long value(Connection con, UUID id, PluginConfig.Achievement a, Map<String, Long> local, String turnierTable) throws SQLException {
+    private static long value(de.crafterteam.lobbysystem.storage.StatRows rows, PluginConfig.Achievement a, Map<String, Long> local, String turnierTable) throws SQLException {
         String type = a.type.toLowerCase(Locale.ROOT);
-        switch (type) {
+        return switch (type) {
             case "game" -> {
                 String stat = a.stat.toLowerCase(Locale.ROOT);
-                if (!GAME_STATS.contains(stat)) return 0; // nur bekannte Spalten
-                String agg = stat.equals("elo") || stat.equals("level") ? "max" : "sum";
-                if (a.game == null || a.game.isBlank() || a.game.equalsIgnoreCase("any"))
-                    return single(con, "select coalesce(" + agg + "(" + stat + "), 0) from ls_game_stats where uuid = ?", id.toString());
-                return single(con, "select coalesce(" + agg + "(" + stat + "), 0) from ls_game_stats where uuid = ? and game = ?", id.toString(), a.game.toLowerCase(Locale.ROOT));
+                if (!GAME_STATS.contains(stat)) yield 0; // nur bekannte Spalten
+                List<String> games = a.game == null || a.game.isBlank() || a.game.equalsIgnoreCase("any") ? null : List.of(a.game);
+                yield stat.equals("elo") || stat.equals("level") ? rows.max(stat, games) : rows.sum(stat, games);
             }
-            case "modes" -> {
-                return single(con, "select count(*) from ls_game_stats where uuid = ? and games > 0", id.toString());
-            }
-            case "modes_won" -> {
-                return single(con, "select count(*) from ls_game_stats where uuid = ? and wins > 0 and game not in ("
-                        + "'lobby', 'duels', 'duels_tournament', 'spleef', 'tntrun', 'sumo', 'snowball', 'tictactoe', 'connect4', 'turnier')", id.toString());
-            }
+            case "modes" -> rows.count("games", Set.of());
+            case "modes_won" -> rows.count("wins", LOBBY_GAMES);
             case "turnier_wins", "turnier_podiums", "turnier_games" -> {
                 String column = type.equals("turnier_wins") ? "wins" : type.equals("turnier_podiums") ? "podiums" : "tournaments";
-                return turnierTable == null ? 0 : single(con, "select coalesce(max(" + column + "), 0) from " + turnierTable + " where uuid = ?", id.toString());
+                yield turnierTable == null ? 0 : rows.single("select coalesce(max(" + column + "), 0) from " + turnierTable + " where uuid = ?");
             }
-            case "tips" -> {
-                return single(con, "select count(*) from ls_turnier_tips where uuid = ? and correct = 1", id.toString());
-            }
-            case "referrals" -> {
-                return single(con, "select count(*) from ls_referrals where referrer = ? and done = 1", id.toString());
-            }
-            case "friends" -> {
-                return single(con, "select count(*) from ls_friends where uuid = ?", id.toString());
-            }
-            case "parkour" -> {
-                return single(con, "select coalesce(sum(runs), 0) from ls_parkour_times where uuid = ?", id.toString());
-            }
-            default -> {
-                return local.getOrDefault(type, 0L);
-            }
-        }
+            case "tips" -> rows.single("select count(*) from ls_turnier_tips where uuid = ? and correct = 1");
+            case "referrals" -> rows.single("select count(*) from ls_referrals where referrer = ? and done = 1");
+            case "friends" -> rows.single("select count(*) from ls_friends where uuid = ?");
+            case "parkour" -> rows.single("select coalesce(sum(runs), 0) from ls_parkour_times where uuid = ?");
+            default -> local.getOrDefault(type, 0L);
+        };
     }
 
     /** Fortschritt aller Erfolge laden (Main-Thread aufrufen). */
@@ -120,10 +97,11 @@ public final class AchievementManager {
         String turnierTable = plugin.turnier() == null || !plugin.turnier().available() ? null : plugin.turnier().table("turnier_alltime");
         return plugin.database().submit(con -> {
             List<Progress> out = new ArrayList<>();
+            var rows = new de.crafterteam.lobbysystem.storage.StatRows(con, id);
             for (PluginConfig.Achievement a : list) {
                 long v;
                 try {
-                    v = value(con, id, a, local, turnierTable);
+                    v = value(rows, a, local, turnierTable);
                 } catch (SQLException e) {
                     v = 0; // Tabelle fehlt (z. B. ohne BungeeSystem keine ls_friends) → kein Fortschritt
                 }

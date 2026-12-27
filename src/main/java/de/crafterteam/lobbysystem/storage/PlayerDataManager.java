@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,63 +31,165 @@ public final class PlayerDataManager {
 
     /** Wird im AsyncPreLogin aufgerufen (eigener Thread) – darf kurz blockieren. */
     public void preload(UUID uuid, String name) {
+        PlayerData data = new PlayerData(uuid, name);
+        // Doppel-Login: der alte Stand ist noch da → erst sichern, dann neu laden (gleicher Datenbank-Thread, also in dieser Reihenfolge)
+        PlayerData old = cache.put(uuid, data);
+        if (old != null) save(old);
         try {
-            PlayerData data = db.submit(con -> load(con, uuid, name)).get(8, TimeUnit.SECONDS);
-            cache.put(uuid, data);
+            db.submit(con -> {
+                sync(con, data, false);
+                return null;
+            }).get(8, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (Exception e) {
-            plugin.getLogger().log(Level.WARNING, "Konnte Daten von " + name + " nicht laden – nutze Standardwerte.", e);
-            cache.put(uuid, new PlayerData(uuid, name));
+            // Nicht schlimm: Vor dem ersten Speichern wird immer erst gelesen, es geht also nichts verloren
+            plugin.getLogger().warning("Daten von " + name + " kommen verspätet (Datenbank langsam oder nicht erreichbar).");
         }
     }
 
     /** Für bereits verbundene Spieler (Plugin-Reload): asynchron laden, danach callback im Main-Thread. */
     public void preloadAsync(Player player, Runnable callback) {
-        UUID uuid = player.getUniqueId();
-        String name = player.getName();
-        db.submit(con -> load(con, uuid, name)).whenComplete((d, err) -> org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
-            cache.put(uuid, d != null ? d : new PlayerData(uuid, name));
+        PlayerData data = new PlayerData(player.getUniqueId(), player.getName());
+        data.joined(true);
+        cache.put(player.getUniqueId(), data);
+        db.submit(con -> {
+            sync(con, data, false);
+            return null;
+        }).whenComplete((d, err) -> org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
             if (player.isOnline()) callback.run();
         }));
     }
 
-    private PlayerData load(Connection con, UUID uuid, String name) throws SQLException {
-        PlayerData data = new PlayerData(uuid, name);
-        try (PreparedStatement ps = con.prepareStatement("select * from ls_players where uuid = ?")) {
+    /** Beim Join aufrufen: Der vorherige Server speichert erst jetzt – kurz danach zweimal mit der Datenbank abgleichen. */
+    public void joined(Player player) {
+        PlayerData data = get(player);
+        data.joined(true);
+        for (long delay : new long[]{30L, 120L}) {
+            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline() && cache.get(player.getUniqueId()) == data) refresh(data);
+            }, delay);
+        }
+    }
+
+    private void refresh(PlayerData data) {
+        db.submit(con -> {
+            sync(con, data, false);
+            return null;
+        });
+    }
+
+    private static PlayerData.Row row(ResultSet rs) throws SQLException {
+        return new PlayerData.Row(rs.getLong("coins"), rs.getInt("lose"), rs.getLong("playtime"), rs.getLong("xp"), rs.getDouble("cookies"),
+                rs.getLong("last_daily"), rs.getLong("last_premium"), rs.getInt("streak"), text(rs, "settings"), text(rs, "selected"), text(rs, "owned"),
+                text(rs, "friend_settings"), text(rs, "cookie_data"), text(rs, "extra"));
+    }
+
+    private static String text(ResultSet rs, String column) throws SQLException {
+        String s = rs.getString(column);
+        return s == null ? "" : s;
+    }
+
+    private static final String SELECT = "select coins, lose, playtime, xp, cookies, last_daily, last_premium, streak, settings, selected, owned, "
+            + "friend_settings, cookie_data, extra from ls_players where uuid = ?";
+
+    /**
+     * Abgleich im Datenbank-Thread: Zeile lesen, eigene Änderungen einrechnen und (bei write) nur geänderte Spalten schreiben.
+     * Ohne write bleiben eigene Änderungen als ungespeichert vorgemerkt.
+     */
+    private void sync(Connection con, PlayerData d, boolean write) throws SQLException {
+        PlayerData.Row before = select(con, d.uuid());
+        if (before == null) {
+            try (PreparedStatement ins = con.prepareStatement("insert into ls_players (uuid, name, settings, selected, owned) values (?, ?, ?, '', '')")) {
+                ins.setString(1, d.uuid().toString());
+                ins.setString(2, d.name());
+                ins.setString(3, new PlayerData(d.uuid(), d.name()).settingsString());
+                ins.executeUpdate();
+                if (!d.loaded()) d.firstJoin(true);
+            } catch (SQLException e) {
+                // anderer Server war schneller → dessen Zeile nehmen
+                if (select(con, d.uuid()) == null) throw e;
+            }
+            before = select(con, d.uuid());
+            if (before == null) throw new SQLException("Spieler " + d.name() + " konnte nicht angelegt werden");
+        }
+        PlayerData.Row after = d.merge(before);
+        if (!write) {
+            // eigene Änderungen gehören noch nicht der Datenbank
+            if (!after.equals(before)) d.rollback(before);
+            return;
+        }
+        try {
+            update(con, d, before, after);
+        } catch (SQLException e) {
+            d.rollback(before);
+            throw e;
+        }
+    }
+
+    private static PlayerData.Row select(Connection con, UUID uuid) throws SQLException {
+        try (PreparedStatement ps = con.prepareStatement(SELECT)) {
             ps.setString(1, uuid.toString());
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    data.loadCoins(rs.getLong("coins"));
-                    data.loadLose(rs.getInt("lose"));
-                    data.loadPlaytime(rs.getLong("playtime"));
-                    data.lastDaily(rs.getLong("last_daily"));
-                    data.lastPremium(rs.getLong("last_premium"));
-                    data.loadSettings(rs.getString("settings"));
-                    data.loadSelected(rs.getString("selected"));
-                    data.loadOwned(rs.getString("owned"));
-                    data.streak(rs.getInt("streak"));
-                    data.loadFriendSettings(rs.getString("friend_settings"));
-                    data.loadXp(rs.getLong("xp"));
-                    data.loadCookies(rs.getDouble("cookies"), rs.getString("cookie_data"));
-                    data.loadExtra(rs.getString("extra"));
-                } else {
-                    try (PreparedStatement ins = con.prepareStatement(
-                            "insert into ls_players (uuid, name, settings, selected, owned) values (?, ?, ?, '', '')")) {
-                        ins.setString(1, uuid.toString());
-                        ins.setString(2, name);
-                        ins.setString(3, data.settingsString());
-                        ins.executeUpdate();
-                        data.firstJoin(true);
-                    }
-                }
+                return rs.next() ? row(rs) : null;
             }
         }
-        data.name(name);
-        data.clean();
-        return data;
+    }
+
+    private static void update(Connection con, PlayerData d, PlayerData.Row a, PlayerData.Row b) throws SQLException {
+        List<String> sets = new ArrayList<>();
+        List<Object> args = new ArrayList<>();
+        sets.add("name = ?");
+        args.add(d.name());
+        // Zahlen als Differenz: gleichzeitige Buchungen (Turnier-Wetten, andere Server) bleiben erhalten
+        delta(sets, args, "coins", b.coins() - a.coins());
+        delta(sets, args, "lose", b.lose() - a.lose());
+        delta(sets, args, "playtime", b.playtime() - a.playtime());
+        delta(sets, args, "xp", b.xp() - a.xp());
+        if (b.cookies() != a.cookies()) {
+            sets.add("cookies = cookies + ?");
+            args.add(b.cookies() - a.cookies());
+        }
+        changed(sets, args, "last_daily", a.lastDaily(), b.lastDaily());
+        changed(sets, args, "last_premium", a.lastPremium(), b.lastPremium());
+        changed(sets, args, "streak", a.streak(), b.streak());
+        changed(sets, args, "settings", a.settings(), b.settings());
+        changed(sets, args, "selected", a.selected(), b.selected());
+        changed(sets, args, "owned", a.owned(), b.owned());
+        changed(sets, args, "friend_settings", a.friendSettings(), b.friendSettings());
+        changed(sets, args, "cookie_data", a.cookieData(), b.cookieData());
+        changed(sets, args, "extra", a.extra(), b.extra());
+        try (PreparedStatement ps = con.prepareStatement("update ls_players set " + String.join(", ", sets) + " where uuid = ?")) {
+            int i = 1;
+            for (Object o : args) ps.setObject(i++, o);
+            ps.setString(i, d.uuid().toString());
+            ps.executeUpdate();
+        }
+    }
+
+    private static void delta(List<String> sets, List<Object> args, String column, long value) {
+        if (value == 0) return;
+        sets.add(column + " = " + column + " + ?");
+        args.add(value);
+    }
+
+    private static void changed(List<String> sets, List<Object> args, String column, Object a, Object b) {
+        if (a.equals(b)) return;
+        sets.add(column + " = ?");
+        args.add(b);
     }
 
     public PlayerData get(Player player) {
-        return cache.computeIfAbsent(player.getUniqueId(), id -> new PlayerData(id, player.getName()));
+        PlayerData d = cache.get(player.getUniqueId());
+        if (d != null) return d;
+        PlayerData fresh = new PlayerData(player.getUniqueId(), player.getName());
+        // schon weg (verspäteter Task nach dem Verlassen) → nicht wieder in den Cache legen
+        if (!player.isOnline()) return fresh;
+        PlayerData old = cache.putIfAbsent(player.getUniqueId(), fresh);
+        if (old != null) return old;
+        fresh.joined(true);
+        refresh(fresh);
+        return fresh;
     }
 
     public Optional<PlayerData> cached(UUID uuid) {
@@ -99,63 +202,34 @@ public final class PlayerDataManager {
 
     public CompletableFuture<Void> save(PlayerData data) {
         if (!data.dirty()) return CompletableFuture.completedFuture(null);
-        data.clean();
-        long[] deltas = data.drainDeltas();
-        long playtime = data.drainPlaytime();
-        long xpDelta = data.drainXp();
-        long absoluteCoins = data.coins();
         return db.submit(con -> {
-            write(con, data, deltas, playtime, absoluteCoins, xpDelta);
+            if (!data.dirty()) return null; // ein früherer Auftrag hat schon alles gespeichert
+            data.clean();
+            try {
+                sync(con, data, true);
+            } catch (SQLException e) {
+                data.markDirty(); // beim nächsten Durchlauf noch einmal
+                throw e;
+            }
             return null;
         });
     }
 
-    private void write(Connection con, PlayerData d, long[] deltas, long playtime, long absoluteCoins, long xpDelta) throws SQLException {
-        String coinsSql = deltas[2] == 1 ? "coins = ?" : "coins = coins + ?";
-        try (PreparedStatement ps = con.prepareStatement("update ls_players set name = ?, " + coinsSql
-                + ", lose = lose + ?, playtime = playtime + ?, last_daily = ?, last_premium = ?, settings = ?, selected = ?, owned = ?, streak = ?, friend_settings = ?, xp = xp + ?, cookies = ?, cookie_data = ?, extra = ? where uuid = ?")) {
-            ps.setString(1, d.name());
-            ps.setLong(2, deltas[2] == 1 ? absoluteCoins : deltas[0]);
-            ps.setLong(3, deltas[1]);
-            ps.setLong(4, playtime);
-            ps.setLong(5, d.lastDaily());
-            ps.setLong(6, d.lastPremium());
-            ps.setString(7, d.settingsString());
-            ps.setString(8, d.selectedString());
-            ps.setString(9, d.ownedString());
-            ps.setInt(10, d.streak());
-            ps.setString(11, d.friendSettingsString());
-            ps.setLong(12, xpDelta);
-            ps.setDouble(13, d.cookies());
-            ps.setString(14, d.cookieString());
-            ps.setString(15, d.extraString());
-            ps.setString(16, d.uuid().toString());
-            if (ps.executeUpdate() == 0) {
-                try (PreparedStatement ins = con.prepareStatement("insert into ls_players "
-                        + "(uuid, name, coins, lose, playtime, last_daily, last_premium, settings, selected, owned) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-                    ins.setString(1, d.uuid().toString());
-                    ins.setString(2, d.name());
-                    ins.setLong(3, d.coins());
-                    ins.setInt(4, d.lose());
-                    ins.setLong(5, d.playtime());
-                    ins.setLong(6, d.lastDaily());
-                    ins.setLong(7, d.lastPremium());
-                    ins.setString(8, d.settingsString());
-                    ins.setString(9, d.selectedString());
-                    ins.setString(10, d.ownedString());
-                    ins.executeUpdate();
-                }
-            }
-        }
-    }
-
     public void unload(UUID uuid) {
-        PlayerData data = cache.remove(uuid);
-        if (data != null) save(data);
+        PlayerData data = cache.get(uuid);
+        // Doppel-Login: im Cache liegt schon der Stand der neuen Verbindung
+        if (data == null || !data.joined()) return;
+        cache.remove(uuid, data);
+        save(data);
     }
 
     public void saveAll() {
-        for (PlayerData d : new ArrayList<>(cache.values())) save(d);
+        long old = System.currentTimeMillis() - 300_000L;
+        for (PlayerData d : new ArrayList<>(cache.values())) {
+            // Login abgebrochen (nie gejoint) → aus dem Speicher
+            if (!d.joined() && d.created() < old) cache.remove(d.uuid(), d);
+            else save(d);
+        }
     }
 
     /** Beim Deaktivieren: alles speichern und warten. */

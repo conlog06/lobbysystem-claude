@@ -164,8 +164,9 @@ public final class TurnierService {
             if (!plugin.isEnabled()) return;
             Bukkit.getScheduler().runTask(plugin, () -> {
                 loading = false;
-                available = map != null;
-                long wait = map == null ? 60_000L : pending.isEmpty() ? Math.max(3, cfg().pollSeconds) * 1000L : 2000L;
+                // Tabellen fehlen → jede Minute schauen; kurzer Datenbank-Aussetzer → gleich wieder
+                if (map != null || !loaded) available = map != null;
+                long wait = map == null ? (loaded ? 10_000L : 60_000L) : pending.isEmpty() ? Math.max(3, cfg().pollSeconds) * 1000L : 2000L;
                 nextLoad = System.currentTimeMillis() + wait;
                 if (map != null) apply(map);
             });

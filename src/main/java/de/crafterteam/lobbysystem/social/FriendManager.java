@@ -330,7 +330,29 @@ public final class FriendManager {
     }
 
     public void refreshAll() {
-        for (Player p : Bukkit.getOnlinePlayers()) refreshCount(p.getUniqueId());
+        List<UUID> ids = new java.util.ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) ids.add(p.getUniqueId());
+        if (ids.isEmpty()) return;
+        // eine Abfrage für alle statt zwei pro Spieler
+        db(con -> {
+            java.util.Map<UUID, int[]> out = new java.util.HashMap<>();
+            for (int from = 0; from < ids.size(); from += 200) {
+                List<UUID> part = ids.subList(from, Math.min(ids.size(), from + 200));
+                String in = String.join(",", java.util.Collections.nCopies(part.size(), "?"));
+                try (java.sql.PreparedStatement ps = con.prepareStatement("select f.uuid, count(*), "
+                        + "coalesce(sum(case when s.updated > ? and p.online_server <> '' then 1 else 0 end), 0) from ls_friends f "
+                        + "left join ls_players p on p.uuid = f.friend left join ls_servers s on s.name = p.online_server where f.uuid in (" + in + ") group by f.uuid")) {
+                    ps.setLong(1, System.currentTimeMillis() - 45_000L);
+                    int i = 2;
+                    for (UUID id : part) ps.setString(i++, id.toString());
+                    try (java.sql.ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) out.put(UUID.fromString(rs.getString(1)), new int[]{rs.getInt(3), rs.getInt(2)});
+                    }
+                }
+            }
+            for (UUID id : ids) if (Bukkit.getPlayer(id) != null) counts.put(id, out.getOrDefault(id, new int[]{0, 0}));
+            return null;
+        });
     }
 
     public int[] count(UUID uuid) {

@@ -204,8 +204,35 @@ public final class Database {
         }
     }
 
+    /** letzte erfolgreiche Abfrage / nächster Verbindungsversuch / letzte Fehlermeldung (nur Datenbank-Thread) */
+    private long lastOk, retryAt, lastDownLog;
+
+    /** Verbindungsfehler kurz melden (höchstens einmal pro Minute) statt für jede Abfrage einen Stacktrace */
+    private void failed(SQLException e) {
+        lastOk = 0; // nächste Abfrage prüft die Verbindung
+        if (e.getSQLState() == null || !e.getSQLState().startsWith("08")) {
+            plugin.getLogger().log(Level.WARNING, "Datenbank-Fehler: " + e.getMessage(), e);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastDownLog < 60_000L) return;
+        lastDownLog = now;
+        plugin.getLogger().warning("Datenbank nicht erreichbar, neuer Versuch alle 5 Sekunden: " + e.getMessage());
+    }
+
+    private static String withTimeouts(String properties) {
+        String p = properties == null ? "" : properties;
+        // ohne Limit hing der Datenbank-Thread bei einem Ausfall minutenlang
+        if (!p.contains("connectTimeout")) p += (p.isBlank() ? "" : "&") + "connectTimeout=4000";
+        if (!p.contains("socketTimeout")) p += "&socketTimeout=30000";
+        return p;
+    }
+
     private Connection connection() throws SQLException {
-        if (connection != null && connection.isValid(2)) return connection;
+        long now = System.currentTimeMillis();
+        // Nur nach einer Pause anpingen – vorher kostete jede Abfrage einen zusätzlichen Weg zum Server
+        if (connection != null && (now - lastOk < 5000L || connection.isValid(2))) return connection;
+        if (now < retryAt) throw new SQLException("Datenbank nicht erreichbar", "08001");
         if (connection != null) {
             try {
                 connection.close();
@@ -215,8 +242,14 @@ public final class Database {
         if (settings.enabled) {
             tryDriver("com.mysql.cj.jdbc.Driver");
             String url = "jdbc:mysql://" + settings.host + ":" + settings.port + "/" + settings.database
-                    + (settings.properties == null || settings.properties.isBlank() ? "" : "?" + settings.properties);
-            connection = DriverManager.getConnection(url, settings.user, settings.password);
+                    + "?" + withTimeouts(settings.properties);
+            connection = null;
+            try {
+                connection = DriverManager.getConnection(url, settings.user, settings.password);
+            } catch (SQLException e) {
+                retryAt = System.currentTimeMillis() + 5000L;
+                throw e;
+            }
         } else {
             tryDriver("org.sqlite.JDBC");
             File file = new File(plugin.getDataFolder(), "data.db");
@@ -236,9 +269,11 @@ public final class Database {
     public <T> CompletableFuture<T> submit(SqlTask<T> task) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return task.run(connection());
+                T result = task.run(connection());
+                lastOk = System.currentTimeMillis();
+                return result;
             } catch (SQLException e) {
-                plugin.getLogger().log(Level.WARNING, "Datenbank-Fehler: " + e.getMessage(), e);
+                failed(e);
                 throw new RuntimeException(e);
             }
         }, executor);

@@ -33,6 +33,7 @@ public final class GameModeListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player p = event.getPlayer();
         var data = plugin.data().get(p);
+        plugin.data().joined(p);
         if (!data.name().equals(p.getName())) data.name(p.getName());
         plugin.data().presence(p.getUniqueId(), plugin.configs().cfg().proxyServerName);
         plugin.clans().refresh(p.getUniqueId());
