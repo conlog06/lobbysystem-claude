@@ -70,6 +70,16 @@ public final class PlayerDataManager {
                 if (player.isOnline() && cache.get(player.getUniqueId()) == data) refresh(data);
             }, delay);
         }
+        retry(player, data);
+    }
+
+    /** Datenbank war beim Login weg: alle 30 Sekunden nachladen, bis es klappt */
+    private void retry(Player player, PlayerData data) {
+        org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (data.loaded() || !player.isOnline() || cache.get(player.getUniqueId()) != data) return;
+            refresh(data);
+            retry(player, data);
+        }, 600L);
     }
 
     private void refresh(PlayerData data) {
@@ -121,7 +131,7 @@ public final class PlayerDataManager {
         }
         try {
             update(con, d, before, after);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             d.rollback(before);
             throw e;
         }
@@ -207,7 +217,7 @@ public final class PlayerDataManager {
             data.clean();
             try {
                 sync(con, data, true);
-            } catch (SQLException e) {
+            } catch (SQLException | RuntimeException e) {
                 data.markDirty(); // beim nächsten Durchlauf noch einmal
                 throw e;
             }
