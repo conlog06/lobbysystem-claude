@@ -341,8 +341,23 @@ public final class PlayerData {
         loseDelta += written.lose - db.lose;
         playtimeDelta += written.playtime - db.playtime;
         xpDelta += written.xp - db.xp;
-        base = db;
+        base = normal(db);
         dirty = true;
+    }
+
+    /** Zeile in der eigenen Schreibweise (fehlende Einstellungen = Standard) – sonst gelten alte Formate als eigene Änderung */
+    static Row normal(Row db) {
+        PlayerData d = new PlayerData(new UUID(0, 0), "");
+        d.loadSettings(db.settings);
+        d.loadSelected(db.selected);
+        d.loadOwned(db.owned);
+        d.loadFriendSettings(db.friendSettings);
+        d.loadCookies(db.cookies, db.cookieData);
+        d.loadExtra(db.extra);
+        d.lastDaily = db.lastDaily;
+        d.lastPremium = db.lastPremium;
+        d.streak = db.streak;
+        return d.snapshot(db.coins, db.lose, db.playtime, db.xp);
     }
 
     private static final Row DEFAULTS = new PlayerData(new UUID(0, 0), "").snapshot(0, 0, 0, 0);

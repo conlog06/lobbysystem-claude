@@ -116,7 +116,7 @@ public final class PlayerDataManager {
         PlayerData.Row after = d.merge(before);
         if (!write) {
             // eigene Änderungen gehören noch nicht der Datenbank
-            if (!after.equals(before)) d.rollback(before);
+            if (!after.equals(PlayerData.normal(before))) d.rollback(before);
             return;
         }
         try {
